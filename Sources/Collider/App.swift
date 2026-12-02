@@ -1,17 +1,8 @@
 import AppKit
 import SwiftData
 import SwiftUI
+import ColliderKit
 
-// Collider
-//   Collider                      the app
-//   APP_STORE=<file> Collider     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> Collider   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 Collider           fill an empty /tmp store with sample items (tools/snap.sh)
-//   Collider --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> Collider      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 Collider           draw the 8 pt grid and the layout probes over the window
-
-@main
 struct ColliderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel(container: Store.makeContainer())
@@ -22,17 +13,59 @@ struct ColliderApp: App {
                 .environment(model)
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 1120, minHeight: 720)
         }
         .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
+        .defaultSize(width: 1380, height: 860)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
             ToolbarCommands()
+            InspectorCommands()
+
             CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
+                Button("New Kit") { model.createNewKit() }
                     .keyboardShortcut("n")
+                Button("Duplicate Active Kit") { model.duplicateActiveKit() }
+                    .keyboardShortcut("d")
+                Divider()
+                Button("Import Collider Archive…") { FilePanels.openImportPanel(into: model) }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Export Kit SysEx (.syx)…") { FilePanels.exportActiveKitSyx(from: model) }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+            }
+
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") { model.undo() }
+                    .keyboardShortcut("z")
+                    .disabled(!model.canUndo)
+                Button("Redo") { model.redo() }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(!model.canRedo)
+            }
+
+            CommandMenu("Studio") {
+                ForEach(SidebarItem.allCases) { item in
+                    Button(item.title) { model.sidebar = item }
+                        .keyboardShortcut(item.shortcutKey, modifiers: [.command])
+                }
+                Divider()
+                Button("Roll Active Flavor") { model.rollSelectedFlavor() }
+                    .keyboardShortcut("r")
+                Button("Apply Dilla Humanize") { model.humanizePattern() }
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
+                Button("Commit Performances to Kit") { model.commitPerformancesToKit() }
+                    .keyboardShortcut(.return, modifiers: [.command])
+                Divider()
+                Button("Toggle Selected Track Lock") { model.toggleTrackLock(model.selectedTrackNumber) }
+                    .keyboardShortcut("l")
+                Button("Show or Hide Inspector") { model.showInspector.toggle() }
+                    .keyboardShortcut("i")
+                Divider()
+                Button("Push Kit to Rytm Workbuffer") { model.pushKitToRytmWorkbuffer() }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Pull Kit from Rytm Workbuffer") { model.requestKitFromRytmWorkbuffer() }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
             }
         }
 
@@ -47,22 +80,19 @@ struct ColliderApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }
 
-/// Where the data lives: ~/Library/Application Support/Collider/Collider.store
+/// Persistent SwiftData container at ~/Library/Application Support/Collider/Collider.store (overridable via APP_STORE).
 enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
     static var isOverridden: Bool {
         !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
     }
@@ -78,7 +108,10 @@ enum Store {
 
     static func makeContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
+            return try ModelContainer(
+                for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self,
+                configurations: ModelConfiguration(url: url)
+            )
         } catch {
             fatalError("Could not open the database at \(url.path): \(error)")
         }

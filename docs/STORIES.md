@@ -15,7 +15,7 @@ UX:
 - Surface: Sidebar page (`NavigationSplitView` leading column).
 - Flow: `⌘N` or toolbar `+` -> creates initialized Kit and selects it -> inline rename with Return, `⌘Z` undoes creation.
 - Empty state: `ContentUnavailableView` with "No Kits Yet" and buttons "New Kit" and "Import Collider Archive…".
-Status: todo
+Status: done
 
 ### S-002 Select a Track from the persistent 12-Pad bar or F1–F12 keys
 As the user, I click any of the 12 Rytm pads (`BD`..`CB`) in the bottom bar or press `1`–`=` / `F1`–`F12` to inspect and edit that Track's synthesis and modulation blocks, or click a pad's audition button to trigger a MIDI note.
@@ -28,7 +28,7 @@ Acceptance:
 UX:
 - Surface: Inline persistent bottom bar across all four workspaces.
 - Flow: Click pad or press `1`–`=` -> active Track switches immediately without animation lag; `Shift+Click` toggles Track Mute.
-Status: todo
+Status: done
 
 ### S-003 Change a Track's synthesis Machine across all 34 OS 1.70 engines
 As the user, I pick any allowed Analog Rytm OS 1.70 Machine (including `SY Raw`, `SY Chip`, `HH Lab`, `BD Acoustic`, `SD Acoustic`, and `SY Dual VCO`) for the selected Track and see its Synth page parameters update to match that engine.
@@ -41,7 +41,7 @@ Acceptance:
 UX:
 - Surface: Inline menu in the Synth card header (`Changes one value on something already on screen`).
 - Flow: Click Machine picker -> choose engine -> Synth encoders update -> `⌘Z` reverts.
-Status: todo
+Status: done
 
 ### S-004 Adjust Synth, Sample, Filter, Amp, and LFO rotary encoders simultaneously
 As the user, I drag rotary encoders across `Trig`, `Synth`, `Sample`, `Filter`, `Amp`, and `LFO` cards on one screen (with `Shift+Drag` for fine precision and double-click to reset to default), or toggle "All Tracks" link mode to offset common parameters across all 12 unlocked Tracks.
@@ -54,7 +54,7 @@ Acceptance:
 UX:
 - Surface: Inline cards on the `Kit` workspace (`⌘1`).
 - Flow: Drag encoder vertically (`Shift` for 1-unit steps) -> value updates live and emits NRPN/CC -> double-click resets -> `⌘Z` undoes.
-Status: todo
+Status: done
 
 ### S-005 Lock Parameters, Pages, or Tracks against generative changes
 As the user, I `Option+Click` any encoder, Page lock icon, or Track lock icon (or toggle Lock in the Inspector with `⌘L`) so cherished sounds like my kick drum stay untouched during Flavor generation, Randomization, and Morphing.
@@ -66,7 +66,7 @@ Acceptance:
 UX:
 - Surface: Inline toggle badge + Right Inspector (`⌘I`).
 - Flow: `⌥Click` encoder or click Page/Track lock button -> lock badge toggles immediately -> subsequent Flavor/Randomize skips locked targets.
-Status: todo
+Status: done
 
 ### S-006 Generate musical Kits and Tracks with heuristic Flavors
 As the user, I choose a *Flavor* (*Subs*, *Tonal*, *Snap*, *Dark*, *Dirty*, *Sparkle*) and press `⌘R` ("Roll Flavor") to generate musical, role-aware drum synthesis, filter, sample, and FX settings across unlocked Tracks while respecting the Master Filter Resonance safety limit.
@@ -79,7 +79,7 @@ Acceptance:
 UX:
 - Surface: Inline toolbar segmented/menu control on `Kit` workspace.
 - Flow: Select Flavor -> click "Roll Flavor" (`⌘R`) -> unlocked voices update at once -> `⌘Z` reverts if unwanted.
-Status: todo
+Status: done
 
 ### S-007 Inspect and edit Retrig, Velocity Mod, and Aftertouch Mod in the Inspector
 As the user, I open the Right Inspector (`⌘I`) to configure the Track's `Retrig` settings (`Rate`, `Length`, `Velocity Curve`, `Always On`), 4 `Velocity Mod` slots, 4 `Aftertouch Mod` slots, and voice flags (`Chromatic Mode`, `Envelope Reset`, `Velocity to Volume`).
@@ -91,7 +91,7 @@ Acceptance:
 UX:
 - Surface: Inspector (`Shows details of the selection while people keep working`).
 - Flow: Toggle Inspector (`⌘I` or toolbar button) -> adjust Retrig or Mod matrix -> changes apply inline with `⌘Z` support.
-Status: todo
+Status: done
 
 ## M2: Snapshots, Morphing & Archive Import
 
@@ -106,7 +106,7 @@ Acceptance:
 UX:
 - Surface: File > Import Collider Archive… (`⇧⌘I`) open panel or drag-and-drop onto window.
 - Flow: Drop `.imazingapp` or choose file -> background parser decodes archives -> toast/status shows imported count ("Imported 18 Kits, 8 Snapshot Banks").
-Status: todo
+Status: done
 
 ### S-009 Store, recall, and morph across 12-Slot Kit Snapshots
 As the user, I store Kits into 12 Snapshot slots (`S1`–`S12`), pick Snapshot A and Snapshot B, and drag the Morph fader (`0%`–`100%`) to continuously interpolate every unlocked parameter between them.
@@ -118,7 +118,7 @@ Acceptance:
 UX:
 - Surface: Inline Snapshot strip in sidebar/header.
 - Flow: `⌥Click` slot to capture current Kit -> assign `A` and `B` -> drag Morph fader -> click "Capture Morphed Kit" or `⌘Z` to revert.
-Status: todo
+Status: done
 
 ## M3: Pattern, Euclidean & Grooves
 
@@ -132,7 +132,7 @@ Acceptance:
 UX:
 - Surface: Center workspace (`⌘2`) + Right Inspector for selected step's P-locks and `TRC`.
 - Flow: Click step to toggle Trig -> `⌥Click` step to inspect/edit P-locks & `TRC` in Inspector.
-Status: todo
+Status: done
 
 ### S-011 Generate Euclidean rhythms, Genre Grooves, and Dilla Humanize
 As the user, I enable the OS 1.70 Euclidean generator (`Pulses`, `Steps`, `Rotation`), apply curated drum groove templates (*Techno*, *Electro*, *Breakbeat*, *IDM*, *House*, *Boom Bap*), or click *Dilla Humanize* to inject subtle microtiming and velocity feel on unlocked sequences.
@@ -144,7 +144,7 @@ Acceptance:
 UX:
 - Surface: Inline generator bar in `Pattern` workspace (`⌘2`).
 - Flow: Drag Pulses/Steps or pick Groove -> pattern updates live -> `⌘Z` reverts.
-Status: todo
+Status: done
 
 ## M4: Scenes, Performances & Mixer/MFX/XY
 
@@ -158,7 +158,7 @@ Acceptance:
 UX:
 - Surface: Center workspace (`⌘3`) + Inspector for editing a pad's 4 target slots.
 - Flow: Drag Performance faders to audition -> click "Commit to Kit" -> base Kit adopts exact sound and faders zero out (`⌘Z` restores).
-Status: todo
+Status: done
 
 ### S-013 Mix 12 Channels, sculpt Master FX, and perform on Dual 2D XY Pads
 As the user, I switch to `Mixer & FX` (`⌘4`) to balance 12 channel strips (`Level`, `Pan`, `Delay Send`, `Reverb Send`, `Mute`, `Solo`), dial in `Delay`, `Reverb`, `Distortion`, `Compressor`, and `FX LFO`, and drag two assignable 2D XY pads (e.g. *Filter Sweep / Resonance* and *Delay Throw / Overdrive*) with optional spring-back on release.
@@ -170,7 +170,7 @@ Acceptance:
 UX:
 - Surface: Center workspace (`⌘4`).
 - Flow: Drag fader or 2D XY puck -> parameters update smoothly and transmit NRPN/CC.
-Status: todo
+Status: done
 
 ## M5: CoreMIDI, SysEx & Chromatic/Pad Layering
 
@@ -184,7 +184,7 @@ Acceptance:
 UX:
 - Surface: Settings (`⌘,`) + toolbar MIDI status pill popover.
 - Flow: Pick Rytm MIDI endpoints -> live knob edits stream immediately; click "Push to Rytm" -> async SysEx queue transmits with progress badge.
-Status: todo
+Status: done
 
 ### S-015 Play Chromatic pitches and link multi-track Drumpad layers
 As the user, I toggle Chromatic mode or link two or more Pads (e.g. `BD` + `BT` or `SD` + `CP`) in the bottom bar so hitting one pad triggers layered drum voices simultaneously or plays the active Track across chromatic semitones (`-24...+24`).
@@ -196,7 +196,7 @@ Acceptance:
 UX:
 - Surface: Persistent bottom pad strip.
 - Flow: Toggle `Chromatic` or `Link` pill -> click pads or press `Z`–`M` keys to audition.
-Status: todo
+Status: done
 
 ## M6: Polish, App Icon & Verification
 
@@ -207,7 +207,7 @@ Depends: S-001, S-010, S-012, S-013, S-014
 Acceptance:
 - [self] `tools/make_icon.sh`, `tools/grid-lint.sh`, `tools/selftest.sh`, and `swift test` all exit `0`.
 - [snap] Every workspace (`kit`, `pattern`, `scenes`, `mixer`) and Settings tab renders cleanly in both Light and Dark mode with zero clipping, off-grid edges, or inactive window focus bugs.
-Status: todo
+Status: done
 
 ## Dropped
 

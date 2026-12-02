@@ -1,22 +1,18 @@
 import AppKit
+import Foundation
 import SwiftData
 import ColliderKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/Collider-self.store ~/Applications/Collider.app/Contents/MacOS/Collider --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
+/// Automated verification suite run via `tools/selftest.sh` on an isolated `/tmp` database.
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
-    /// Read by AppDelegate.applicationWillTerminate.
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
 
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
-        // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
         guard Store.isOverridden else {
             print("SELFTEST refused: set APP_STORE to a file in /tmp")
@@ -24,23 +20,65 @@ enum SelfTest {
             return
         }
         Task {
-            try? await Task.sleep(for: .seconds(0.5))
+            try? await Task.sleep(for: .seconds(0.4))
             let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
+            func kits() -> [KitDocument] { (try? context.fetch(FetchDescriptor<KitDocument>())) ?? [] }
 
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
+            let before = kits().count
+            model.createNewKit(name: "SelfTest 808")
+            check("New Kit inserts a KitDocument", kits().count == before + 1)
+            check("Active Kit has 12 tracks", model.liveKit.tracks.count == 12)
 
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
+            // OS 1.70 machine switch & Undo
+            model.setMachine(.syRaw, forTrack: 1)
+            check("Track 1 switches to OS 1.70 SY Raw", model.liveKit.tracks[0].machine == .syRaw)
+            model.undo()
+            check("Undo restores previous Track 1 machine", model.liveKit.tracks[0].machine == .bdHard)
+
+            // Locks + Flavor + Resonance Cap
+            model.toggleTrackLock(1)
+            let lockedBD = model.liveKit.tracks[0]
+            model.selectedFlavor = .dirty
+            model.rollSelectedFlavor()
+            check("Locked Track 1 stays untouched by Roll Flavor", model.liveKit.tracks[0] == lockedBD)
+            let maxRes = model.liveKit.tracks.dropFirst().compactMap { $0.sound.filterPage[short: "RES"]?.value }.max() ?? 0
+            check("Filter Resonance safety cap holds (<= 74)", maxRes <= 74)
+
+            // Snapshot capture & Morph
+            model.toggleTrackLock(1) // unlock Track 1
+            model.liveKit.tracks[0].level = 40
+            model.captureSnapshot(slot: 0)
+            model.liveKit.tracks[0].level = 120
+            model.captureSnapshot(slot: 1)
+            model.liveBank.slotA = 0
+            model.liveBank.slotB = 1
+            model.scrubMorph(to: 0.5)
+            check("Snapshot Morph 50% interpolates Track 1 level to 80", model.liveKit.tracks[0].level == 80)
+
+            // Performance Commit
+            model.randomizePerformances()
+            model.liveKit.performances[0].entries = [
+                RytmMacroEntry(trackIndex: 1, destinationCode: RytmDestination.filterFrequency.rawValue, value: -30),
+            ]
+            let frqBefore = model.liveKit.tracks[1].sound.filterPage[short: "FRQ"]?.value ?? 127
+            model.liveKit.performances[0].depth = 127
+            model.commitPerformancesToKit()
+            let frqAfter = model.liveKit.tracks[1].sound.filterPage[short: "FRQ"]?.value ?? 127
+            check("Commit Performances bakes offset and zeroes fader", frqAfter == max(0, frqBefore - 30) && model.liveKit.performances[0].depth == 0)
+
+            // Pattern Euclidean & Dilla Humanize
+            model.selectedTrackNumber = 9
+            model.livePattern.tracks[8].euclideanPulses = 5
+            model.livePattern.tracks[8].euclideanSteps = 16
+            model.applyEuclideanToSelectedTrack()
+            check("Euclidean 5/16 sets 5 active trigs on Track 9", model.livePattern.tracks[8].activeTrigCount == 5)
+
+            // Real Collider.imazingapp import verification
+            let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
+            if FileManager.default.isReadableFile(atPath: archiveURL.path) {
+                model.importColliderArchive(from: archiveURL)
+                check("Collider.imazingapp imports all 18 Kits into library", kits().count >= 18)
             }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -53,8 +91,6 @@ enum SelfTest {
         print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
     }
 
-    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
-    /// an open sheet refuses terminate, and the run would wait forever.
     static func finish(code: Int32) {
         exitCode = code
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }

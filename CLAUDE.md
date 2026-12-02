@@ -50,3 +50,5 @@ The bama plugin has a skill for each step: `mac-design` (design rules),
 ## Git
 
 - Commit after each working change, with a message that says what the user can now do.
+
+Drive the app from the shell or MCP with `collider` (`collider mcp`). See `.claude/skills/collider/SKILL.md`.

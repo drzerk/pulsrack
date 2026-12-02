@@ -1,91 +1,102 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
+import ColliderKit
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
-        } content: {
-            ItemList(page: model.sidebar ?? .all)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 320)
-        } detail: {
-            ItemDetail()
+        VStack(spacing: 0) {
+            RytmHardwareTopBar()
+
+            ScrollView {
+                HStack(alignment: .top, spacing: Space.lg) {
+                    RytmPadMatrixDeckView()
+
+                    rightHardwareDeck
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(Space.margin)
+                .gridArea("faceplate-page", inset: Space.margin)
+            }
+            .background(StudioSurface.chassis)
+
+            RytmStepSequencerStripView()
         }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let first = urls.first else { return false }
+            FilePanels.importURL(first, into: model)
+            return true
+        }
+        .noInitialFocus()
         .task {
+            AgentRouter.model = model
+            AgentSocket.listen { AgentRouter.handle($0) }
             SeedData.insertIfRequested(into: model)
+            model.bootstrapLibraryIfNeeded()
+            model.refreshMIDIPorts()
             SelfTest.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
     }
 
-    private var sidebar: some View {
-        @Bindable var model = model
-        return List(SidebarItem.allCases, selection: $model.sidebar) { page in
-            Label(page.title, systemImage: page.symbol)
-                .tag(page)
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 212)
-    }
-}
-
-struct ItemList: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
-    @Query(sort: \Item.createdAt, order: .reverse) private var items: [Item]
-    let page: SidebarItem
-
-    private var visible: [Item] {
-        page == .starred ? items.filter(\.isStarred) : items
-    }
-
-    var body: some View {
-        @Bindable var model = model
-        List(visible, selection: $model.selection) { item in
-            Label(item.title, systemImage: item.isStarred ? "star.fill" : "circle")
-                .tag(item.id)
-                .contextMenu {
-                    Button("Delete", role: .destructive) { context.delete(item) }
-                }
-        }
-        .overlay {
-            if visible.isEmpty {
-                ContentUnavailableView(
-                    "No Items",
-                    systemImage: page.symbol,
-                    description: Text("Press Command-N to add one.")
-                )
-            }
-        }
-        .navigationTitle(page.title)
-        .toolbar {
-            ToolbarItem {
-                Button("New Item", systemImage: "plus") { model.addItem() }
-                    .help("Add an item (Command-N)")
-            }
+    @ViewBuilder
+    private var rightHardwareDeck: some View {
+        switch model.sidebar ?? .kit {
+        case .kit:
+            KitWorkspaceView()
+        case .pattern:
+            PatternWorkspaceView()
+        case .scenes:
+            ScenesWorkspaceView()
+        case .mixer:
+            MixerWorkspaceView()
+        case .snapshots:
+            SnapshotsWorkspaceView()
         }
     }
 }
 
-struct ItemDetail: View {
-    @Environment(AppModel.self) private var model
-    @Query private var items: [Item]
+/// Native AppKit open/save panels for `.imazingapp`, Collider preset directories, and `.syx` SysEx dumps.
+@MainActor
+enum FilePanels {
+    static func openImportPanel(into model: AppModel) {
+        let panel = NSOpenPanel()
+        panel.title = "Import Collider Archive or SysEx File"
+        panel.message = "Choose Collider.imazingapp, a Collider Documents folder, or an Analog Rytm .syx dump."
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            importURL(url, into: model)
+        }
+    }
 
-    var body: some View {
-        if let item = items.first(where: { $0.id == model.selection }) {
-            @Bindable var item = item
-            Form {
-                TextField("Title", text: $item.title)
-                Toggle("Starred", isOn: $item.isStarred)
-                TextField("Notes", text: $item.notes, axis: .vertical)
-                    .lineLimit(4...)
-            }
-            .formStyle(.grouped)
-            } else {
-            ContentUnavailableView("No Selection", systemImage: "sidebar.right")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+    static func importURL(_ url: URL, into model: AppModel) {
+        if url.pathExtension.lowercased() == "syx",
+           let data = try? Data(contentsOf: url),
+           let kit = RytmMIDICodec.importKitSysEx(data) {
+            model.pushUndoSnapshot()
+            let doc = KitDocument(kit: kit)
+            model.container.mainContext.insert(doc)
+            try? model.container.mainContext.save()
+            model.loadKitDocument(doc)
+            return
+        }
+        model.importColliderArchive(from: url)
+    }
+
+    static func exportActiveKitSyx(from model: AppModel) {
+        let panel = NSSavePanel()
+        panel.title = "Export Kit as SysEx (.syx)"
+        panel.nameFieldStringValue = "\(model.liveKit.name).syx"
+        panel.allowedContentTypes = [UTType(filenameExtension: "syx") ?? .data]
+        if panel.runModal() == .OK, let url = panel.url,
+           let syx = try? RytmMIDICodec.exportKitSysEx(model.liveKit, slot: 0, workbuffer: true) {
+            try? syx.write(to: url)
+            model.statusMessage = "Exported \(url.lastPathComponent)"
+        }
     }
 }

@@ -1,10 +1,8 @@
 import Foundation
 import SwiftData
+import ColliderKit
 
-/// Sample data for snapshots: APP_SEED=1 with APP_STORE in /tmp fills an empty
-/// store with realistic items (short and long titles, starred and not).
-/// Replace these with your app's own types. Seed only what a person can
-/// create in the app, or the snapshots show features no one can use.
+/// Sample studio data for `APP_SEED=1` snapshot runs (only ever touches `/tmp` stores).
 @MainActor
 enum SeedData {
     static func insertIfRequested(into model: AppModel) {
@@ -14,23 +12,51 @@ enum SeedData {
             return
         }
         let context = model.container.mainContext
-        guard ((try? context.fetchCount(FetchDescriptor<Item>())) ?? 0) == 0 else { return }
-        let samples: [(String, Bool)] = [
-            ("Book the dentist", false),
-            ("Read the article about local-first software and write down three ideas worth trying", true),
-            ("Renew passport", false),
-            ("Plan the weekend trip", true),
-            ("Call Anna", false),
-            ("Back up the photo library to the external drive before the trip", false),
-            ("Groceries", false),
-            ("Draft the quarterly review", true),
-        ]
-        for (index, sample) in samples.enumerated() {
-            let item = Item(title: sample.0)
-            item.isStarred = sample.1
-            item.createdAt = Date.now.addingTimeInterval(Double(-index) * 3_600)
-            context.insert(item)
+        guard ((try? context.fetchCount(FetchDescriptor<KitDocument>())) ?? 0) == 0 else { return }
+
+        // If the user's real Collider.imazingapp is readable, load its authentic presets into the snapshot store!
+        let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
+        if FileManager.default.isReadableFile(atPath: archiveURL.path),
+           let imported = try? ColliderArchiveImporter.importFromURL(archiveURL),
+           !imported.kits.isEmpty {
+            model.insertImportedResult(imported)
+        } else {
+            let specs: [(String, KitFlavor, UInt64)] = [
+                ("Berlin Warehouse 1.70", .subs, 11),
+                ("DVCO Acid Line", .tonal, 22),
+                ("Transient Electro", .snap, 33),
+                ("Overdriven Industrial", .dirty, 44),
+                ("Dub Chord Space", .dark, 55),
+                ("HH Lab Shimmer", .sparkle, 66),
+            ]
+            var createdDocs: [KitDocument] = []
+            for (title, flavor, seed) in specs {
+                var kit = GeneratorEngine.applyFlavor(flavor, to: RytmKit(name: title), limitFilterResonance: true, seed: seed)
+                kit = GeneratorEngine.randomizeScenes(in: kit, seed: seed)
+                kit = GeneratorEngine.randomizePerformances(in: kit, seed: seed + 1)
+                let doc = KitDocument(kit: kit)
+                context.insert(doc)
+                createdDocs.append(doc)
+            }
+            try? context.save()
+            if let first = createdDocs.first {
+                model.loadKitDocument(first)
+            }
         }
-        try? context.save()
+
+        // Showcase an OS 1.70 machine & locks + macros for rich, realistic snapshots
+        model.liveKit.tracks[0].isLocked = true
+        model.liveKit.tracks[1].sound.filterPage.parameters[4].isLocked = true
+        model.liveKit = GeneratorEngine.randomizeScenes(in: model.liveKit, seed: 77)
+        model.liveKit = GeneratorEngine.randomizePerformances(in: model.liveKit, seed: 88)
+        model.liveKit.scenes[0].isLocked = true
+        model.liveKit.performances[0].isLocked = true
+        model.liveKit.performances[0].depth = 72
+        model.liveKit.performances[2].depth = 44
+        model.liveKit.activeSceneIndex = 0
+        model.livePattern = GeneratorEngine.applyDillaHumanize(
+            to: GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Warehouse A01"), seed: 12),
+            seed: 19
+        )
     }
 }
