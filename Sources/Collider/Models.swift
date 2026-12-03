@@ -200,6 +200,8 @@ struct SelectedParamFocus: Equatable {
     var paramIndex: Int
 }
 
+enum PatternDetail { case none, trig, pLocks }
+
 @Observable
 final class AppModel {
     let container: ModelContainer
@@ -240,6 +242,11 @@ final class AppModel {
     var activeHardwarePage: RytmPageKind = .synth
     var hardwarePadMode: HardwarePadMode = .track
     var activeSequencerBar: Int = 0
+    var patternEditAllTracks: Bool = false
+    var patternStepsShown: Int = 32 // 16, 32 or 64
+    var patternDetail: PatternDetail = .none
+    var patternBankView: Int = 0 // 0..7 (A..H)
+    var patternSnapshotBank: Int = 0
     var selectedTrackNumber: Int = 1
     var selectedStepIndex: Int = 0
     var selectedScenePadIndex: Int = 0
@@ -755,6 +762,72 @@ final class AppModel {
         pushUndoSnapshot()
         livePattern = GeneratorEngine.applyDillaHumanize(to: livePattern)
         statusMessage = "Applied Dilla Humanize"
+    }
+
+    /// The Tracks a Pattern edit works on: the selected one, or all of them with ALL on.
+    var patternTargets: [Int] {
+        patternEditAllTracks ? Array(livePattern.tracks.indices) : [min(max(selectedTrackNumber - 1, 0), 11)]
+    }
+
+    func editPattern(_ edit: TrackEdit, _ name: String) {
+        let next = PatternTools.apply(edit, to: livePattern, tracks: patternTargets)
+        replacePattern(next, name)
+    }
+
+    /// Every Pattern change goes through here, so each one can be undone.
+    func replacePattern(_ next: RytmPattern, _ name: String) {
+        guard next != livePattern else {
+            statusMessage = "\(name): nothing to change (empty or locked)"
+            return
+        }
+        pushUndoSnapshot()
+        livePattern = next
+        statusMessage = "\(name) → \(patternEditAllTracks ? "all Tracks" : "T\(selectedTrackNumber)")"
+    }
+
+    func moveSelectedTrack(by delta: Int) {
+        let from = selectedTrackNumber - 1
+        let next = PatternTools.swapTracks(from, from + delta, in: livePattern)
+        guard next != livePattern else { return }
+        replacePattern(next, "Move Track")
+        selectedTrackNumber += delta
+    }
+
+    func fillPatternSnapshots() {
+        patternSnapshots = PatternTools.variations(of: livePattern)
+        statusMessage = "Filled P1–P12 with variations"
+    }
+
+    /// Project A slots that `storePatternSnapshots` would overwrite.
+    func occupiedSlots(inBank bank: Int) -> Int {
+        (0..<12).filter { patternSnapshots[$0] != nil && projectA.slots[bank * 16 + $0].rytmPattern != nil }.count
+    }
+
+    func storePatternSnapshots(inBank bank: Int) {
+        var stored = 0
+        for i in 0..<12 {
+            guard let pattern = patternSnapshots[i] else { continue }
+            let index = bank * 16 + i
+            let old = projectA.slots[index]
+            projectA.slots[index] = ProjectSlotItem(
+                slotIndex: index, rytmPattern: pattern, rytmKitID: old.rytmKitID,
+                a4Pattern: old.a4Pattern, a4KitID: old.a4KitID
+            )
+            stored += 1
+        }
+        statusMessage = "Stored \(stored) Patterns in Project A, Bank \(["A", "B", "C", "D", "E", "F", "G", "H"][bank])"
+    }
+
+    /// Loads only the Pattern of a Project A slot. The Kit stays.
+    func loadPattern(fromSlot index: Int) {
+        guard projectA.slots.indices.contains(index), let pattern = projectA.slots[index].rytmPattern else {
+            statusMessage = "Slot \(ProjectSlotItem.slotCode(for: index)) has no Pattern"
+            return
+        }
+        selectedSlotA = index
+        pushUndoSnapshot()
+        livePattern = pattern
+        statusMessage = "Loaded Pattern \(ProjectSlotItem.slotCode(for: index))"
     }
 
     // MARK: - Scenes, Performances & Triple XY Pads

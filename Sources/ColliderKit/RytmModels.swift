@@ -493,6 +493,8 @@ public struct RytmTrackSequence: Codable, Sendable, Equatable, Hashable, Identif
     public var euclideanSteps: Int // 1...64
     public var euclideanOffset: Int // 0...63
     public var steps: [RytmStepTrig]
+    /// Optional so Patterns saved before it existed still decode.
+    public var speed: TrackSpeed?
 
     public init(trackNumber: Int, length: Int = 16) {
         self.trackNumber = trackNumber
@@ -518,6 +520,9 @@ public struct RytmPattern: Codable, Sendable, Equatable, Hashable, Identifiable 
     public var swing: Int // 50...80
     public var masterLength: Int // 16...64
     public var tracks: [RytmTrackSequence]
+    public var mfxSteps: [Bool]?
+    public var quantize: Int? // 0...127
+    public var chance: Int? // 0...100
 
     public init(id: UUID = UUID(), name: String = "Pattern A01", bpm: Double = 128.0) {
         self.id = id

@@ -104,6 +104,22 @@ enum SelfTest {
             )
             check("Embedded AI Conductor programs BPM, Scale, Rytm & A4", Int(model.livePattern.bpm) == 136 && model.musicalScale == .phrygian && !aiTurn.toolBadges.isEmpty)
 
+            // Pattern page tools
+            model.replacePattern(GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Tools"), seed: 5), "Reset")
+            model.selectedTrackNumber = 1
+            model.patternEditAllTracks = false
+            let beforeEdit = model.livePattern
+            model.editPattern(.double, "Double")
+            let doubled = model.livePattern.tracks[0].length == 32 && model.livePattern.tracks[1] == beforeEdit.tracks[1]
+            model.undo()
+            check("Pattern edit works on the selected Track only and Undo restores it", doubled && model.livePattern == beforeEdit)
+            model.fillPatternSnapshots()
+            model.storePatternSnapshots(inBank: 7)
+            check("Fill Snaps and Snaps → Bank store 12 Patterns", model.occupiedSlots(inBank: 7) == 12)
+            model.editPattern(.clearAll, "Clear")
+            model.loadPattern(fromSlot: 7 * 16)
+            check("A stored slot loads back as the live Pattern", model.livePattern.tracks == beforeEdit.tracks)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {
