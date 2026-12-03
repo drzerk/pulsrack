@@ -505,7 +505,9 @@ struct MixerWorkspaceView: View {
                         delaySend: amp[short: "DEL"]?.value ?? 0,
                         reverbSend: amp[short: "REV"]?.value ?? 0,
                         isMuted: track.isMuted,
-                        onLevelChange: { v in model.liveKit.tracks[idx].level = v },
+                        isSoloed: track.isSoloed,
+                        onToggleSolo: { model.liveKit.tracks[idx].isSoloed.toggle() },
+                        onLevelChange: { v in if !model.levelsLocked { model.liveKit.tracks[idx].level = v } },
                         onToggleMute: { model.liveKit.tracks[idx].isMuted.toggle() }
                     )
                 }
@@ -558,6 +560,7 @@ struct MixerWorkspaceView: View {
                 VStack(spacing: 2) {
                     ColliderActionTile(label: "ALL", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
                     ColliderActionTile(label: "Rand Mixers", tint: StudioSurface.colliderCrimson, filled: true) {
+                        guard !model.levelsLocked else { model.statusMessage = "Levels are locked"; return }
                         model.pushUndoSnapshot()
                         for i in model.liveKit.tracks.indices where !model.liveKit.tracks[i].isLocked {
                             model.liveKit.tracks[i].level = Int.random(in: 72...120)
@@ -568,7 +571,14 @@ struct MixerWorkspaceView: View {
                     }
                     ColliderActionTile(label: "Reset Mixers", tint: StudioSurface.colliderUmber, filled: true) {
                         model.pushUndoSnapshot()
-                        for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].level = 110; model.liveKit.tracks[i].isMuted = false }
+                        for i in model.liveKit.tracks.indices {
+                            if !model.levelsLocked { model.liveKit.tracks[i].level = 110 }
+                            model.liveKit.tracks[i].isMuted = false
+                            model.liveKit.tracks[i].isSoloed = false
+                        }
+                    }
+                    ColliderActionTile(label: "Levels Lock", tint: StudioSurface.lockGold, isActive: model.levelsLocked) {
+                        model.levelsLocked.toggle()
                     }
                     ColliderActionTile(label: "UNMUTE ALL") {
                         for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].isMuted = false }
@@ -680,197 +690,6 @@ struct ChromaticWorkspaceView: View {
     }
 }
 
-// MARK: - SCREEN 6: Live-Act Banks (Patterns A–H · Kits A–H) & Dual Rytm + A4 Performer (06_banks_live.png)
-
-struct LiveWorkspaceView: View {
-    @Environment(AppModel.self) private var model
-    private static let bankLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
-
-    var body: some View {
-        @Bindable var model = model
-
-        VStack(spacing: Space.xs) {
-            // UPPER BLOCK: Violet Patterns Bank A–H × 1–16 Launch Matrix
-            VStack(spacing: Space.xs) {
-                Text("LIVE PATTERNS (RYTM + ANALOG FOUR SYNC LAUNCH · \(model.projectA.name.uppercased()))")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(StudioSurface.colliderMagenta)
-
-                HStack(spacing: 2) {
-                    ForEach(0..<8, id: \.self) { bIdx in
-                        ColliderActionTile(
-                            label: Self.bankLetters[bIdx],
-                            tint: StudioSurface.colliderMagenta,
-                            isActive: model.activeBankA == bIdx,
-                            filled: model.activeBankA == bIdx
-                        ) {
-                            model.activeBankA = bIdx
-                        }
-                    }
-                }
-                .frame(height: 28)
-
-                ForEach(0..<2, id: \.self) { row in
-                    HStack(spacing: 2) {
-                        ForEach(0..<8, id: \.self) { col in
-                            let patNum = row * 8 + col
-                            let slotIdx = model.activeBankA * 16 + patNum
-                            let hasData = !model.projectA.slots[slotIdx].isEmpty
-                            ColliderActionTile(
-                                label: "\(patNum + 1)",
-                                tint: hasData ? StudioSurface.colliderMagenta : StudioSurface.tileDark,
-                                isActive: model.selectedSlotA == slotIdx,
-                                filled: model.selectedSlotA == slotIdx
-                            ) {
-                                model.selectedSlotA = slotIdx
-                                if hasData {
-                                    model.loadSlotFromProject(isProjectA: true, slotIndex: slotIdx)
-                                } else {
-                                    model.storeLiveIntoProjectSlot(isProjectA: true, slotIndex: slotIdx)
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxHeight: .infinity)
-                }
-            }
-            .padding(Space.sm)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(StudioSurface.colliderMagenta.opacity(0.10))
-            .overlay(Rectangle().strokeBorder(StudioSurface.hairline, lineWidth: 1))
-            .gridProbe("live-patterns-bank", area: "live-page")
-
-            // MIDDLE BLOCK: Dual Rig Live Synth/Kit Matrix (Rytm Kits + Analog Four Flavors)
-            HStack(spacing: Space.xs) {
-                VStack(spacing: Space.xs) {
-                    Text("RYTM KITS IN SET (\(model.projectA.rytmKits.count))")
-                        .font(.caption2.weight(.heavy))
-                        .foregroundStyle(StudioSurface.colliderSandGold)
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 4), spacing: 2) {
-                        ForEach(Array(model.projectA.rytmKits.prefix(8).enumerated()), id: \.element.id) { _, kit in
-                            ColliderActionTile(
-                                label: kit.name,
-                                tint: StudioSurface.colliderUmber,
-                                isActive: model.liveKit.id == kit.id,
-                                filled: model.liveKit.id == kit.id
-                            ) {
-                                model.pushUndoSnapshot()
-                                model.liveKit = kit
-                            }
-                            .frame(height: 36)
-                        }
-                    }
-                }
-                .padding(Space.sm)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(StudioSurface.colliderUmber.opacity(0.14))
-                .overlay(Rectangle().strokeBorder(StudioSurface.hairline, lineWidth: 1))
-
-                VStack(spacing: Space.xs) {
-                    Text("ANALOG FOUR LIVE SYNTH DECK (\(model.musicalRoot.label) \(model.musicalScale.rawValue))")
-                        .font(.caption2.weight(.heavy))
-                        .foregroundStyle(StudioSurface.colliderCyan)
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
-                        ForEach(A4Flavor.allCases) { flv in
-                            ColliderActionTile(
-                                label: flv.rawValue,
-                                tint: StudioSurface.colliderBlue,
-                                isActive: model.selectedA4Flavor == flv,
-                                filled: model.selectedA4Flavor == flv
-                            ) {
-                                model.rollA4Flavor(flv)
-                            }
-                            .frame(height: 36)
-                        }
-                    }
-                }
-                .padding(Space.sm)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(StudioSurface.colliderBlue.opacity(0.12))
-                .overlay(Rectangle().strokeBorder(StudioSurface.hairline, lineWidth: 1))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .gridProbe("live-dual-kits", area: "live-page")
-
-            // LOWER LIVE PERFORMANCE CONSOLE (Solo / Mute / Trigger Pads 1..12 + Violet Macro Bars + COMMIT Ribbon)
-            VStack(spacing: 2) {
-                HStack(spacing: 2) {
-                    ForEach(model.liveKit.tracks) { t in
-                        let idx = t.trackNumber - 1
-                        VStack(spacing: 2) {
-                            ColliderActionTile(label: "S", tint: StudioSurface.colliderSandGold, filled: t.isSoloed) {
-                                model.liveKit.tracks[idx].isSoloed.toggle()
-                            }
-                            .frame(height: 24)
-
-                            ColliderActionTile(label: "M", tint: StudioSurface.colliderEmerald, filled: !t.isMuted) {
-                                model.liveKit.tracks[idx].isMuted.toggle()
-                            }
-                            .frame(height: 24)
-
-                            ColliderGlowPad(
-                                title: "\(t.trackNumber)",
-                                subtitle: t.role.code,
-                                glowColor: StudioSurface.colliderSlate,
-                                isSelected: model.selectedTrackNumber == t.trackNumber
-                            ) {
-                                model.triggerTrackPad(t.trackNumber)
-                            }
-                            .frame(height: 44)
-
-                            // Violet Perf Macro Value Tile
-                            let pDepth = model.liveKit.performances[idx].depth
-                            Button {
-                                model.liveKit.performances[idx].depth = (pDepth + 32) % 128
-                            } label: {
-                                Text("\(pDepth)")
-                                    .font(.caption2.monospacedDigit().weight(.bold))
-                                    .frame(maxWidth: .infinity, minHeight: 28)
-                                    .background(StudioSurface.colliderMagenta.opacity(0.18 + Double(pDepth) / 200.0))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                // Full-width COMMIT + Song Super-Macro Slider
-                HStack(spacing: Space.xs) {
-                    ColliderActionTile(label: "COMMIT", tint: StudioSurface.colliderCrimson, filled: true) {
-                        model.commitPerformancesToKit()
-                    }
-                    .frame(width: 84, height: 32)
-
-                    Slider(
-                        value: Binding(
-                            get: { model.songMacroValue },
-                            set: { v in
-                                model.songMacroValue = v
-                                let scaled = Int((v * 127.0).rounded())
-                                for i in 0..<4 { model.liveKit.performances[i].depth = scaled }
-                                model.scrubMorph(to: v)
-                            }
-                        ),
-                        in: 0...1
-                    )
-                    .padding(.horizontal, Space.sm)
-                    .frame(height: 32)
-                    .background(StudioSurface.colliderMagenta.opacity(0.28))
-
-                    Text("SUPER-MACRO \(Int((model.songMacroValue * 100).rounded()))%")
-                        .font(.caption2.monospacedDigit().weight(.heavy))
-                        .padding(.horizontal, Space.sm)
-                }
-            }
-            .frame(height: 164)
-            .gridProbe("live-bottom-console", area: "live-page")
-        }
-        .padding(Space.sm)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .gridArea("live-page", inset: Space.sm)
-    }
-}
 
 // MARK: - SCREEN 7: Elektron Cross-Project Librarian (Project A ↔ Project B Slot/Kit/Pattern Drag & Transfer)
 

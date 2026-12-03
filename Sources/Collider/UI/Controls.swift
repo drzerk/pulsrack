@@ -348,6 +348,8 @@ struct ColliderGradientMixerStrip: View {
     let delaySend: Int
     let reverbSend: Int
     let isMuted: Bool
+    let isSoloed: Bool
+    let onToggleSolo: () -> Void
     let onLevelChange: (Int) -> Void
     let onToggleMute: () -> Void
 
@@ -412,6 +414,17 @@ struct ColliderGradientMixerStrip: View {
                     .font(.system(size: 8))
                     .foregroundStyle(.secondary)
             }
+
+            Button(action: onToggleSolo) {
+                Text("S\(indexLabel)")
+                    .font(.caption2.weight(.heavy).monospacedDigit())
+                    .foregroundStyle(isSoloed ? StudioSurface.colliderSandGold : .secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.xs)
+                    .background(StudioSurface.tileDark, in: RoundedRectangle(cornerRadius: 2))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Solo track \(indexLabel)")
 
             Button(action: onToggleMute) {
                 Text("M\(indexLabel)")

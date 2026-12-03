@@ -142,6 +142,15 @@ enum SelfTest {
             model.runKitTool(.noScenes, "Clear Scenes")
             check("Reset touches one Track; No SCN clears unlocked Scenes", onlyFirst && model.liveKit.scenes.filter { !$0.isLocked }.allSatisfy { $0.entries.isEmpty })
 
+            // Live page
+            let patternBefore = model.livePattern
+            model.loadKit(fromSlot: 1)
+            check("Kit bank loads the Kit and leaves the Pattern", model.liveKit.name == "Sub Bunker" && model.livePattern == patternBefore)
+            let levels = model.liveKit.tracks.map(\.level)
+            model.nudgeLive(nil, by: -6, "Volume Down")
+            model.undo()
+            check("Vol Down can be undone", model.liveKit.tracks.map(\.level) == levels)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

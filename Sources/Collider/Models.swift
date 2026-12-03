@@ -244,6 +244,9 @@ final class AppModel {
     var hardwarePadMode: HardwarePadMode = .track
     var activeSequencerBar: Int = 0
     var fineDials: Bool = false
+    var levelsLocked: Bool = false
+    var liveMuteMode: Bool = false
+    var activeKitBank: Int = 0 // 0..7 (A..H)
     var lockDialsOnClick: Bool = false
     var patternEditAllTracks: Bool = false
     var patternStepsShown: Int = 32 // 16, 32 or 64
@@ -859,6 +862,56 @@ final class AppModel {
     func runTrackTool(_ tool: KitTool, _ name: String) {
         let targets = allTracksLink ? Array(liveKit.tracks.indices) : [min(max(selectedTrackNumber - 1, 0), 11)]
         replaceKit(KitTools.apply(tool, to: liveKit, tracks: targets), "\(name) → \(allTracksLink ? "all Tracks" : "T\(selectedTrackNumber)")")
+    }
+
+    /// Loads only the Kit of a Project A slot. The Pattern stays.
+    func loadKit(fromSlot index: Int) {
+        guard projectA.slots.indices.contains(index), let kit = projectA.rytmKit(for: projectA.slots[index]) else {
+            statusMessage = "Slot \(ProjectSlotItem.slotCode(for: index)) has no Kit"
+            return
+        }
+        pushUndoSnapshot()
+        liveKit = kit
+        statusMessage = "Loaded Kit \(kit.name)"
+    }
+
+    /// Jumps to another filled slot of Project A.
+    func playRandomSlot() {
+        let filled = projectA.slots.indices.filter { !projectA.slots[$0].isEmpty && $0 != selectedSlotA }
+        guard let next = filled.randomElement() else {
+            statusMessage = "Project A has no other filled slot"
+            return
+        }
+        selectedSlotA = next
+        activeBankA = next / 16
+        loadSlotFromProject(isProjectA: true, slotIndex: next)
+    }
+
+    /// Moves one value on every unlocked Track: level, or a parameter of the Amp page.
+    func nudgeLive(_ code: String?, by delta: Int, _ name: String) {
+        var next = liveKit
+        for i in next.tracks.indices where !next.tracks[i].isLocked {
+            if let code {
+                guard !next.tracks[i].sound.ampPage.isLocked, var p = next.tracks[i].sound.ampPage[short: code], !p.isLocked else { continue }
+                p.setClamped(p.value + delta)
+                next.tracks[i].sound.ampPage[short: code] = p
+            } else {
+                next.tracks[i].level = min(max(next.tracks[i].level + delta, 0), 127)
+            }
+        }
+        replaceKit(next, name)
+    }
+
+    func raiseSends(by delta: Int, _ name: String) {
+        var next = liveKit
+        for i in next.tracks.indices where !next.tracks[i].isLocked && !next.tracks[i].sound.ampPage.isLocked {
+            for code in ["DEL", "REV"] {
+                guard var p = next.tracks[i].sound.ampPage[short: code], !p.isLocked else { continue }
+                p.setClamped(p.value + delta)
+                next.tracks[i].sound.ampPage[short: code] = p
+            }
+        }
+        replaceKit(next, name)
     }
 
     func selectMacroPad(_ side: MacroSide, _ pad: Int) {
