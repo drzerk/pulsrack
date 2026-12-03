@@ -23,6 +23,17 @@ struct ColliderApp: App {
             ToolbarCommands()
             InspectorCommands()
 
+            CommandGroup(before: .toolbar) {
+                Button("Toggle Dark Mode") { ThemeStore.shared.toggleDarkMode() }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Picker("Appearance", selection: Bindable(ThemeStore.shared).mode) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                Divider()
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("New Kit") { model.createNewKit() }
                     .keyboardShortcut("n")
@@ -88,6 +99,7 @@ struct ColliderApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        ThemeStore.shared.applyMode()
         NSApp.activate()
     }
 

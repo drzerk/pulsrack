@@ -4,7 +4,7 @@ import SwiftUI
 
 /// One accent color in three shades. Everything else is Apple's look.
 /// People pick the accent in Settings > Appearance (AppearanceSettings.swift).
-/// Light and dark mode follow the Mac: there is no app-specific mode setting.
+/// Light and dark mode follow the Mac unless people choose one (AppearanceMode).
 ///   APP_ACCENT=mint Collider     run with another accent, to compare
 struct Theme: Identifiable, Hashable {
     struct Shades: Hashable {
@@ -46,8 +46,34 @@ struct Theme: Identifiable, Hashable {
     ]
 }
 
-/// The chosen accent, saved in UserDefaults. Views that read `theme` redraw
-/// when it changes.
+/// Follow the Mac, or keep Collider light or dark whatever the Mac does.
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    /// nil hands the choice back to the Mac.
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// The chosen accent and light/dark mode, saved in UserDefaults. Views that
+/// read `theme` or `mode` redraw when they change.
 @Observable
 final class ThemeStore {
     static let shared = ThemeStore()
@@ -70,6 +96,26 @@ final class ThemeStore {
         didSet { UserDefaults.standard.set(themeID, forKey: "appearance.accent") }
     }
 
+    static let modeKey = "appearance.mode"
+
+    var mode: AppearanceMode {
+        didSet {
+            UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
+            applyMode()
+        }
+    }
+
+    /// Sets the look of every window, menu, and popover of the app.
+    func applyMode() {
+        NSApp.appearance = mode.appearance
+    }
+
+    /// Switches to the opposite of what is on screen now.
+    func toggleDarkMode() {
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        mode = isDark ? .light : .dark
+    }
+
     /// True while the Mac's accent is Multicolor.
     private(set) var macIsMulticolor = ThemeStore.readMulticolor()
 
@@ -84,6 +130,7 @@ final class ThemeStore {
     private init() {
         themeID = ProcessInfo.processInfo.environment["APP_ACCENT"]
             ?? UserDefaults.standard.string(forKey: "appearance.accent") ?? Self.defaultID
+        mode = UserDefaults.standard.string(forKey: Self.modeKey).flatMap(AppearanceMode.init) ?? .system
         NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.macIsMulticolor = ThemeStore.readMulticolor() }

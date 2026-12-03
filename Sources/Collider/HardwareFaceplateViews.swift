@@ -119,6 +119,20 @@ struct ColliderTopChromeBar: View {
                 .fixedSize()
 
                 Button {
+                    ThemeStore.shared.toggleDarkMode()
+                } label: {
+                    Image(systemName: "circle.lefthalf.filled")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, Space.sm)
+                        .padding(.vertical, Space.xs)
+                        .background(RoundedRectangle(cornerRadius: 2).fill(StudioSurface.tileDark))
+                }
+                .buttonStyle(.plain)
+                .help("Toggle Dark Mode (Shift-Command-D)")
+                .accessibilityLabel("Toggle Dark Mode")
+
+                Button {
                     withAnimation(Motion.quick) {
                         model.showAICoPilot.toggle()
                     }

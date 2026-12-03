@@ -24,6 +24,20 @@ enum SelfTest {
             let context = model.container.mainContext
             func kits() -> [KitDocument] { (try? context.fetch(FetchDescriptor<KitDocument>())) ?? [] }
 
+            // Dark mode. The setting lives in the app's real defaults, so put it back.
+            let savedMode = UserDefaults.standard.string(forKey: ThemeStore.modeKey)
+            let theme = ThemeStore.shared
+            let startMode = theme.mode
+            theme.mode = .dark
+            let wentDark = NSApp.appearance?.name == .darkAqua
+                && UserDefaults.standard.string(forKey: ThemeStore.modeKey) == "dark"
+            theme.toggleDarkMode()
+            let wentLight = theme.mode == .light && NSApp.appearance?.name == .aqua
+            theme.mode = .system
+            check("Dark mode switches, toggles back, and System follows the Mac", wentDark && wentLight && NSApp.appearance == nil)
+            theme.mode = startMode
+            UserDefaults.standard.set(savedMode, forKey: ThemeStore.modeKey)
+
             let before = kits().count
             model.createNewKit(name: "SelfTest 808")
             check("New Kit inserts a KitDocument", kits().count == before + 1)
