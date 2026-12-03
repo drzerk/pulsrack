@@ -189,7 +189,8 @@ enum HardwarePadMode: String, CaseIterable, Identifiable {
     case initMode = "Init"
     case solo = "Solo"
     case mute = "Mute"
-    case trig = "Trig"
+    case engine = "Eng"
+    case lock = "Lock"
     case link = "Link"
     var id: String { rawValue }
 }
@@ -242,6 +243,8 @@ final class AppModel {
     var activeHardwarePage: RytmPageKind = .synth
     var hardwarePadMode: HardwarePadMode = .track
     var activeSequencerBar: Int = 0
+    var fineDials: Bool = false
+    var lockDialsOnClick: Bool = false
     var patternEditAllTracks: Bool = false
     var patternStepsShown: Int = 32 // 16, 32 or 64
     var patternDetail: PatternDetail = .none
@@ -845,6 +848,17 @@ final class AppModel {
         liveKit = next
         persistActiveKitIfBound()
         statusMessage = name
+    }
+
+    /// Kit-wide tools work on every unlocked Track.
+    func runKitTool(_ tool: KitTool, _ name: String) {
+        replaceKit(KitTools.apply(tool, to: liveKit, tracks: Array(liveKit.tracks.indices)), name)
+    }
+
+    /// Sample, Hybrid and Reset work on the selected Track, or on all of them with All on.
+    func runTrackTool(_ tool: KitTool, _ name: String) {
+        let targets = allTracksLink ? Array(liveKit.tracks.indices) : [min(max(selectedTrackNumber - 1, 0), 11)]
+        replaceKit(KitTools.apply(tool, to: liveKit, tracks: targets), "\(name) → \(allTracksLink ? "all Tracks" : "T\(selectedTrackNumber)")")
     }
 
     func selectMacroPad(_ side: MacroSide, _ pad: Int) {

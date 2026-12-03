@@ -29,9 +29,14 @@ struct KitWorkspaceView: View {
                 .gridProbe("kit-snap-strip", area: "kit-page")
 
             // BOTTOM HALF: 3×2 Simultaneous Watermark 8-Dial Blocks (TRG · BDHD · SMP / FLT · AMP · LFO)
-            bottomSixBlockMatrix
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .gridProbe("kit-dial-matrix", area: "kit-page")
+            HStack(spacing: Space.xs) {
+                bottomSixBlockMatrix
+                    .environment(\.fineDials, model.fineDials)
+                    .environment(\.lockDialsOnClick, model.lockDialsOnClick)
+                if model.rigMode != .analogFour { dialRail }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .gridProbe("kit-dial-matrix", area: "kit-page")
 
             // Bottom Sub-Tabs (TRK | MFX | MOD | STN) + Live Status
             HStack(spacing: Space.lg) {
@@ -135,7 +140,12 @@ struct KitWorkspaceView: View {
     private func handlePadPress(_ padNum: Int) {
         let idx = padNum - 1
         let flags = NSEvent.modifierFlags
-        if model.hardwarePadMode == .mute || flags.contains(.shift) {
+        if model.hardwarePadMode == .engine {
+            model.selectedTrackNumber = padNum
+            cycleMachine(for: model.liveKit.tracks[idx])
+        } else if model.hardwarePadMode == .lock {
+            model.toggleTrackLock(padNum)
+        } else if model.hardwarePadMode == .mute || flags.contains(.shift) {
             model.liveKit.tracks[idx].isMuted.toggle()
         } else if model.hardwarePadMode == .solo {
             model.liveKit.tracks[idx].isSoloed.toggle()
@@ -154,6 +164,55 @@ struct KitWorkspaceView: View {
         } else {
             model.triggerTrackPad(padNum)
         }
+    }
+
+    private var moreMenu: some View {
+        Menu("More…") {
+            Button("Sparkle") { rollFlavor(.sparkle) }
+            Button("Dirty") { rollFlavor(.dirty) }
+            Divider()
+            Button("SY Raw") { quickMachine(.syRaw) }
+            Button("SY Chip") { quickMachine(.syChip) }
+            Button("SY Dual VCO") { quickMachine(.syDualVCO) }
+            Button("BD Acoustic") { quickMachine(.bdAcoustic) }
+            Button("HH Lab on Track 9") { model.setMachine(.hhLab, forTrack: 9) }
+            Divider()
+            Button("Analog Four: Acid 303") { model.rollA4Flavor(.acid303) }
+            Button("Analog Four: Dub Chords") { model.rollA4Flavor(.dubChord) }
+            Button("Dilla Humanize Pattern") { model.humanizePattern() }
+            Divider()
+            Button("Randomize Scenes") { model.randomizeScenes() }
+            Button("Randomize Performances") { model.randomizePerformances() }
+            Button("Commit Performances") { model.commitPerformancesToKit() }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .font(.caption2.weight(.bold))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StudioSurface.tileDark)
+    }
+
+    /// Switches that change how the dials below behave.
+    private var dialRail: some View {
+        @Bindable var model = model
+        let focus = model.selectedParam
+        return VStack(spacing: 2) {
+            ColliderActionTile(label: "All", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
+                .help("A dial change moves the same dial on every unlocked Track")
+            ColliderActionTile(label: "PL", tint: StudioSurface.lockGold, isActive: model.lockDialsOnClick) { model.lockDialsOnClick.toggle() }
+                .help("Click a dial to lock or unlock it")
+            ColliderActionTile(label: "Fine", tint: StudioSurface.colliderCrimson, isActive: model.fineDials) { model.fineDials.toggle() }
+                .help("Dials move in small steps")
+            ColliderActionTile(label: "Page") {
+                if let focus { model.togglePageLock(trackNumber: focus.trackNumber, pageKind: focus.pageKind) }
+            }
+            .help("Lock or unlock the page of the selected dial")
+            ColliderActionTile(label: "UL", tint: StudioSurface.colliderUmber) {
+                model.replaceKit(KitTools.unlockAll(track: model.selectedTrackNumber - 1, in: model.liveKit), "Unlock T\(model.selectedTrackNumber)")
+            }
+            .help("Remove every lock on the selected Track")
+        }
+        .frame(width: 48)
     }
 
     private var rightScopeAndActionMatrix: some View {
@@ -178,41 +237,53 @@ struct KitWorkspaceView: View {
                 }
                 .frame(height: 36)
 
-                // Dense 5-Row Heuristic Flavor & Sound-Design Action Matrix (matching 01_kit.png!)
+                // Five rows of sound-design actions, then a row for the rarer ones
                 HStack(spacing: 2) {
                     ColliderActionTile(label: "Classic") { quickMachine(.bdClassic) }
                     ColliderActionTile(label: "Hard") { quickMachine(.bdHard) }
                     ColliderActionTile(label: "FM") { quickMachine(.bdFM) }
                     ColliderActionTile(label: "Tonal", isActive: model.selectedFlavor == .tonal) { rollFlavor(.tonal) }
-                    ColliderActionTile(label: "SY Raw") { quickMachine(.syRaw) }
-                    ColliderActionTile(label: "SY Chip") { quickMachine(.syChip) }
-                    ColliderActionTile(label: "DVCO") { quickMachine(.syDualVCO) }
+                    ColliderActionTile(label: "Noise") { quickMachine(.utNoise) }
+                    ColliderActionTile(label: "Pulse") { quickMachine(.utImpulse) }
+                    ColliderActionTile(label: "Sample") { model.runTrackTool(.sample, "Sample") }
                 }
                 HStack(spacing: 2) {
                     ColliderActionTile(label: "Snap", isActive: model.selectedFlavor == .snap) { rollFlavor(.snap) }
-                    ColliderActionTile(label: "Sparkle", isActive: model.selectedFlavor == .sparkle) { rollFlavor(.sparkle) }
+                    ColliderActionTile(label: "Hybrid") { model.runTrackTool(.hybrid, "Hybrid") }
                     ColliderActionTile(label: "808") { quickMachine(.bdSilky) }
                     ColliderActionTile(label: "Subs", isActive: model.selectedFlavor == .subs) { rollFlavor(.subs) }
-                    ColliderActionTile(label: "HH Lab") { model.setMachine(.hhLab, forTrack: 9) }
-                    ColliderActionTile(label: "Natural") { model.setMachine(.sdNatural, forTrack: 2) }
-                    ColliderActionTile(label: "Acoustic") { quickMachine(.bdAcoustic) }
+                    ColliderActionTile(label: "Rings") { model.runKitTool(.rings, "Rings") }
+                    ColliderActionTile(label: "Natural") { model.runKitTool(.natural, "Natural") }
+                    ColliderActionTile(label: "Kicks") { model.runKitTool(.kicks, "Kicks") }
                 }
                 HStack(spacing: 2) {
-                    ColliderActionTile(label: "Dirty", isActive: model.selectedFlavor == .dirty) { rollFlavor(.dirty) }
+                    ColliderActionTile(label: "Norm") { model.runKitTool(.normalize, "Normalize") }
                     ColliderActionTile(label: "Dark", isActive: model.selectedFlavor == .dark) { rollFlavor(.dark) }
-                    ColliderActionTile(label: "Acid 303") { model.rollA4Flavor(.acid303) }
-                    ColliderActionTile(label: "Dub Chd") { model.rollA4Flavor(.dubChord) }
+                    ColliderActionTile(label: "Ping") { model.runKitTool(.ping, "Ping") }
+                    ColliderActionTile(label: "Cut Up") { model.runKitTool(.cutUp, "Cut Up") }
                     ColliderActionTile(label: "Tighten") { nudgeAllDecays(-14) }
                     ColliderActionTile(label: "Loosen") { nudgeAllDecays(14) }
-                    ColliderActionTile(label: "Dilla") { model.humanizePattern() }
+                    ColliderActionTile(label: "Fluff") { model.runKitTool(.fluff, "Fluff") }
                 }
                 HStack(spacing: 2) {
-                    ColliderActionTile(label: "FX ↑", tint: StudioSurface.colliderCyan) { nudgeSends(12) }
+                    ColliderActionTile(label: "Bias ↓") { model.runKitTool(.biasDown, "Bias Down") }
+                    ColliderActionTile(label: "Bias ↑") { model.runKitTool(.biasUp, "Bias Up") }
                     ColliderActionTile(label: "FX ↓", tint: StudioSurface.colliderCyan) { nudgeSends(-12) }
-                    ColliderActionTile(label: "Via SCN") { model.randomizeScenes() }
-                    ColliderActionTile(label: "By PRF") { model.randomizePerformances() }
-                    ColliderActionTile(label: "Commit") { model.commitPerformancesToKit() }
+                    ColliderActionTile(label: "FX ↑", tint: StudioSurface.colliderCyan) { nudgeSends(12) }
+                    ColliderActionTile(label: "Pan LFO") { model.runKitTool(.panLFO, "Pan LFO") }
+                    ColliderActionTile(label: "Vol LFO") { model.runKitTool(.volumeLFO, "Volume LFO") }
+                    ColliderActionTile(label: "SYN LFO") { model.runKitTool(.synthLFO, "Synth LFO") }
+                }
+                HStack(spacing: 2) {
+                    ColliderActionTile(label: "Mono") { model.runKitTool(.mono, "Mono") }
+                    ColliderActionTile(label: "Reverse") { model.runKitTool(.reverse, "Reverse Samples") }
+                    ColliderActionTile(label: "Retune") {
+                        model.runKitTool(.retune(root: model.musicalRoot.rawValue, intervals: model.musicalScale.intervals), "Retune to \(model.musicalRoot.label) \(model.musicalScale.rawValue)")
+                    }
+                    ColliderActionTile(label: "No SCN") { model.runKitTool(.noScenes, "Clear Scenes") }
+                    ColliderActionTile(label: "No PRF") { model.runKitTool(.noPerformances, "Clear Performances") }
                     ColliderActionTile(label: "RND Eng", isActive: model.flavorChangesMachines) { model.flavorChangesMachines.toggle() }
+                    moreMenu
                 }
 
                 // Bottom Colored Action Strip: [MUTES] [LOCK] [UNLOCK] [SNAPS] [KIT GEN] [PTN GEN]
@@ -243,7 +314,7 @@ struct KitWorkspaceView: View {
             VStack(spacing: 2) {
                 ColliderActionTile(label: "Rand", tint: StudioSurface.colliderCrimson) { model.rollSelectedFlavor() }
                 ColliderActionTile(label: "Morph", tint: StudioSurface.colliderCyan) { model.scrubMorph(to: 0.5) }
-                ColliderActionTile(label: "Save", tint: StudioSurface.colliderSandGold) { model.captureSnapshot(slot: model.liveBank.slotA) }
+                ColliderActionTile(label: "Reset", tint: StudioSurface.colliderSandGold) { model.runTrackTool(.reset, "Reset") }
                 ColliderActionTile(label: "All", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
             }
             .frame(width: 48)

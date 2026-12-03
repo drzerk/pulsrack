@@ -133,6 +133,15 @@ enum SelfTest {
             check("Moving onto a locked pad keeps the entry", model.liveKit.scenes[0].entries.count == 1 && model.liveKit.scenes[5].entries.isEmpty)
             model.toggleMacroPadLock(.scenes, 5)
 
+            // Kit tools
+            let beforeTool = model.liveKit
+            model.selectedTrackNumber = 1
+            model.allTracksLink = false
+            model.runTrackTool(.reset, "Reset")
+            let onlyFirst = model.liveKit.tracks[1] == beforeTool.tracks[1]
+            model.runKitTool(.noScenes, "Clear Scenes")
+            check("Reset touches one Track; No SCN clears unlocked Scenes", onlyFirst && model.liveKit.scenes.filter { !$0.isLocked }.allSatisfy { $0.entries.isEmpty })
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

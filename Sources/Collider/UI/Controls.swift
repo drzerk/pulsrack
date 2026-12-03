@@ -135,7 +135,14 @@ struct ColliderActionTile: View {
 
 // MARK: - 3. Precision Hairline-Arc Collider Rotary Encoder
 
+extension EnvironmentValues {
+    @Entry var fineDials: Bool = false
+    @Entry var lockDialsOnClick: Bool = false
+}
+
 struct RotaryEncoderView: View {
+    @Environment(\.fineDials) private var fineDials
+    @Environment(\.lockDialsOnClick) private var lockDialsOnClick
     let parameter: RytmParameter
     let accent: Color
     let isSelected: Bool
@@ -238,7 +245,7 @@ struct RotaryEncoderView: View {
                         onSelect()
                     }
                     let base = dragStartValue ?? parameter.value
-                    let fine = NSEvent.modifierFlags.contains(.shift)
+                    let fine = fineDials || NSEvent.modifierFlags.contains(.shift)
                     let span = max(1, parameter.maxValue - parameter.minValue)
                     let sweepPx: CGFloat = fine ? 380 : 128
                     let delta = Int(((-drag.translation.height) / sweepPx * CGFloat(span)).rounded())
@@ -254,7 +261,7 @@ struct RotaryEncoderView: View {
         )
         .simultaneousGesture(
             TapGesture(count: 1).onEnded {
-                if NSEvent.modifierFlags.contains(.option) { onToggleLock() } else { onSelect() }
+                if lockDialsOnClick || NSEvent.modifierFlags.contains(.option) { onToggleLock() } else { onSelect() }
             }
         )
         .help("\(parameter.name) (\(parameter.minValue)…\(parameter.maxValue)) — Drag, Shift-drag fine, Double-click reset, Option-click Lock")
