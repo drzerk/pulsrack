@@ -50,6 +50,15 @@ struct ColliderApp: App {
                         .keyboardShortcut(item.shortcutKey, modifiers: [.command])
                 }
                 Divider()
+                Button("Toggle Integrated AI Co-Pilot") { model.showAICoPilot.toggle() }
+                    .keyboardShortcut("k")
+                Button("Switch Rig: Rytm / Analog Four / Dual") {
+                    let all = RigMode.allCases
+                    let idx = all.firstIndex(of: model.rigMode) ?? 0
+                    model.rigMode = all[(idx + 1) % all.count]
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                Divider()
                 Button("Roll Active Flavor") { model.rollSelectedFlavor() }
                     .keyboardShortcut("r")
                 Button("Apply Dilla Humanize") { model.humanizePattern() }
@@ -59,8 +68,6 @@ struct ColliderApp: App {
                 Divider()
                 Button("Toggle Selected Track Lock") { model.toggleTrackLock(model.selectedTrackNumber) }
                     .keyboardShortcut("l")
-                Button("Show or Hide Inspector") { model.showInspector.toggle() }
-                    .keyboardShortcut("i")
                 Divider()
                 Button("Push Kit to Rytm Workbuffer") { model.pushKitToRytmWorkbuffer() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -109,7 +116,7 @@ enum Store {
     static func makeContainer() -> ModelContainer {
         do {
             return try ModelContainer(
-                for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self,
+                for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self, ProjectDocument.self,
                 configurations: ModelConfiguration(url: url)
             )
         } catch {

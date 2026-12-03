@@ -1,7 +1,6 @@
 import SwiftUI
 import ColliderKit
 
-/// Corner radii on the 4-pt scale.
 enum Radius {
     static let xs: CGFloat = 4
     static let sm: CGFloat = 8
@@ -9,160 +8,96 @@ enum Radius {
     static let lg: CGFloat = 16
 }
 
-/// Hardware-proportioned layout constants (all multiples of 4 pt).
 enum StudioLayout {
-    static let encoderDialSize: CGFloat = 48
-    static let encoderCellWidth: CGFloat = 80
-    static let hardwarePadHeight: CGFloat = 76
-    static let leftDeckWidth: CGFloat = 396
-    static let oledHeight: CGFloat = 176
-    static let stepKeyHeight: CGFloat = 52
-    static let faderHeight: CGFloat = 140
-    static let xyPadSize: CGFloat = 188
+    static let encoderDialSize: CGFloat = 44
+    static let encoderCellWidth: CGFloat = 68
+    static let aiDrawerWidth: CGFloat = 340
+    static let xyPadMinSize: CGFloat = 180
 }
 
-/// Adaptive Light / Dark / High-Contrast Elektron Analog Rytm MKII chassis & OLED tokens.
+/// Authentic Marcos Kohler Collider palette (deep black studio canvas + radial glow emerald, gold, crimson, cyan, magenta, and blue; adaptive for Light & Dark checks).
 enum StudioSurface {
     static let chassis = Color(
-        light: 0xE5E7EE,
-        dark: 0x131519,
-        highContrastLight: 0xDCDFE8,
-        highContrastDark: 0x0D0E12
+        light: 0xECEEF2,
+        dark: 0x060709,
+        highContrastLight: 0xE2E5EC,
+        highContrastDark: 0x020304
     )
 
     static let card = Color(
-        light: 0xF2F3F7,
-        dark: 0x1B1D23,
-        highContrastLight: 0xEAECEF,
-        highContrastDark: 0x15171C
+        light: 0xF6F7FA,
+        dark: 0x0D0F13,
+        highContrastLight: 0xFFFFFF,
+        highContrastDark: 0x08090C
     )
 
     static let cardHeader = Color(
-        light: 0xE6E8F0,
-        dark: 0x23262E,
-        highContrastLight: 0xD8DBE6,
-        highContrastDark: 0x2B2F3A
+        light: 0xE4E7EE,
+        dark: 0x15181F,
+        highContrastLight: 0xD8DCE6,
+        highContrastDark: 0x1C2029
     )
 
-    static let oledBezel = Color(
-        light: 0x101318,
-        dark: 0x080A0D,
-        highContrastLight: 0x0A0C10,
-        highContrastDark: 0x040507
-    )
-
-    static let oledInk = Color(
-        light: 0xF1F5F9,
-        dark: 0xF1F5F9,
-        highContrastLight: 0xFFFFFF,
-        highContrastDark: 0xFFFFFF
-    )
-
-    static let oledSecondary = Color(
-        light: 0x94A3B8,
-        dark: 0x94A3B8,
-        highContrastLight: 0xCBD5E1,
-        highContrastDark: 0xCBD5E1
+    static let tileDark = Color(
+        light: 0xE2E5ED,
+        dark: 0x181B22,
+        highContrastLight: 0xD4D8E3,
+        highContrastDark: 0x20242E
     )
 
     static let encoderWell = Color(
-        light: 0xDFE1E9,
-        dark: 0x101216,
-        highContrastLight: 0xCFD2DE,
-        highContrastDark: 0x090A0D
+        light: 0xDDE0E9,
+        dark: 0x0A0C10,
+        highContrastLight: 0xCFD3DF,
+        highContrastDark: 0x050608
     )
 
     static let encoderRingTrack = Color(
-        light: 0xC4C7D4,
-        dark: 0x323640,
-        highContrastLight: 0xA8ACB8,
-        highContrastDark: 0x464B59
-    )
-
-    static let padIdle = Color(
-        light: 0xE8EAF0,
-        dark: 0x242730,
-        highContrastLight: 0xDADDE6,
-        highContrastDark: 0x2C303B
-    )
-
-    static let keycap = Color(
-        light: 0xECEEF4,
-        dark: 0x262932,
-        highContrastLight: 0xDFE2EC,
-        highContrastDark: 0x2E323D
-    )
-
-    static let stepIdle = Color(
-        light: 0xE3E5ED,
-        dark: 0x1E2128,
-        highContrastLight: 0xD3D6E2,
-        highContrastDark: 0x272B34
+        light: 0xBFC4D2,
+        dark: 0x252932,
+        highContrastLight: 0x9FA5B8,
+        highContrastDark: 0x3A404E
     )
 
     static let hairline = Color(
-        light: 0xCFD2DE,
-        dark: 0x303440,
-        highContrastLight: 0xAEB2C2,
-        highContrastDark: 0x4C5162
+        light: 0xC8CDD9,
+        dark: 0x242832,
+        highContrastLight: 0xA4ABB9,
+        highContrastDark: 0x3D4354
     )
 
-    static let lockGold = Color(
-        light: 0xB86E00,
-        dark: 0xFBBF24,
-        highContrastLight: 0x925600,
-        highContrastDark: 0xFDE047
-    )
+    // Signature Collider Glow Colors (measured from reference sheets)
+    static let colliderEmerald = Color(light: 0x0D8A6A, dark: 0x12A87D)
+    static let colliderSandGold = Color(light: 0x8F734C, dark: 0xC7AB82)
+    static let colliderCyan = Color(light: 0x0E849E, dark: 0x22C3DC)
+    static let colliderCrimson = Color(light: 0xB02330, dark: 0xD93848)
+    static let colliderMagenta = Color(light: 0x8A259E, dark: 0xB83AD1)
+    static let colliderBlue = Color(light: 0x1864AB, dark: 0x2486E2)
+    static let colliderSlate = Color(light: 0x525866, dark: 0x7A8294)
+    static let colliderUmber = Color(light: 0x6E3B26, dark: 0x9E5234)
+    static let lockGold = Color(light: 0xB86E00, dark: 0xFBBF24)
+    static let muteGreen = Color(light: 0x0F8A5F, dark: 0x34D399)
 
-    static let muteRed = Color(
-        light: 0xDC2626,
-        dark: 0xF87171,
-        highContrastLight: 0xB91C1C,
-        highContrastDark: 0xFCA5A5
-    )
-
-    static let soloGreen = Color(
-        light: 0x15803D,
-        dark: 0x4ADE80,
-        highContrastLight: 0x166534,
-        highContrastDark: 0x86EFAC
-    )
-
-    static let sceneBlue = Color(
-        light: 0x0284C7,
-        dark: 0x38BDF8,
-        highContrastLight: 0x0369A1,
-        highContrastDark: 0x7DD3FC
-    )
-
-    static let pLockCyan = Color(
-        light: 0x0E7490,
-        dark: 0x38BDF8,
-        highContrastLight: 0x155E75,
-        highContrastDark: 0x7DD3FC
+    static let watermarkInk = Color(
+        light: 0x94A3B8,
+        dark: 0x2B4257,
+        highContrastLight: 0x64748B,
+        highContrastDark: 0x36536E
     )
 
     static func pageAccent(_ kind: RytmPageKind) -> Color {
         switch kind {
-        case .synth:
-            Palette.accent
-        case .sample:
-            Color(light: 0x0284C7, dark: 0x38BDF8)
-        case .filter:
-            Color(light: 0x0D9488, dark: 0x2DD4BF)
-        case .amp:
-            Color(light: 0xD97706, dark: 0xFBBF24)
-        case .lfo, .fxLFO:
-            Color(light: 0x7C3AED, dark: 0xA78BFA)
-        case .trig:
-            Color(light: 0x4F46E5, dark: 0x818CF8)
-        case .delay, .reverb, .distortion, .compressor, .track:
-            Palette.accent
+        case .synth: colliderEmerald
+        case .sample: colliderCyan
+        case .filter: colliderSandGold
+        case .amp: colliderMagenta
+        case .lfo, .fxLFO: colliderBlue
+        case .trig: colliderSandGold
+        case .delay, .reverb, .distortion, .compressor, .track: colliderCyan
         }
     }
 }
 
-/// Centralized motion tokens.
 enum Motion {
     static let quick = Animation.easeOut(duration: 0.12)
     static let ui = Animation.snappy(duration: 0.18)

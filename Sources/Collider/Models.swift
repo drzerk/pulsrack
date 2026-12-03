@@ -25,9 +25,7 @@ final class KitDocument {
     }
 
     var decodedKit: RytmKit {
-        get {
-            (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON)) ?? RytmKit(id: uuid, name: title)
-        }
+        get { (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON)) ?? RytmKit(id: uuid, name: title) }
         set {
             title = newValue.name
             summary = newValue.machineSummary
@@ -54,9 +52,7 @@ final class SnapshotBankDocument {
     }
 
     var decodedBank: RytmSnapshotBank {
-        get {
-            (try? JSONDecoder().decode(RytmSnapshotBank.self, from: payloadJSON)) ?? RytmSnapshotBank(id: uuid, name: title)
-        }
+        get { (try? JSONDecoder().decode(RytmSnapshotBank.self, from: payloadJSON)) ?? RytmSnapshotBank(id: uuid, name: title) }
         set {
             title = newValue.name
             occupiedSlots = newValue.occupiedCount
@@ -82,9 +78,7 @@ final class PatternDocument {
     }
 
     var decodedPattern: RytmPattern {
-        get {
-            (try? JSONDecoder().decode(RytmPattern.self, from: payloadJSON)) ?? RytmPattern(id: uuid, name: title, bpm: bpm)
-        }
+        get { (try? JSONDecoder().decode(RytmPattern.self, from: payloadJSON)) ?? RytmPattern(id: uuid, name: title, bpm: bpm) }
         set {
             title = newValue.name
             bpm = newValue.bpm
@@ -93,113 +87,156 @@ final class PatternDocument {
     }
 }
 
-/// Primary workspaces. Snapshot mode automatically walks through every case in Light and Dark mode.
+@Model
+final class ProjectDocument {
+    var uuid: UUID = UUID()
+    var title: String
+    var slotCount: Int = 0
+    var payloadJSON: Data = Data()
+    var updatedAt: Date = Date.now
+
+    init(project: ElektronProject) {
+        self.uuid = project.id
+        self.title = project.name
+        self.slotCount = project.populatedSlotCount
+        self.payloadJSON = (try? JSONEncoder().encode(project)) ?? Data()
+        self.updatedAt = Date.now
+    }
+
+    var decodedProject: ElektronProject {
+        get { (try? JSONDecoder().decode(ElektronProject.self, from: payloadJSON)) ?? ElektronProject(id: uuid, name: title) }
+        set {
+            title = newValue.name
+            slotCount = newValue.populatedSlotCount
+            payloadJSON = (try? JSONEncoder().encode(newValue)) ?? Data()
+            updatedAt = Date.now
+        }
+    }
+}
+
+/// The 7 full-bleed Collider pages (6 iconic Collider pages + Cross-Project Librarian).
+/// Snapshot mode automatically captures every page in Light and Dark mode.
 enum SidebarItem: String, CaseIterable, Identifiable {
     case kit
+    case mixer
+    case chromatic
     case pattern
     case scenes
-    case mixer
-    case snapshots
+    case live
+    case projects
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .kit: "Kit & Voices"
-        case .pattern: "Pattern & Euclidean"
+        case .kit: "Kit & Synth"
+        case .mixer: "Mixer & XY"
+        case .chromatic: "Chromatic Pads"
+        case .pattern: "Pattern Matrix"
         case .scenes: "Scenes & Perf"
-        case .mixer: "Mixer, FX & XY"
-        case .snapshots: "Snapshots & Library"
+        case .live: "Live Banks & Rig"
+        case .projects: "Projects A↔B"
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .kit: "Kit"
-        case .pattern: "Pattern"
-        case .scenes: "Scenes"
-        case .mixer: "Mixer & FX"
-        case .snapshots: "Snapshots"
+        case .kit: "KIT"
+        case .mixer: "MIX·XY"
+        case .chromatic: "CHROM"
+        case .pattern: "PTN"
+        case .scenes: "SCN·PRF"
+        case .live: "LIVE"
+        case .projects: "PROJ A↔B"
         }
     }
 
     var symbol: String {
         switch self {
-        case .kit: "slider.horizontal.below.square.filled.and.square"
-        case .pattern: "square.grid.4x3.fill"
-        case .scenes: "circle.grid.3x3.fill"
+        case .kit: "circle.grid.3x3.fill"
         case .mixer: "slider.vertical.3"
-        case .snapshots: "square.stack.3d.up.fill"
+        case .chromatic: "square.grid.4x3.fill"
+        case .pattern: "record.circle"
+        case .scenes: "sparkles"
+        case .live: "bolt.horizontal.fill"
+        case .projects: "arrow.left.arrow.right.square.fill"
         }
     }
 
     var shortcutKey: KeyEquivalent {
         switch self {
         case .kit: "1"
-        case .pattern: "2"
-        case .scenes: "3"
-        case .mixer: "4"
-        case .snapshots: "5"
+        case .mixer: "2"
+        case .chromatic: "3"
+        case .pattern: "4"
+        case .scenes: "5"
+        case .live: "6"
+        case .projects: "7"
         }
     }
 }
 
-/// Physical Analog Rytm MKII pad matrix modes (`TRK`, `MUTE`, `CHROM`, `SCENE`, `PERF`, `LINK`).
+enum KitBottomSubTab: String, CaseIterable, Identifiable {
+    case trk = "TRK"
+    case mfx = "MFX"
+    case mod = "MOD"
+    case stn = "STN"
+    var id: String { rawValue }
+}
+
 enum HardwarePadMode: String, CaseIterable, Identifiable {
-    case track = "TRK"
-    case mute = "MUTE"
-    case chromatic = "CHROM"
-    case scene = "SCENE"
-    case perf = "PERF"
-    case link = "LINK"
-
+    case track = "Track"
+    case initMode = "Init"
+    case solo = "Solo"
+    case mute = "Mute"
+    case trig = "Trig"
+    case link = "Link"
     var id: String { rawValue }
 }
 
-/// Pad strip play modes.
-enum PadPlayMode: String, CaseIterable, Identifiable {
-    case pads = "12 Pads"
-    case link = "Pad Link"
-    case chromatic = "Chromatic"
-
-    var id: String { rawValue }
-}
-
-/// Focused parameter for the Right Inspector.
 struct SelectedParamFocus: Equatable {
-    var trackNumber: Int // 1..12 or 13 for Master FX
+    var trackNumber: Int
     var pageKind: RytmPageKind
     var paramIndex: Int
 }
 
-/// Menu state bridge so SwiftUI Commands stay reactive (`swift-swiftui` rule).
-@MainActor
-final class MenuState: ObservableObject {
-    static let shared = MenuState()
-    @Published private(set) var canUndo = false
-    @Published private(set) var canRedo = false
-
-    func update(canUndo: Bool, canRedo: Bool) {
-        if self.canUndo != canUndo { self.canUndo = canUndo }
-        if self.canRedo != canRedo { self.canRedo = canRedo }
-    }
-}
-
-/// Shared studio state across workspaces, persistent pad bar, inspector, and CoreMIDI.
 @Observable
 final class AppModel {
     let container: ModelContainer
     var sidebar: SidebarItem? = .kit
-    var showInspector: Bool = true
+    var kitSubTab: KitBottomSubTab = .trk
+    var showAICoPilot: Bool = false
     var selectedKitDocID: PersistentIdentifier?
 
-    // Live working buffers
+    // Unified Live-Act Rig State (Analog Rytm + Analog Four + Musical Context)
+    var rigMode: RigMode = .rytm
+    var musicalRoot: MusicalRoot = .f
+    var musicalScale: MusicalScale = .minor
+    var filterFollowsNote: Bool = true
+    var songMacroValue: Double = 0.35
+
+    // Analog Rytm Live Buffers
     var liveKit: RytmKit = RytmKit(name: "Init Kit")
     var livePattern: RytmPattern = GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Pattern A01"), seed: 1)
     var liveBank: RytmSnapshotBank = RytmSnapshotBank(name: "Session Snapshots")
+    var patternSnapshots: [RytmPattern?] = Array(repeating: nil, count: 12)
     var morphPosition: Double = 0.0
 
-    // Selection & generative options
+    // Analog Four Live Buffers
+    var liveA4Kit: A4Kit = A4Generator.applyFlavor(.dubChord, to: A4Kit(name: "A4 Dub Chords"), root: .f, seed: 21)
+    var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0)
+    var selectedA4TrackNumber: Int = 1 // 1..6
+    var selectedA4Flavor: A4Flavor = .dubChord
+
+    // Cross-Project Librarian (Project A <-> Project B)
+    var projectA: ElektronProject = ElektronProject(name: "Club Set Alpha", masterBPM: 132.0, musicalRoot: .f, musicalScale: .minor)
+    var projectB: ElektronProject = ElektronProject(name: "Warehouse Crate B", masterBPM: 136.0, musicalRoot: .c, musicalScale: .phrygian)
+    var selectedSlotA: Int = 0 // 0..127 (A01..H16)
+    var selectedSlotB: Int = 0
+    var activeBankA: Int = 0 // 0..7 (A..H)
+    var activeBankB: Int = 0
+
+    // Selection & Generative Options
     var activeHardwarePage: RytmPageKind = .synth
     var hardwarePadMode: HardwarePadMode = .track
     var activeSequencerBar: Int = 0
@@ -214,70 +251,92 @@ final class AppModel {
     var limitFilterResonance: Bool = true
     var selectedGroove: GroovePreset = .techno
 
-    // Pad strip & XY state
-    var padMode: PadPlayMode = .pads
+    // Chromatic & Triple XY Pads (Filter · Drive · FX)
     var linkedTrackNumbers: Set<Int> = [1, 5]
     var chromaticOctave: Int = 0
-    var xy1X: Double = 0.82
-    var xy1Y: Double = 0.18
-    var xy1Spring: Bool = false
-    var xy2X: Double = 0.25
-    var xy2Y: Double = 0.30
-    var xy2Spring: Bool = true
+    var xyFilterX: Double = 0.78
+    var xyFilterY: Double = 0.22
+    var xyDriveX: Double = 0.28
+    var xyDriveY: Double = 0.34
+    var xyFXX: Double = 0.32
+    var xyFXY: Double = 0.40
 
-    // MIDI & status
+    // MIDI & Status
     var midiProfile: RytmMIDIProfile = RytmMIDIProfile()
+    var a4MIDIOutputID: Int32?
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
-    var statusMessage: String = "Offline Studio Ready"
+    var statusMessage: String = "Rytm + Analog Four Live Studio Ready"
     var isSysExBusy: Bool = false
     var canUndo: Bool = false
     var canRedo: Bool = false
 
-    /// Settings tab persistence
     var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
     }
 
-    @ObservationIgnored private var undoHistory: [(RytmKit, RytmPattern)] = []
-    @ObservationIgnored private var redoHistory: [(RytmKit, RytmPattern)] = []
+    @ObservationIgnored private var undoHistory: [(RytmKit, RytmPattern, A4Kit, A4Pattern)] = []
+    @ObservationIgnored private var redoHistory: [(RytmKit, RytmPattern, A4Kit, A4Pattern)] = []
 
     init(container: ModelContainer) {
         self.container = container
-        // Seed initial Snapshot slots A & B so morphing works out of the box
         var slot0 = liveKit
-        slot0.name = "Anchor Kit"
+        slot0.name = "K1 Anchor"
         let slot1 = GeneratorEngine.applyFlavor(.dirty, to: liveKit, limitFilterResonance: true, seed: 108)
         liveBank.slots[0] = slot0
         liveBank.slots[1] = slot1
+        patternSnapshots[0] = livePattern
+        seedInitialProjects()
+    }
+
+    private func seedInitialProjects() {
+        projectA.rytmKits = [liveKit, GeneratorEngine.applyFlavor(.subs, to: RytmKit(name: "Sub Bunker"), seed: 11)]
+        projectA.a4Kits = [liveA4Kit, A4Generator.applyFlavor(.acid303, to: A4Kit(name: "303 Razor"), root: .f, seed: 12)]
+        for i in 0..<8 {
+            let pat = GeneratorEngine.applyGroove(GroovePreset.allCases[i % GroovePreset.allCases.count], to: RytmPattern(name: "Set A\(i + 1)"), seed: UInt64(i + 1))
+            let a4Pat = A4Pattern(name: "A4 A\(i + 1)", bpm: pat.bpm)
+            projectA.slots[i] = ProjectSlotItem(
+                slotIndex: i,
+                rytmPattern: pat,
+                rytmKitID: projectA.rytmKits[i % projectA.rytmKits.count].id,
+                a4Pattern: a4Pat,
+                a4KitID: projectA.a4Kits[i % projectA.a4Kits.count].id
+            )
+        }
+
+        projectB.rytmKits = [GeneratorEngine.applyFlavor(.dirty, to: RytmKit(name: "Industrial Kit"), seed: 33)]
+        projectB.a4Kits = [A4Generator.applyFlavor(.berlinLead, to: A4Kit(name: "Warehouse Lead"), root: .c, seed: 44)]
+        for i in 0..<4 {
+            let pat = GeneratorEngine.applyGroove(.electro, to: RytmPattern(name: "Crate A\(i + 1)"), seed: UInt64(50 + i))
+            projectB.slots[i] = ProjectSlotItem(
+                slotIndex: i,
+                rytmPattern: pat,
+                rytmKitID: projectB.rytmKits[0].id,
+                a4Pattern: A4Pattern(name: "Crate Synth \(i + 1)", bpm: 136),
+                a4KitID: projectB.a4Kits[0].id
+            )
+        }
     }
 
     var selectedTrack: RytmTrack {
-        get {
-            let idx = RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)
-            return liveKit.tracks[idx]
-        }
-        set {
-            let idx = RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)
-            liveKit.tracks[idx] = newValue
-        }
+        get { liveKit.tracks[RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)] }
+        set { liveKit.tracks[RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)] = newValue }
     }
 
     var selectedSequence: RytmTrackSequence {
-        get {
-            let idx = RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)
-            return livePattern.tracks[idx]
-        }
-        set {
-            let idx = RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)
-            livePattern.tracks[idx] = newValue
-        }
+        get { livePattern.tracks[RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)] }
+        set { livePattern.tracks[RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)] = newValue }
     }
 
-    // MARK: - Undo / Redo History
+    var selectedA4Track: A4VoiceTrack {
+        get { liveA4Kit.tracks[RytmParameter.clamp(selectedA4TrackNumber - 1, min: 0, max: 5)] }
+        set { liveA4Kit.tracks[RytmParameter.clamp(selectedA4TrackNumber - 1, min: 0, max: 5)] = newValue }
+    }
+
+    // MARK: - Undo / Redo
 
     func pushUndoSnapshot() {
-        undoHistory.append((liveKit, livePattern))
+        undoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
         if undoHistory.count > 40 { undoHistory.removeFirst() }
         redoHistory.removeAll()
         canUndo = !undoHistory.isEmpty
@@ -286,27 +345,31 @@ final class AppModel {
 
     func undo() {
         guard let prev = undoHistory.popLast() else { return }
-        redoHistory.append((liveKit, livePattern))
+        redoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
         liveKit = prev.0
         livePattern = prev.1
+        liveA4Kit = prev.2
+        liveA4Pattern = prev.3
         persistActiveKitIfBound()
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
-        statusMessage = "Undid last change"
+        statusMessage = "Undo"
     }
 
     func redo() {
         guard let next = redoHistory.popLast() else { return }
-        undoHistory.append((liveKit, livePattern))
+        undoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
         liveKit = next.0
         livePattern = next.1
+        liveA4Kit = next.2
+        liveA4Pattern = next.3
         persistActiveKitIfBound()
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
-        statusMessage = "Redid change"
+        statusMessage = "Redo"
     }
 
-    // MARK: - Library Persistence & Import
+    // MARK: - Library & Archive Bootstrap
 
     func bootstrapLibraryIfNeeded() {
         guard !Store.isOverridden else { return }
@@ -323,7 +386,6 @@ final class AppModel {
             return
         }
 
-        // Automatically import the user's Collider.imazingapp if accessible, otherwise create starter kits
         let defaultArchive = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
         if FileManager.default.isReadableFile(atPath: defaultArchive.path),
            let imported = try? ColliderArchiveImporter.importFromURL(defaultArchive),
@@ -348,6 +410,9 @@ final class AppModel {
         try? container.mainContext.save()
         selectedKitDocID = doc.id
         liveKit = kit
+        if !projectA.rytmKits.contains(where: { $0.id == kit.id }) {
+            projectA.rytmKits.append(kit)
+        }
         statusMessage = "Created \(kit.name)"
     }
 
@@ -361,6 +426,7 @@ final class AppModel {
         try? container.mainContext.save()
         selectedKitDocID = doc.id
         liveKit = copy
+        projectA.rytmKits.append(copy)
         statusMessage = "Duplicated \(copy.name)"
     }
 
@@ -408,6 +474,12 @@ final class AppModel {
             let doc = KitDocument(kit: kit)
             ctx.insert(doc)
             if firstDoc == nil { firstDoc = doc }
+            if !projectA.rytmKits.contains(where: { $0.name == kit.name }) {
+                projectA.rytmKits.append(kit)
+            }
+        }
+        for track in result.standaloneTracks {
+            projectA.soundPool.append(track)
         }
         for bank in result.snapshotBanks {
             let bDoc = SnapshotBankDocument(bank: bank)
@@ -427,7 +499,7 @@ final class AppModel {
         statusMessage = result.summary
     }
 
-    // MARK: - Kit, Track, Parameter & Lock Mutations
+    // MARK: - Rytm & Analog Four Mutations
 
     func setMachine(_ machine: RytmMachine, forTrack trackNum: Int) {
         pushUndoSnapshot()
@@ -464,15 +536,18 @@ final class AppModel {
                       !otherPage.parameters[paramIndex].isLocked else { continue }
                 otherPage.parameters[paramIndex].setClamped(otherPage.parameters[paramIndex].value + delta)
                 liveKit.tracks[otherIdx].sound.setPage(otherPage)
-                sendParameterMIDI(
-                    page: pageKind,
-                    paramIndex: paramIndex,
-                    param: otherPage.parameters[paramIndex],
-                    trackNumber: otherIdx + 1
-                )
+                sendParameterMIDI(page: pageKind, paramIndex: paramIndex, param: otherPage.parameters[paramIndex], trackNumber: otherIdx + 1)
             }
         }
         persistActiveKitIfBound()
+    }
+
+    func updateA4Parameter(trackNumber: Int, pageKind: A4PageKind, paramIndex: Int, newValue: Int) {
+        let tIdx = RytmParameter.clamp(trackNumber - 1, min: 0, max: 5)
+        var page = liveA4Kit.tracks[tIdx].page(pageKind)
+        guard page.parameters.indices.contains(paramIndex) else { return }
+        page.parameters[paramIndex].setClamped(newValue)
+        liveA4Kit.tracks[tIdx].setPage(page)
     }
 
     func toggleParameterLock(trackNumber: Int, pageKind: RytmPageKind, paramIndex: Int) {
@@ -511,14 +586,32 @@ final class AppModel {
 
     func rollSelectedFlavor() {
         pushUndoSnapshot()
+        if rigMode == .analogFour {
+            liveA4Kit = A4Generator.applyFlavor(selectedA4Flavor, to: liveA4Kit, root: musicalRoot, limitResonance: limitFilterResonance)
+            statusMessage = "Rolled A4 \(selectedA4Flavor.rawValue) in \(musicalRoot.label) \(musicalScale.rawValue)"
+            return
+        }
         liveKit = GeneratorEngine.applyFlavor(
             selectedFlavor,
             to: liveKit,
             limitFilterResonance: limitFilterResonance,
             changeMachines: flavorChangesMachines
         )
+        if rigMode == .dual {
+            liveA4Kit = A4Generator.applyFlavor(selectedA4Flavor, to: liveA4Kit, root: musicalRoot, limitResonance: limitFilterResonance)
+        }
         persistActiveKitIfBound()
-        statusMessage = "Rolled \(selectedFlavor.rawValue) Flavor across unlocked voices"
+        statusMessage = "Rolled \(selectedFlavor.rawValue) Flavor"
+    }
+
+    func rollA4Flavor(_ flavor: A4Flavor? = nil) {
+        pushUndoSnapshot()
+        if let flavor { selectedA4Flavor = flavor }
+        liveA4Kit = A4Generator.applyFlavor(selectedA4Flavor, to: liveA4Kit, root: musicalRoot, limitResonance: limitFilterResonance)
+        for t in 0..<4 {
+            A4Generator.generateScaleSequence(for: &liveA4Pattern.tracks[t], root: musicalRoot, scale: musicalScale, density: t == 0 ? 6 : 4)
+        }
+        statusMessage = "Generated A4 \(selectedA4Flavor.rawValue) (\(musicalRoot.label) \(musicalScale.rawValue))"
     }
 
     // MARK: - Snapshots & Morphing
@@ -526,9 +619,9 @@ final class AppModel {
     func captureSnapshot(slot: Int) {
         guard liveBank.slots.indices.contains(slot) else { return }
         var copy = liveKit
-        copy.name = "\(liveKit.name) [S\(slot + 1)]"
+        copy.name = "\(liveKit.name) [K\(slot + 1)]"
         liveBank.slots[slot] = copy
-        statusMessage = "Saved Snapshot S\(slot + 1)"
+        statusMessage = "Saved Snapshot K\(slot + 1)"
     }
 
     func recallSnapshot(slot: Int) {
@@ -536,7 +629,7 @@ final class AppModel {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.morph(from: stored, to: stored, amount: 0, base: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Recalled Snapshot S\(slot + 1)"
+        statusMessage = "Loaded Snapshot K\(slot + 1)"
     }
 
     func scrubMorph(to position: Double) {
@@ -546,9 +639,94 @@ final class AppModel {
         liveKit = GeneratorEngine.morph(from: kitA, to: kitB, amount: morphPosition, base: liveKit)
     }
 
+    // MARK: - Cross-Project Librarian Actions
+
+    func storeLiveIntoProjectSlot(isProjectA: Bool, slotIndex: Int) {
+        pushUndoSnapshot()
+        let idx = RytmParameter.clamp(slotIndex, min: 0, max: 127)
+        if isProjectA {
+            if !projectA.rytmKits.contains(where: { $0.id == liveKit.id }) {
+                projectA.rytmKits.append(liveKit)
+            }
+            if !projectA.a4Kits.contains(where: { $0.id == liveA4Kit.id }) {
+                projectA.a4Kits.append(liveA4Kit)
+            }
+            projectA.slots[idx] = ProjectSlotItem(
+                slotIndex: idx,
+                rytmPattern: livePattern,
+                rytmKitID: liveKit.id,
+                a4Pattern: liveA4Pattern,
+                a4KitID: liveA4Kit.id
+            )
+            statusMessage = "Saved Live Rig → \(projectA.name) [\(ProjectSlotItem.slotCode(for: idx))]"
+        } else {
+            if !projectB.rytmKits.contains(where: { $0.id == liveKit.id }) {
+                projectB.rytmKits.append(liveKit)
+            }
+            if !projectB.a4Kits.contains(where: { $0.id == liveA4Kit.id }) {
+                projectB.a4Kits.append(liveA4Kit)
+            }
+            projectB.slots[idx] = ProjectSlotItem(
+                slotIndex: idx,
+                rytmPattern: livePattern,
+                rytmKitID: liveKit.id,
+                a4Pattern: liveA4Pattern,
+                a4KitID: liveA4Kit.id
+            )
+            statusMessage = "Saved Live Rig → \(projectB.name) [\(ProjectSlotItem.slotCode(for: idx))]"
+        }
+    }
+
+    func loadSlotFromProject(isProjectA: Bool, slotIndex: Int) {
+        let proj = isProjectA ? projectA : projectB
+        guard proj.slots.indices.contains(slotIndex) else { return }
+        let slot = proj.slots[slotIndex]
+        guard !slot.isEmpty else {
+            statusMessage = "Slot \(slot.code) is empty"
+            return
+        }
+        pushUndoSnapshot()
+        if let rp = slot.rytmPattern { livePattern = rp }
+        if let rk = proj.rytmKit(for: slot) { liveKit = rk }
+        if let ap = slot.a4Pattern { liveA4Pattern = ap }
+        if let ak = proj.a4Kit(for: slot) { liveA4Kit = ak }
+        musicalRoot = proj.musicalRoot
+        musicalScale = proj.musicalScale
+        statusMessage = "Loaded \(proj.name) [\(slot.code)] (Rytm + A4)"
+    }
+
+    func transferProjectSlotAtoB(move: Bool = false) {
+        ProjectOrganizer.transferSlot(
+            from: &projectA,
+            sourceIndex: selectedSlotA,
+            to: &projectB,
+            destIndex: selectedSlotB,
+            move: move
+        )
+        statusMessage = "\(move ? "Moved" : "Copied") \(ProjectSlotItem.slotCode(for: selectedSlotA)) + Linked Kits → \(projectB.name) [\(ProjectSlotItem.slotCode(for: selectedSlotB))]"
+    }
+
+    func transferProjectSlotBtoA(move: Bool = false) {
+        ProjectOrganizer.transferSlot(
+            from: &projectB,
+            sourceIndex: selectedSlotB,
+            to: &projectA,
+            destIndex: selectedSlotA,
+            move: move
+        )
+        statusMessage = "\(move ? "Moved" : "Copied") \(ProjectSlotItem.slotCode(for: selectedSlotB)) + Linked Kits → \(projectA.name) [\(ProjectSlotItem.slotCode(for: selectedSlotA))]"
+    }
+
     // MARK: - Pattern, Euclidean, Grooves & Humanize
 
     func toggleStep(_ stepIndex: Int, trackNumber: Int) {
+        if rigMode == .analogFour {
+            let tIdx = RytmParameter.clamp(trackNumber - 1, min: 0, max: 5)
+            guard liveA4Pattern.tracks[tIdx].steps.indices.contains(stepIndex) else { return }
+            liveA4Pattern.tracks[tIdx].steps[stepIndex].isEnabled.toggle()
+            selectedStepIndex = stepIndex
+            return
+        }
         let tIdx = RytmParameter.clamp(trackNumber - 1, min: 0, max: 11)
         guard livePattern.tracks[tIdx].steps.indices.contains(stepIndex) else { return }
         livePattern.tracks[tIdx].steps[stepIndex].isEnabled.toggle()
@@ -560,80 +738,96 @@ final class AppModel {
         let tIdx = RytmParameter.clamp(selectedTrackNumber - 1, min: 0, max: 11)
         livePattern.tracks[tIdx].euclideanEnabled = true
         livePattern.tracks[tIdx] = GeneratorEngine.applyEuclidean(to: livePattern.tracks[tIdx])
-        statusMessage = "Applied Euclidean (\(livePattern.tracks[tIdx].euclideanPulses)/\(livePattern.tracks[tIdx].euclideanSteps)) to T\(selectedTrackNumber)"
+        statusMessage = "Euclidean \(livePattern.tracks[tIdx].euclideanPulses)/\(livePattern.tracks[tIdx].euclideanSteps) → T\(selectedTrackNumber)"
     }
 
     func applySelectedGroove() {
         pushUndoSnapshot()
         livePattern = GeneratorEngine.applyGroove(selectedGroove, to: livePattern)
-        statusMessage = "Generated \(selectedGroove.displayName) pattern"
+        liveA4Pattern.bpm = livePattern.bpm
+        for t in 0..<4 {
+            A4Generator.generateScaleSequence(for: &liveA4Pattern.tracks[t], root: musicalRoot, scale: musicalScale, density: t == 0 ? 6 : 3)
+        }
+        statusMessage = "Generated \(selectedGroove.displayName) (\(Int(livePattern.bpm)) BPM)"
     }
 
     func humanizePattern() {
         pushUndoSnapshot()
         livePattern = GeneratorEngine.applyDillaHumanize(to: livePattern)
-        statusMessage = "Applied Dilla Humanize microtiming & velocity feel"
+        statusMessage = "Applied Dilla Humanize"
     }
 
-    // MARK: - Scenes, Performances & XY
+    // MARK: - Scenes, Performances & Triple XY Pads
 
     func randomizeScenes() {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.randomizeScenes(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Randomized unlocked Scene pads"
+        statusMessage = "Randomized unlocked Scenes"
     }
 
     func randomizePerformances() {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.randomizePerformances(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Randomized unlocked Performance macros"
+        statusMessage = "Randomized unlocked Performances"
     }
 
     func commitPerformancesToKit() {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.commitPerformances(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Committed live Performance offsets into base Kit"
+        statusMessage = "Committed Performance offsets to Kit"
     }
 
-    func applyXY1(x: Double, y: Double) {
-        // XY 1 controls Master Filter Sweep (Selected Track or All Tracks Cutoff + Resonance)
+    func applyXYFilter(x: Double, y: Double) {
         let cutoff = Int((x * 127).rounded())
         let resCap = limitFilterResonance ? 74.0 : 112.0
         let res = Int((y * resCap).rounded())
-        updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 4, newValue: cutoff)
-        updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 5, newValue: res)
+        if rigMode == .analogFour {
+            updateA4Parameter(trackNumber: selectedA4TrackNumber, pageKind: .filter, paramIndex: 0, newValue: cutoff)
+            updateA4Parameter(trackNumber: selectedA4TrackNumber, pageKind: .filter, paramIndex: 1, newValue: res)
+        } else {
+            updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 4, newValue: cutoff)
+            updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 5, newValue: res)
+        }
     }
 
-    func applyXY2(x: Double, y: Double) {
-        // XY 2 controls Master FX Delay Feedback & Distortion Amount
-        let fdb = Int((x * 112).rounded())
+    func applyXYDrive(x: Double, y: Double) {
+        let ovr = Int((x * 110).rounded())
         let dist = Int((y * 96).rounded())
-        updateParameter(trackNumber: 13, pageKind: .delay, paramIndex: 3, newValue: fdb)
+        updateParameter(trackNumber: selectedTrackNumber, pageKind: .amp, paramIndex: 3, newValue: ovr)
         updateParameter(trackNumber: 13, pageKind: .distortion, paramIndex: 0, newValue: dist)
     }
 
-    // MARK: - CoreMIDI Streaming & SysEx Sync
+    func applyXYFX(x: Double, y: Double) {
+        let del = Int((x * 120).rounded())
+        let rev = Int((y * 120).rounded())
+        updateParameter(trackNumber: selectedTrackNumber, pageKind: .amp, paramIndex: 4, newValue: del)
+        updateParameter(trackNumber: selectedTrackNumber, pageKind: .amp, paramIndex: 5, newValue: rev)
+    }
+
+    // MARK: - CoreMIDI & SysEx
 
     func refreshMIDIPorts() {
         Task {
             await RytmMIDIService.shared.start { [weak self] sysex in
-                Task { @MainActor in
-                    self?.handleReceivedSysEx(sysex)
-                }
+                Task { @MainActor in self?.handleReceivedSysEx(sysex) }
             }
             let outs = await RytmMIDIService.shared.availableOutputs()
             let ins = await RytmMIDIService.shared.availableInputs()
             self.midiOutputs = outs
             self.midiInputs = ins
             if midiProfile.selectedOutputID == nil,
-               let rytmOut = outs.first(where: { $0.name.localizedCaseInsensitiveContains("rytm") || $0.name.localizedCaseInsensitiveContains("elektron") }) {
+               let rytmOut = outs.first(where: { $0.name.localizedCaseInsensitiveContains("rytm") }) {
                 midiProfile.selectedOutputID = rytmOut.id
             }
+            if a4MIDIOutputID == nil,
+               let a4Out = outs.first(where: { $0.name.localizedCaseInsensitiveContains("four") || $0.name.localizedCaseInsensitiveContains("keys") }) {
+                a4MIDIOutputID = a4Out.id
+            }
             if midiProfile.selectedInputID == nil,
-               let rytmIn = ins.first(where: { $0.name.localizedCaseInsensitiveContains("rytm") || $0.name.localizedCaseInsensitiveContains("elektron") }) {
+               let rytmIn = ins.first(where: { $0.name.localizedCaseInsensitiveContains("rytm") }) {
                 midiProfile.selectedInputID = rytmIn.id
                 await RytmMIDIService.shared.connectInput(uniqueID: rytmIn.id)
             }
@@ -651,25 +845,19 @@ final class AppModel {
         )
         let dest = midiProfile.selectedOutputID
         let key = "\(trackNumber):\(page.rawValue):\(paramIndex)"
-        Task {
-            await RytmMIDIService.shared.sendBytes(bytes, dedupeKey: key, to: dest)
-        }
+        Task { await RytmMIDIService.shared.sendBytes(bytes, dedupeKey: key, to: dest) }
     }
 
     func triggerTrackPad(_ trackNumber: Int, velocity: UInt8 = 108) {
         selectedTrackNumber = trackNumber
-        let targets: [Int]
-        if padMode == .link && linkedTrackNumbers.contains(trackNumber) {
-            targets = Array(linkedTrackNumbers).sorted()
-        } else {
-            targets = [trackNumber]
-        }
+        let targets = linkedTrackNumbers.contains(trackNumber) && hardwarePadMode == .link
+            ? Array(linkedTrackNumbers).sorted()
+            : [trackNumber]
         let profile = midiProfile
         let dest = profile.selectedOutputID
         Task {
             for t in targets {
                 let ch = profile.channel(forTrack: t)
-                // Analog Rytm trigger notes: MIDI notes 0..11 trigger Tracks 1..12 chromatically-safe, or note 60 (C4) on track channel
                 await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOnBytes(channel: ch, note: 60, velocity: velocity), to: dest)
             }
             try? await Task.sleep(for: .milliseconds(90))
@@ -681,9 +869,14 @@ final class AppModel {
     }
 
     func triggerChromaticNote(semitoneOffset: Int, velocity: UInt8 = 104) {
-        let ch = midiProfile.channel(forTrack: selectedTrackNumber)
-        let note = UInt8(RytmParameter.clamp(36 + chromaticOctave * 12 + semitoneOffset, min: 12, max: 60))
-        let dest = midiProfile.selectedOutputID
+        let quantized = musicalScale.quantize(semitone: semitoneOffset, root: musicalRoot)
+        let note = UInt8(RytmParameter.clamp(36 + chromaticOctave * 12 + quantized, min: 12, max: 84))
+        if filterFollowsNote && rigMode != .analogFour {
+            let scaledCutoff = RytmParameter.clamp(48 + semitoneOffset * 2, min: 16, max: 127)
+            updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 4, newValue: scaledCutoff)
+        }
+        let ch = rigMode == .analogFour ? UInt8(RytmParameter.clamp(selectedA4TrackNumber - 1, min: 0, max: 5)) : midiProfile.channel(forTrack: selectedTrackNumber)
+        let dest = rigMode == .analogFour ? (a4MIDIOutputID ?? midiProfile.selectedOutputID) : midiProfile.selectedOutputID
         Task {
             await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOnBytes(channel: ch, note: note, velocity: velocity), to: dest)
             try? await Task.sleep(for: .milliseconds(120))
@@ -693,39 +886,63 @@ final class AppModel {
 
     func pushKitToRytmWorkbuffer() {
         guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Select an Analog Rytm MIDI Out port in Settings (⌘,) before pushing SysEx"
+            statusMessage = "Connect Analog Rytm in Settings (⌘,) to SEND KIT"
             return
         }
         guard let sysex = try? RytmMIDICodec.exportKitSysEx(liveKit, slot: 0, workbuffer: true) else { return }
         isSysExBusy = true
-        statusMessage = "Pushing \(liveKit.name) to Rytm live workbuffer…"
+        statusMessage = "Sending \(liveKit.name) to Rytm…"
         let pacing = midiProfile.sysexPacingMs
         Task {
             let ok = await RytmMIDIService.shared.sendSysEx(sysex, to: dest, pacingMs: pacing)
             self.isSysExBusy = false
-            self.statusMessage = ok ? "Pushed \(liveKit.name) to Rytm (0x80 Workbuffer)" : "SysEx transfer failed — check MIDI port"
+            self.statusMessage = ok ? "Sent \(liveKit.name) (0x80)" : "SysEx error"
         }
     }
 
     func requestKitFromRytmWorkbuffer() {
         guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Select an Analog Rytm MIDI In/Out port in Settings (⌘,) first"
+            statusMessage = "Connect Analog Rytm in Settings (⌘,) to GET KIT"
             return
         }
         let req = RytmMIDICodec.requestDumpMessage(kind: .kitRequest, slot: 0, workbuffer: true)
-        statusMessage = "Requested live Kit dump from Rytm…"
+        statusMessage = "Requesting live Kit from Rytm…"
+        Task { _ = await RytmMIDIService.shared.sendSysEx(req, to: dest, pacingMs: midiProfile.sysexPacingMs) }
+    }
+
+    func pushPatternToRytmWorkbuffer() {
+        guard let dest = midiProfile.selectedOutputID else {
+            statusMessage = "Connect Analog Rytm in Settings (⌘,) to SEND PTN"
+            return
+        }
+        guard let payload = try? JSONEncoder().encode(livePattern) else { return }
+        let sysex = RytmMIDICodec.encodeSysExMessage(kind: .pattern, slot: 0, workbuffer: true, payload: payload)
+        statusMessage = "Sending \(livePattern.name) to Rytm…"
         Task {
-            _ = await RytmMIDIService.shared.sendSysEx(req, to: dest, pacingMs: midiProfile.sysexPacingMs)
+            let ok = await RytmMIDIService.shared.sendSysEx(sysex, to: dest, pacingMs: midiProfile.sysexPacingMs)
+            self.statusMessage = ok ? "Sent \(livePattern.name)" : "Pattern SysEx error"
         }
     }
 
-    private func handleReceivedSysEx(_ data: Data) {
-        if let kit = RytmMIDICodec.importKitSysEx(data) {
-            pushUndoSnapshot()
-            liveKit = kit
-            statusMessage = "Received Kit '\(kit.name)' via SysEx"
-        } else {
-            statusMessage = "Received Elektron SysEx frame (\(data.count) bytes)"
+    func requestPatternFromRytmWorkbuffer() {
+        guard let dest = midiProfile.selectedOutputID else {
+            statusMessage = "Connect Analog Rytm in Settings (⌘,) to GET PTN"
+            return
         }
+        let req = RytmMIDICodec.requestDumpMessage(kind: .patternRequest, slot: 0, workbuffer: true)
+        statusMessage = "Requesting Pattern from Rytm…"
+        Task { _ = await RytmMIDIService.shared.sendSysEx(req, to: dest, pacingMs: midiProfile.sysexPacingMs) }
+    }
+
+    private func handleReceivedSysEx(_ data: Data) {
+        // Only a Kit that really decodes may replace the live Kit. A dump we cannot read must not blank it.
+        let frames = ProjectOrganizer.splitSysExFrames(data)
+        guard let kit = frames.lazy.compactMap({ RytmMIDICodec.importKitSysEx($0) }).first else {
+            statusMessage = "Received a SysEx dump Collider cannot read. Live Kit unchanged."
+            return
+        }
+        pushUndoSnapshot()
+        liveKit = kit
+        statusMessage = "Received Kit '\(kit.name)'"
     }
 }

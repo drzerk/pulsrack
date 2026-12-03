@@ -678,7 +678,139 @@ enum AgentCommands {
             return ["status": model.statusMessage] as JSONObject
         },
 
-        // 12. Undo / Redo
+        // 12. Analog Four MKII Synth & Arpeggiator Tools
+        AgentCommand(
+            name: "a4 show",
+            summary: "Show the live Analog Four Kit, 4 Synth + FX + CV voices, polyphony, and Musical Key/Scale.",
+            example: "collider a4 show --json",
+            readOnly: true
+        ) { _, model in
+            [
+                "rigMode": model.rigMode.rawValue,
+                "kit": model.liveA4Kit.name,
+                "polyphony": model.liveA4Kit.polyphonyAllocation,
+                "key": "\(model.musicalRoot.label) \(model.musicalScale.rawValue)",
+                "tracks": model.liveA4Kit.tracks.map { v in
+                    [
+                        "track": v.trackNumber,
+                        "name": v.name,
+                        "role": v.roleLabel,
+                        "level": v.level,
+                        "muted": v.isMuted,
+                        "locked": v.isLocked,
+                    ] as JSONObject
+                },
+            ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "a4 flavor",
+            summary: "Roll an Analog Four sound & scale sequence Flavor (Acid 303, Dub Chords, Sub Bass, Berlin Lead, Warm Pad, FM Pluck).",
+            params: [
+                .init(name: "flavor", help: "Acid 303, Dub Chords, Sub Bass, Berlin Lead, Warm Pad, or FM Pluck"),
+                .init(name: "root", help: "C, C#, D, D#, E, F, F#, G, G#, A, A#, B"),
+                .init(name: "scale", help: "Minor, Phrygian, Dorian, Major, Min Pent, Chromatic"),
+                .init(name: "rig", help: "RYTM, A4, or DUAL RIG"),
+            ],
+            example: "collider a4 flavor --flavor \"Dub Chords\" --root F --scale Minor --json"
+        ) { args, model in
+            if let r = args.string("root"), let root = MusicalRoot.allCases.first(where: { $0.label.caseInsensitiveCompare(r) == .orderedSame }) {
+                model.musicalRoot = root
+            }
+            if let sc = args.string("scale"), let scale = MusicalScale.allCases.first(where: { $0.rawValue.localizedStandardContains(sc) }) {
+                model.musicalScale = scale
+            }
+            if let rm = args.string("rig"), let rig = RigMode.allCases.first(where: { $0.rawValue.localizedStandardContains(rm) }) {
+                model.rigMode = rig
+            }
+            var chosen: A4Flavor?
+            if let f = args.string("flavor"), !f.isEmpty {
+                guard let match = A4Flavor.allCases.first(where: { $0.rawValue.localizedStandardContains(f) }) else {
+                    throw AgentError.usage("unknown A4 flavor \"\(f)\"")
+                }
+                chosen = match
+            }
+            model.rollA4Flavor(chosen)
+            return [
+                "a4Kit": model.liveA4Kit.name,
+                "flavor": model.selectedA4Flavor.rawValue,
+                "key": "\(model.musicalRoot.label) \(model.musicalScale.rawValue)",
+            ] as JSONObject
+        },
+
+        // 13. Cross-Project Librarian (Project A <-> Project B)
+        AgentCommand(
+            name: "projects status",
+            summary: "Inspect Project A and Project B slots (A01..H16), Kits, and Sound Pool counts.",
+            example: "collider projects status --json",
+            readOnly: true
+        ) { _, model in
+            [
+                "projectA": [
+                    "name": model.projectA.name,
+                    "populatedSlots": model.projectA.populatedSlotCount,
+                    "rytmKits": model.projectA.rytmKits.count,
+                    "a4Kits": model.projectA.a4Kits.count,
+                    "soundPool": model.projectA.soundPool.count,
+                ],
+                "projectB": [
+                    "name": model.projectB.name,
+                    "populatedSlots": model.projectB.populatedSlotCount,
+                    "rytmKits": model.projectB.rytmKits.count,
+                    "a4Kits": model.projectB.a4Kits.count,
+                ],
+            ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "projects transfer",
+            summary: "Copy or move a Pattern Slot (A01..H16) WITH its linked Rytm & Analog Four Kits between Project A and Project B, or export/import .syx/.colliderproj.",
+            params: [
+                .init(name: "direction", help: "AtoB or BtoA (default AtoB)"),
+                .init(name: "from-slot", help: "source slot code like A01..H16"),
+                .init(name: "to-slot", help: "target slot code like A01..H16"),
+                .init(name: "move", kind: .boolean, help: "if true, clears the source slot after transfer"),
+                .init(name: "export-path", help: "export Project A to .colliderproj or .syx path"),
+                .init(name: "import-path", help: "import .colliderproj or .syx into Project B"),
+            ],
+            example: "collider projects transfer --direction AtoB --from-slot A01 --to-slot B01 --json"
+        ) { args, model in
+            if let exp = args.string("export-path"), !exp.isEmpty {
+                let path = (exp as NSString).expandingTildeInPath
+                let data = path.lowercased().hasSuffix(".syx")
+                    ? try ProjectOrganizer.exportProjectSysExBundle(model.projectA)
+                    : try ProjectOrganizer.exportProjectJSON(model.projectA)
+                try data.write(to: URL(fileURLWithPath: path))
+                return ["exported": path, "bytes": data.count] as JSONObject
+            }
+            if let imp = args.string("import-path"), !imp.isEmpty {
+                let url = URL(fileURLWithPath: (imp as NSString).expandingTildeInPath)
+                let data = try Data(contentsOf: url)
+                model.projectB = url.pathExtension.lowercased() == "syx"
+                    ? ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
+                    : try ProjectOrganizer.importProjectJSON(data)
+                return ["importedIntoB": model.projectB.name, "slots": model.projectB.populatedSlotCount] as JSONObject
+            }
+            if let fs = args.string("from-slot"), let idx = ProjectSlotItem.index(forCode: fs) {
+                if (args.string("direction") ?? "AtoB").lowercased() == "btoa" { model.selectedSlotB = idx } else { model.selectedSlotA = idx }
+            }
+            if let ts = args.string("to-slot"), let idx = ProjectSlotItem.index(forCode: ts) {
+                if (args.string("direction") ?? "AtoB").lowercased() == "btoa" { model.selectedSlotA = idx } else { model.selectedSlotB = idx }
+            }
+            let move = try args.bool("move") ?? false
+            if (args.string("direction") ?? "AtoB").lowercased() == "btoa" {
+                model.transferProjectSlotBtoA(move: move)
+            } else {
+                model.transferProjectSlotAtoB(move: move)
+            }
+            return [
+                "status": model.statusMessage,
+                "projectASlots": model.projectA.populatedSlotCount,
+                "projectBSlots": model.projectB.populatedSlotCount,
+            ] as JSONObject
+        },
+
+        // 14. Undo / Redo
         AgentCommand(
             name: "undo",
             summary: "Undo (or --redo) the most recent Kit or Pattern edit in Collider.",

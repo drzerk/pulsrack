@@ -2,7 +2,139 @@ import AppKit
 import SwiftUI
 import ColliderKit
 
-/// Precision GPU-drawn rotary encoder with bipolar/unipolar arc, Shift fine-drag, double-click reset, and Lock toggle.
+// MARK: - 1. Collider Radial-Glow Velocity / Chromatic Pad
+
+struct ColliderGlowPad: View {
+    let title: String
+    var subtitle: String = ""
+    var topBadge: String = ""
+    let glowColor: Color
+    var isSelected: Bool = false
+    var isLocked: Bool = false
+    var isMuted: Bool = false
+    /// A flat, quiet pad: an empty slot or a note outside the scale. No mute badge.
+    var isDimmed: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.xs)
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                isMuted || isDimmed ? StudioSurface.tileDark : glowColor.opacity(isSelected ? 0.82 : 0.42),
+                                isMuted || isDimmed ? StudioSurface.card : glowColor.opacity(isSelected ? 0.28 : 0.10),
+                            ],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 68
+                        )
+                    )
+
+                RoundedRectangle(cornerRadius: Radius.xs)
+                    .strokeBorder(
+                        isSelected ? Color.primary : glowColor.opacity(0.45),
+                        style: StrokeStyle(lineWidth: isSelected ? 2 : 1, dash: isSelected ? [6, 4] : [])
+                    )
+
+                VStack(spacing: 2) {
+                    if !topBadge.isEmpty || isLocked || isMuted {
+                        HStack(spacing: Space.xs) {
+                            Text(topBadge)
+                                .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            if isLocked {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(StudioSurface.lockGold)
+                            }
+                            if isMuted {
+                                Text("M")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .foregroundStyle(StudioSurface.colliderCrimson)
+                            }
+                        }
+                        .padding(.horizontal, Space.xs)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Text(title)
+                        .font(.callout.weight(.heavy))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 9, weight: .medium).monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(Space.xs)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 2. Collider Metallic Beveled Scope / Action Button
+
+struct ColliderActionTile: View {
+    let label: String
+    var tint: Color = StudioSurface.tileDark
+    var isActive: Bool = false
+    var filled: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Spacer(minLength: 0)
+                Text(label)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(filled ? Color.white : .primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                if isActive {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(StudioSurface.colliderCrimson)
+                        .frame(height: 2)
+                        .padding(.horizontal, Space.xs)
+                }
+            }
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(
+                        LinearGradient(
+                            colors: filled
+                                ? [tint.opacity(0.92), tint.opacity(0.62)]
+                                : [tint.opacity(0.55), StudioSurface.card],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(isActive ? StudioSurface.colliderCrimson : StudioSurface.hairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 3. Precision Hairline-Arc Collider Rotary Encoder
+
 struct RotaryEncoderView: View {
     let parameter: RytmParameter
     let accent: Color
@@ -12,30 +144,17 @@ struct RotaryEncoderView: View {
     let onChange: (Int) -> Void
     let onToggleLock: () -> Void
 
-    @Environment(\.appearsActive) private var appearsActive
     @State private var dragStartValue: Int?
 
     var body: some View {
-        let activeAccent = appearsActive ? accent : Color.secondary
-
-        VStack(spacing: Space.xs) {
-            ZStack(alignment: .topTrailing) {
+        VStack(spacing: 2) {
+            ZStack {
                 Canvas { context, size in
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let radius = min(size.width, size.height) / 2 - 4
+                    let radius = min(size.width, size.height) / 2 - 2
                     let startDeg = 135.0
                     let sweepDeg = 270.0
 
-                    // Outer well
-                    let wellRect = CGRect(
-                        x: center.x - radius,
-                        y: center.y - radius,
-                        width: radius * 2,
-                        height: radius * 2
-                    )
-                    context.fill(Path(ellipseIn: wellRect), with: .color(StudioSurface.encoderWell))
-
-                    // Background arc
                     var bgArc = Path()
                     bgArc.addArc(
                         center: center,
@@ -47,10 +166,9 @@ struct RotaryEncoderView: View {
                     context.stroke(
                         bgArc,
                         with: .color(StudioSurface.encoderRingTrack),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round)
                     )
 
-                    // Value arc (bipolar from 12 o'clock, unipolar from 7:30)
                     let norm = parameter.normalized
                     let valAngle = startDeg + sweepDeg * norm
                     var valArc = Path()
@@ -75,53 +193,41 @@ struct RotaryEncoderView: View {
                     }
                     context.stroke(
                         valArc,
-                        with: .color(isEffectivelyLocked ? StudioSurface.lockGold : activeAccent),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
-                    )
-
-                    // Pointer needle
-                    let rad = valAngle * .pi / 180.0
-                    let innerR = radius * 0.28
-                    let outerR = radius * 0.78
-                    var needle = Path()
-                    needle.move(to: CGPoint(x: center.x + cos(rad) * innerR, y: center.y + sin(rad) * innerR))
-                    needle.addLine(to: CGPoint(x: center.x + cos(rad) * outerR, y: center.y + sin(rad) * outerR))
-                    context.stroke(
-                        needle,
-                        with: .color(.primary),
+                        with: .color(isEffectivelyLocked ? StudioSurface.lockGold : accent),
                         style: StrokeStyle(lineWidth: 2, lineCap: .round)
                     )
+
+                    // Bright indicator dot on circumference (classic Collider dial look!)
+                    let rad = valAngle * .pi / 180.0
+                    let dotCenter = CGPoint(x: center.x + cos(rad) * radius, y: center.y + sin(rad) * radius)
+                    let dotRect = CGRect(x: dotCenter.x - 2, y: dotCenter.y - 2, width: 4, height: 4)
+                    context.fill(Path(ellipseIn: dotRect), with: .color(.primary))
                 }
                 .frame(width: StudioLayout.encoderDialSize, height: StudioLayout.encoderDialSize)
 
-                if parameter.isLocked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(StudioSurface.lockGold)
-                        .padding(2)
+                VStack(spacing: 0) {
+                    Text(parameter.formattedValue)
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(isEffectivelyLocked ? StudioSurface.lockGold : .primary)
+                        .lineLimit(1)
+                    if parameter.isLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 7))
+                            .foregroundStyle(StudioSurface.lockGold)
+                    }
                 }
             }
 
             Text(parameter.shortName)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-
-            Text(parameter.formattedValue)
-                .font(.caption.monospacedDigit().weight(.medium))
-                .foregroundStyle(isSelected ? Palette.accentText : .primary)
-                .contentTransition(.numericText())
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(isSelected ? accent : .secondary)
                 .lineLimit(1)
         }
-        .frame(width: StudioLayout.encoderCellWidth)
-        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.vertical, 2)
         .background(
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .fill(isSelected ? Palette.accent.opacity(0.12) : Color.clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .strokeBorder(isSelected ? Palette.accent.opacity(0.55) : Color.clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Radius.xs)
+                .fill(isSelected ? accent.opacity(0.14) : Color.clear)
         )
         .contentShape(Rectangle())
         .gesture(
@@ -134,13 +240,11 @@ struct RotaryEncoderView: View {
                     let base = dragStartValue ?? parameter.value
                     let fine = NSEvent.modifierFlags.contains(.shift)
                     let span = max(1, parameter.maxValue - parameter.minValue)
-                    let pixelsPerFullSweep: CGFloat = fine ? 420 : 140
-                    let delta = Int(((-drag.translation.height) / pixelsPerFullSweep * CGFloat(span)).rounded())
+                    let sweepPx: CGFloat = fine ? 380 : 128
+                    let delta = Int(((-drag.translation.height) / sweepPx * CGFloat(span)).rounded())
                     onChange(RytmParameter.clamp(base + delta, min: parameter.minValue, max: parameter.maxValue))
                 }
-                .onEnded { _ in
-                    dragStartValue = nil
-                }
+                .onEnded { _ in dragStartValue = nil }
         )
         .simultaneousGesture(
             TapGesture(count: 2).onEnded {
@@ -150,259 +254,247 @@ struct RotaryEncoderView: View {
         )
         .simultaneousGesture(
             TapGesture(count: 1).onEnded {
-                if NSEvent.modifierFlags.contains(.option) {
-                    onToggleLock()
-                } else {
-                    onSelect()
-                }
+                if NSEvent.modifierFlags.contains(.option) { onToggleLock() } else { onSelect() }
             }
         )
-        .contextMenu {
-            Button(parameter.isLocked ? "Unlock Parameter" : "Lock Parameter") {
-                onToggleLock()
-            }
-            Button("Reset to Default (\(parameter.defaultValue))") {
-                onChange(parameter.defaultValue)
-            }
-        }
-        .help("\(parameter.name) (\(parameter.minValue)…\(parameter.maxValue)) — Drag to adjust, Shift-drag for fine, Double-click to reset, Option-click to Lock")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(parameter.name)
-        .accessibilityValue("\(parameter.formattedValue)\(isEffectivelyLocked ? ", locked" : "")")
-        .accessibilityAdjustableAction { direction in
-            let step = max(1, (parameter.maxValue - parameter.minValue) / 32)
-            switch direction {
-            case .increment: onChange(RytmParameter.clamp(parameter.value + step, min: parameter.minValue, max: parameter.maxValue))
-            case .decrement: onChange(RytmParameter.clamp(parameter.value - step, min: parameter.minValue, max: parameter.maxValue))
-            @unknown default: break
-            }
-        }
+        .help("\(parameter.name) (\(parameter.minValue)…\(parameter.maxValue)) — Drag, Shift-drag fine, Double-click reset, Option-click Lock")
     }
 }
 
-/// Reusable Elektron-style parameter block card (`Synth`, `Sample`, `Filter`, `Amp`, `LFO`, `Trig`, or `MFX` page).
-struct ParameterPageCard<HeaderTrailing: View>: View {
-    let page: RytmPage
+// MARK: - 4. Collider Watermark 8-Dial Parameter Block (Screen 1 Bottom Matrix)
+
+struct ColliderWatermarkDialBlock: View {
+    let watermark: String
+    let parameters: [RytmParameter]
+    let accent: Color
     let parentLocked: Bool
     let selectedParamID: String?
-    let onSelectParam: (RytmParameter, Int) -> Void
-    let onChangeParam: (Int, Int) -> Void
-    let onToggleParamLock: (Int) -> Void
-    let onTogglePageLock: () -> Void
-    @ViewBuilder var headerTrailing: () -> HeaderTrailing
+    var headerButtonTitle: String? = nil
+    var onHeaderTap: (() -> Void)? = nil
+    let onSelect: (Int) -> Void
+    let onChange: (Int, Int) -> Void
+    let onToggleLock: (Int) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 64), spacing: Space.xs), count: 4)
-
-    var body: some View {
-        let pageAccent = StudioSurface.pageAccent(page.kind)
-        let locked = parentLocked || page.isLocked
-
-        VStack(alignment: .leading, spacing: Space.sm) {
-            HStack(spacing: Space.sm) {
-                Circle()
-                    .fill(pageAccent)
-                    .frame(width: Space.sm, height: Space.sm)
-
-                Text(page.kind.title.uppercased())
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.primary)
-
-                Spacer(minLength: Space.xs)
-
-                headerTrailing()
-
-                Button {
-                    onTogglePageLock()
-                } label: {
-                    Image(systemName: locked ? "lock.fill" : "lock.open")
-                        .font(.caption)
-                        .foregroundStyle(locked ? StudioSurface.lockGold : .secondary)
-                }
-                .buttonStyle(.plain)
-                .help(page.isLocked ? "Unlock \(page.kind.title) Page" : "Lock \(page.kind.title) Page against Flavors & Morph")
-            }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
-            .background(StudioSurface.cardHeader)
-
-            if page.parameters.isEmpty {
-                Text("Machine Disabled")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-            } else {
-                LazyVGrid(columns: columns, spacing: Space.sm) {
-                    ForEach(Array(page.parameters.enumerated()), id: \.element.id) { idx, param in
-                        RotaryEncoderView(
-                            parameter: param,
-                            accent: pageAccent,
-                            isSelected: selectedParamID == param.id,
-                            isEffectivelyLocked: locked || param.isLocked,
-                            onSelect: { onSelectParam(param, idx) },
-                            onChange: { newVal in onChangeParam(idx, newVal) },
-                            onToggleLock: { onToggleParamLock(idx) }
-                        )
-                    }
-                }
-                .padding(.horizontal, Space.sm)
-                .padding(.bottom, Space.sm)
-            }
-        }
-        .background(StudioSurface.card)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.md)
-                .strokeBorder(StudioSurface.hairline, lineWidth: 1)
-        )
-    }
-}
-
-/// Interactive 2D XY Performance Pad with crosshair grid and optional spring-back on release.
-struct XYVectorPadView: View {
-    let title: String
-    let xLabel: String
-    let yLabel: String
-    @Binding var xNormalized: Double
-    @Binding var yNormalized: Double
-    @Binding var springBack: Bool
-    let onDragChanged: (Double, Double) -> Void
-
-    @State private var anchor: (Double, Double)?
+    private let cols = Array(repeating: GridItem(.flexible(minimum: 48), spacing: 2), count: 4)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            HStack {
-                Text(title)
-                    .font(.caption.weight(.bold))
-                Spacer()
-                Toggle("Spring", isOn: $springBack)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .font(.caption2)
-            }
+        ZStack {
+            // Iconic giant translucent Collider watermark behind the 4×2 dials
+            Text(watermark)
+                .font(.system(size: 52, weight: .ultraLight))
+                .tracking(2)
+                .foregroundStyle(StudioSurface.watermarkInk.opacity(0.38))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .allowsHitTesting(false)
 
-            Canvas { context, size in
-                let rect = CGRect(origin: .zero, size: size)
-                context.fill(Path(roundedRect: rect, cornerRadius: Radius.sm), with: .color(StudioSurface.encoderWell))
-
-                // Subtle 4x4 grid
-                var grid = Path()
-                for i in 1...3 {
-                    let gx = size.width * CGFloat(i) / 4.0
-                    let gy = size.height * CGFloat(i) / 4.0
-                    grid.move(to: CGPoint(x: gx, y: 0))
-                    grid.addLine(to: CGPoint(x: gx, y: size.height))
-                    grid.move(to: CGPoint(x: 0, y: gy))
-                    grid.addLine(to: CGPoint(x: size.width, y: gy))
-                }
-                context.stroke(grid, with: .color(StudioSurface.hairline.opacity(0.6)), lineWidth: 1)
-
-                let px = CGFloat(min(max(xNormalized, 0), 1)) * (size.width - 20) + 10
-                let py = (1.0 - CGFloat(min(max(yNormalized, 0), 1))) * (size.height - 20) + 10
-
-                // Active crosshairs
-                var cross = Path()
-                cross.move(to: CGPoint(x: px, y: 0))
-                cross.addLine(to: CGPoint(x: px, y: size.height))
-                cross.move(to: CGPoint(x: 0, y: py))
-                cross.addLine(to: CGPoint(x: size.width, y: py))
-                context.stroke(cross, with: .color(Palette.accent.opacity(0.45)), lineWidth: 1)
-
-                // Glow & puck
-                let glowRect = CGRect(x: px - 14, y: py - 14, width: 28, height: 28)
-                context.fill(Path(ellipseIn: glowRect), with: .color(Palette.accent.opacity(0.28)))
-                let puckRect = CGRect(x: px - 8, y: py - 8, width: 16, height: 16)
-                context.fill(Path(ellipseIn: puckRect), with: .color(Palette.accent))
-            }
-            .frame(width: StudioLayout.xyPadSize, height: StudioLayout.xyPadSize)
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.sm)
-                    .strokeBorder(StudioSurface.hairline, lineWidth: 1)
-            )
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        if anchor == nil { anchor = (xNormalized, yNormalized) }
-                        let nx = min(max(Double(value.location.x / StudioLayout.xyPadSize), 0), 1)
-                        let ny = min(max(1.0 - Double(value.location.y / StudioLayout.xyPadSize), 0), 1)
-                        xNormalized = nx
-                        yNormalized = ny
-                        onDragChanged(nx, ny)
+            VStack(spacing: 2) {
+                if let btnTitle = headerButtonTitle, let tap = onHeaderTap {
+                    HStack {
+                        Spacer()
+                        Button(btnTitle, action: tap)
+                            .font(.system(size: 9, weight: .bold))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
                     }
-                    .onEnded { _ in
-                        if springBack, let saved = anchor {
-                            withAnimation(Motion.quick) {
-                                xNormalized = saved.0
-                                yNormalized = saved.1
-                            }
-                            onDragChanged(saved.0, saved.1)
+                    .padding(.horizontal, Space.xs)
+                }
+
+                LazyVGrid(columns: cols, spacing: Space.xs) {
+                    ForEach(0..<8, id: \.self) { idx in
+                        if parameters.indices.contains(idx) {
+                            let p = parameters[idx]
+                            RotaryEncoderView(
+                                parameter: p,
+                                accent: accent,
+                                isSelected: selectedParamID == p.id,
+                                isEffectivelyLocked: parentLocked || p.isLocked,
+                                onSelect: { onSelect(idx) },
+                                onChange: { val in onChange(idx, val) },
+                                onToggleLock: { onToggleLock(idx) }
+                            )
+                        } else {
+                            Color.clear
+                                .frame(height: StudioLayout.encoderDialSize + 16)
                         }
-                        anchor = nil
                     }
-            )
-
-            HStack {
-                Text("X: \(xLabel) \(Int((xNormalized * 127).rounded()))")
-                Spacer()
-                Text("Y: \(yLabel) \(Int((yNormalized * 127).rounded()))")
+                }
+                .padding(.horizontal, Space.xs)
             }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(.secondary)
         }
-        .padding(Space.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(StudioSurface.card)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.md))
         .overlay(
-            RoundedRectangle(cornerRadius: Radius.md)
+            RoundedRectangle(cornerRadius: Radius.xs)
                 .strokeBorder(StudioSurface.hairline, lineWidth: 1)
         )
     }
 }
 
-/// Vertical studio fader used in the 12-channel Mixer and Performance Macro strips.
-struct VerticalFaderView: View {
-    let label: String
-    let value: Int
-    let maxValue: Int
-    let accent: Color
-    let onChange: (Int) -> Void
+// MARK: - 5. Collider Crimson-to-Cyan Gradient Mixer Column (Screen 2 Top Half)
+
+struct ColliderGradientMixerStrip: View {
+    let indexLabel: String
+    let roleCode: String
+    let level: Int
+    let pan: Int
+    let delaySend: Int
+    let reverbSend: Int
+    let isMuted: Bool
+    let onLevelChange: (Int) -> Void
+    let onToggleMute: () -> Void
 
     var body: some View {
         VStack(spacing: Space.xs) {
-            Canvas { context, size in
-                let trackRect = CGRect(x: size.width / 2 - 4, y: 8, width: 8, height: size.height - 16)
-                context.fill(Path(roundedRect: trackRect, cornerRadius: Radius.xs), with: .color(StudioSurface.encoderWell))
+            GeometryReader { geo in
+                let h = geo.size.height
+                let norm = CGFloat(RytmParameter.clamp(level, min: 0, max: 127)) / 127.0
+                let fillH = max(4, h * norm)
 
-                let norm = CGFloat(value) / CGFloat(max(1, maxValue))
-                let fillHeight = (size.height - 16) * norm
-                let fillRect = CGRect(
-                    x: size.width / 2 - 4,
-                    y: size.height - 8 - fillHeight,
-                    width: 8,
-                    height: fillHeight
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(StudioSurface.encoderWell)
+
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(
+                            LinearGradient(
+                                colors: isMuted
+                                    ? [StudioSurface.colliderSlate.opacity(0.35), StudioSurface.colliderSlate.opacity(0.55)]
+                                    : [StudioSurface.colliderCrimson, StudioSurface.colliderCyan],
+                                startPoint: .bottom,
+                                endPoint: .top
+                            )
+                        )
+                        .frame(height: fillH)
+
+                    Text("\(level)")
+                        .font(.caption.monospacedDigit().weight(.bold))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(.bottom, Space.sm)
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0).onChanged { drag in
+                        let ratio = 1.0 - min(max(drag.location.y / max(1, h), 0), 1)
+                        onLevelChange(Int((ratio * 127.0).rounded()))
+                    }
                 )
-                context.fill(Path(roundedRect: fillRect, cornerRadius: Radius.xs), with: .color(accent))
-
-                let capY = size.height - 8 - fillHeight
-                let capRect = CGRect(x: size.width / 2 - 12, y: capY - 6, width: 24, height: 12)
-                context.fill(Path(roundedRect: capRect, cornerRadius: Radius.xs), with: .color(.primary))
             }
-            .frame(width: 32, height: StudioLayout.faderHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            VStack(spacing: 2) {
+                Text(pan == 64 ? "C" : (pan < 64 ? "L\(64 - pan)" : "R\(pan - 64)"))
+                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.primary)
+                Text("Pan")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.secondary)
+
+                Text("\(delaySend)")
+                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(StudioSurface.colliderCyan)
+                Text("Del")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.secondary)
+
+                Text("\(reverbSend)")
+                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(StudioSurface.colliderBlue)
+                Text("Rev")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.secondary)
+            }
+
+            Button(action: onToggleMute) {
+                Text("M\(indexLabel)")
+                    .font(.caption2.weight(.heavy).monospacedDigit())
+                    .foregroundStyle(isMuted ? StudioSurface.colliderCrimson : StudioSurface.muteGreen)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.xs)
+                    .background(StudioSurface.tileDark, in: RoundedRectangle(cornerRadius: 2))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(Space.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StudioSurface.card)
+        .overlay(
+            Rectangle()
+                .strokeBorder(StudioSurface.hairline.opacity(0.6), lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - 6. Collider Watermark Square 2D XY Pad (Screen 2 Bottom Half: Filter · Drive · FX)
+
+struct ColliderWatermarkXYPad: View {
+    let watermarkTitle: String
+    let xLegend: String
+    let yLegend: String
+    let puckColor: Color
+    @Binding var xNormalized: Double
+    @Binding var yNormalized: Double
+    let onChanged: (Double, Double) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(40, geo.size.width)
+            let h = max(40, geo.size.height)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.xs)
+                    .fill(StudioSurface.encoderWell)
+
+                Text(watermarkTitle)
+                    .font(.system(size: 44, weight: .thin))
+                    .foregroundStyle(puckColor.opacity(0.42))
+                    .allowsHitTesting(false)
+
+                Canvas { context, size in
+                    let px = CGFloat(min(max(xNormalized, 0), 1)) * (size.width - 24) + 12
+                    let py = (1.0 - CGFloat(min(max(yNormalized, 0), 1))) * (size.height - 24) + 12
+
+                    var cross = Path()
+                    cross.move(to: CGPoint(x: px, y: 0))
+                    cross.addLine(to: CGPoint(x: px, y: size.height))
+                    cross.move(to: CGPoint(x: 0, y: py))
+                    cross.addLine(to: CGPoint(x: size.width, y: py))
+                    context.stroke(cross, with: .color(puckColor.opacity(0.32)), lineWidth: 1)
+
+                    let glow = CGRect(x: px - 12, y: py - 12, width: 24, height: 24)
+                    context.fill(Path(ellipseIn: glow), with: .color(puckColor.opacity(0.28)))
+                    let puck = CGRect(x: px - 8, y: py - 8, width: 16, height: 16)
+                    context.fill(Path(ellipseIn: puck), with: .color(puckColor))
+                }
+
+                VStack {
+                    Spacer()
+                    HStack {
+                        Text("X: \(xLegend) \(Int((xNormalized * 127).rounded()))")
+                        Spacer()
+                        Text("Y: \(yLegend) \(Int((yNormalized * 127).rounded()))")
+                    }
+                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(puckColor.opacity(0.85))
+                    .padding(Space.sm)
+                }
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.xs)
+                    .strokeBorder(StudioSurface.hairline, lineWidth: 1)
+            )
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0).onChanged { drag in
-                    let usable = StudioLayout.faderHeight - 16
-                    let norm = 1.0 - min(max((drag.location.y - 8) / usable, 0), 1)
-                    onChange(Int((norm * CGFloat(maxValue)).rounded()))
+                    let nx = min(max(Double(drag.location.x / w), 0), 1)
+                    let ny = min(max(1.0 - Double(drag.location.y / h), 0), 1)
+                    xNormalized = nx
+                    yNormalized = ny
+                    onChanged(nx, ny)
                 }
             )
-
-            Text("\(value)")
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-
-            Text(label)
-                .font(.caption2.weight(.bold))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

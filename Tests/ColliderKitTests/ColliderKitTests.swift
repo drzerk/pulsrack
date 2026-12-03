@@ -135,4 +135,38 @@ struct ColliderKitTests {
         #expect(imported.snapshotBanks.first?.slots.compactMap { $0 }.count == 12)
         #expect(imported.kits.contains { $0.name.contains("DVCO + 808") })
     }
+
+    @Test("Analog Four flavors and Cross-Project Slot+Kit transfer preserve linked Rytm & A4 Kits cleanly")
+    func analogFourAndProjectTransfer() throws {
+        var projA = ElektronProject(name: "Project A", musicalRoot: .f, musicalScale: .minor)
+        var projB = ElektronProject(name: "Project B", musicalRoot: .c, musicalScale: .phrygian)
+
+        var rKit = RytmKit(name: "Shared Name")
+        rKit.tracks[0].machine = .syRaw
+        let aKit = A4Generator.applyFlavor(.dubChord, to: A4Kit(name: "A4 Chord Kit"), root: .f, seed: 5)
+        projA.rytmKits = [rKit]
+        projA.a4Kits = [aKit]
+        projA.slots[0] = ProjectSlotItem(
+            slotIndex: 0,
+            rytmPattern: RytmPattern(name: "Opening Groove"),
+            rytmKitID: rKit.id,
+            a4Pattern: A4Pattern(name: "Opening Chords"),
+            a4KitID: aKit.id
+        )
+
+        // Project B already has a DIFFERENT kit named "Shared Name" -> organizer must clone without overwriting!
+        projB.rytmKits = [RytmKit(name: "Shared Name")]
+
+        ProjectOrganizer.transferSlot(from: &projA, sourceIndex: 0, to: &projB, destIndex: 16, move: false)
+        #expect(!projB.slots[16].isEmpty)
+        #expect(projB.rytmKits.count == 2)
+        #expect(projB.rytmKit(for: projB.slots[16])?.tracks[0].machine == .syRaw)
+        #expect(projB.a4Kit(for: projB.slots[16])?.polyphonyAllocation == true)
+
+        // Multi-message .syx project bundle round-trip
+        let syxBundle = try ProjectOrganizer.exportProjectSysExBundle(projB)
+        let restored = ProjectOrganizer.importSysExBundle(syxBundle)
+        #expect(restored.name == "Project B")
+        #expect(!restored.slots[16].isEmpty)
+    }
 }

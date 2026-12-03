@@ -1,3 +1,4 @@
+import AppKit
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -9,21 +10,18 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RytmHardwareTopBar()
+            ColliderTopChromeBar()
 
-            ScrollView {
-                HStack(alignment: .top, spacing: Space.lg) {
-                    RytmPadMatrixDeckView()
+            HStack(spacing: 0) {
+                activePageView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    rightHardwareDeck
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if model.showAICoPilot {
+                    AICoPilotDrawerView()
                 }
-                .padding(Space.margin)
-                .gridArea("faceplate-page", inset: Space.margin)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(StudioSurface.chassis)
-
-            RytmStepSequencerStripView()
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let first = urls.first else { return false }
@@ -43,29 +41,32 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var rightHardwareDeck: some View {
+    private var activePageView: some View {
         switch model.sidebar ?? .kit {
         case .kit:
             KitWorkspaceView()
+        case .mixer:
+            MixerWorkspaceView()
+        case .chromatic:
+            ChromaticWorkspaceView()
         case .pattern:
             PatternWorkspaceView()
         case .scenes:
             ScenesWorkspaceView()
-        case .mixer:
-            MixerWorkspaceView()
-        case .snapshots:
-            SnapshotsWorkspaceView()
+        case .live:
+            LiveWorkspaceView()
+        case .projects:
+            ProjectsWorkspaceView()
         }
     }
 }
 
-/// Native AppKit open/save panels for `.imazingapp`, Collider preset directories, and `.syx` SysEx dumps.
+/// Native AppKit open/save panels for `.colliderproj`, Elektron `.syx` (Project, Pattern, Kit), and `Collider.imazingapp`.
 @MainActor
 enum FilePanels {
     static func openImportPanel(into model: AppModel) {
         let panel = NSOpenPanel()
-        panel.title = "Import Collider Archive or SysEx File"
-        panel.message = "Choose Collider.imazingapp, a Collider Documents folder, or an Analog Rytm .syx dump."
+        panel.title = "Import Elektron Project (.syx / .colliderproj) or Collider Archive"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -75,17 +76,69 @@ enum FilePanels {
     }
 
     static func importURL(_ url: URL, into model: AppModel) {
-        if url.pathExtension.lowercased() == "syx",
+        let ext = url.pathExtension.lowercased()
+        if ext == "colliderproj" || ext == "proj",
            let data = try? Data(contentsOf: url),
-           let kit = RytmMIDICodec.importKitSysEx(data) {
-            model.pushUndoSnapshot()
-            let doc = KitDocument(kit: kit)
-            model.container.mainContext.insert(doc)
-            try? model.container.mainContext.save()
-            model.loadKitDocument(doc)
+           let proj = try? ProjectOrganizer.importProjectJSON(data) {
+            model.projectA = proj
+            if let k = proj.rytmKits.first { model.liveKit = k }
+            if let ak = proj.a4Kits.first { model.liveA4Kit = ak }
+            model.statusMessage = "Imported Project '\(proj.name)'"
+            return
+        }
+        if ext == "syx", let data = try? Data(contentsOf: url) {
+            if let singleKit = RytmMIDICodec.importKitSysEx(data),
+               ProjectOrganizer.splitSysExFrames(data).count == 1 {
+                model.pushUndoSnapshot()
+                let doc = KitDocument(kit: singleKit)
+                model.container.mainContext.insert(doc)
+                try? model.container.mainContext.save()
+                model.loadKitDocument(doc)
+                return
+            }
+            let importedProj = ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
+            model.projectB = importedProj
+            model.sidebar = .projects
+            model.statusMessage = "Imported SysEx Bundle into Project B (\(importedProj.populatedSlotCount) patterns, \(importedProj.rytmKits.count) kits)"
             return
         }
         model.importColliderArchive(from: url)
+    }
+
+    static func importProjectFile(into model: AppModel, targetIsA: Bool) {
+        let panel = NSOpenPanel()
+        panel.title = "Import Project into \(targetIsA ? "Project A" : "Project B")"
+        panel.canChooseFiles = true
+        if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
+            let proj: ElektronProject
+            if url.pathExtension.lowercased() == "syx" {
+                proj = ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
+            } else if let decoded = try? ProjectOrganizer.importProjectJSON(data) {
+                proj = decoded
+            } else {
+                model.importColliderArchive(from: url)
+                return
+            }
+            if targetIsA { model.projectA = proj } else { model.projectB = proj }
+            model.statusMessage = "Loaded '\(proj.name)' into \(targetIsA ? "Project A" : "Project B")"
+        }
+    }
+
+    static func exportProjectFile(_ project: ElektronProject, asSysEx: Bool, model: AppModel) {
+        let panel = NSSavePanel()
+        let ext = asSysEx ? "syx" : "colliderproj"
+        panel.title = asSysEx ? "Export Elektron Project SysEx Bundle (.syx)" : "Export Collider Dual-Rig Project (.colliderproj)"
+        panel.nameFieldStringValue = "\(project.name).\(ext)"
+        panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
+        if panel.runModal() == .OK, let url = panel.url {
+            let outData = asSysEx
+                ? (try? ProjectOrganizer.exportProjectSysExBundle(project))
+                : (try? ProjectOrganizer.exportProjectJSON(project))
+            if let outData {
+                try? outData.write(to: url)
+                model.statusMessage = "Exported \(url.lastPathComponent) (\(outData.count) bytes)"
+            }
+        }
     }
 
     static func exportActiveKitSyx(from model: AppModel) {

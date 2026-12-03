@@ -73,6 +73,23 @@ enum SelfTest {
             model.applyEuclideanToSelectedTrack()
             check("Euclidean 5/16 sets 5 active trigs on Track 9", model.livePattern.tracks[8].activeTrigCount == 5)
 
+            // Analog Four + Cross-Project Transfer + Embedded AI Conductor check
+            model.rollA4Flavor(.acid303)
+            check("Analog Four Acid 303 flavor updates A4 Kit", !model.liveA4Kit.tracks.isEmpty)
+
+            let beforeBSlots = model.projectB.populatedSlotCount
+            model.selectedSlotA = 0
+            model.selectedSlotB = 20 // B05
+            model.transferProjectSlotAtoB(move: false)
+            check("Cross-Project transfer copies Pattern + linked Rytm & A4 Kits to Project B", model.projectB.populatedSlotCount == beforeBSlots + 1)
+
+            let aiTurn = AICoPilotController.shared.executeSmartLocalConductor(
+                prompt: "136 BPM Acid Techno in C Phrygian",
+                model: model,
+                notePrefix: ""
+            )
+            check("Embedded AI Conductor programs BPM, Scale, Rytm & A4", Int(model.livePattern.bpm) == 136 && model.musicalScale == .phrygian && !aiTurn.toolBadges.isEmpty)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {
