@@ -120,6 +120,19 @@ enum SelfTest {
             model.loadPattern(fromSlot: 7 * 16)
             check("A stored slot loads back as the live Pattern", model.livePattern.tracks == beforeEdit.tracks)
 
+            // Scene and Performance tools
+            model.replaceKit(MacroTools.apply(.clear, to: .scenes, in: model.liveKit), "Clear")
+            for i in model.liveKit.scenes.indices { model.liveKit.scenes[i].isLocked = false }
+            model.replaceKit(MacroTools.apply(.clear, to: .scenes, in: model.liveKit), "Clear")
+            model.replaceKit(MacroTools.add(2, to: .scenes, pad: 0, track: 0, in: model.liveKit), "Add")
+            let added = model.liveKit.scenes[0].entries
+            model.moveMacroEntry(.scenes, added[0], from: 0, to: 4)
+            check("A Scene entry moves to another pad", model.liveKit.scenes[0].entries.count == 1 && model.liveKit.scenes[4].entries.count == 1)
+            model.toggleMacroPadLock(.scenes, 5)
+            model.moveMacroEntry(.scenes, model.liveKit.scenes[0].entries[0], from: 0, to: 5)
+            check("Moving onto a locked pad keeps the entry", model.liveKit.scenes[0].entries.count == 1 && model.liveKit.scenes[5].entries.isEmpty)
+            model.toggleMacroPadLock(.scenes, 5)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

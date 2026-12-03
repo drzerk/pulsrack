@@ -250,6 +250,9 @@ final class AppModel {
     var selectedTrackNumber: Int = 1
     var selectedStepIndex: Int = 0
     var selectedScenePadIndex: Int = 0
+    var selectedSceneEntry: UUID?
+    var selectedPerfEntry: UUID?
+    var macroClipboard: [RytmMacroEntry] = []
     var selectedPerfPadIndex: Int = 0
     var selectedParam: SelectedParamFocus? = SelectedParamFocus(trackNumber: 1, pageKind: .synth, paramIndex: 0)
     var allTracksLink: Bool = false
@@ -831,6 +834,63 @@ final class AppModel {
     }
 
     // MARK: - Scenes, Performances & Triple XY Pads
+
+    /// Every Scene and Performance edit goes through here, so each one can be undone.
+    func replaceKit(_ next: RytmKit, _ name: String) {
+        guard next != liveKit else {
+            statusMessage = "\(name): nothing to change (empty or locked)"
+            return
+        }
+        pushUndoSnapshot()
+        liveKit = next
+        persistActiveKitIfBound()
+        statusMessage = name
+    }
+
+    func selectMacroPad(_ side: MacroSide, _ pad: Int) {
+        if side == .scenes {
+            // A second click on the selected Scene switches it on or off.
+            if selectedScenePadIndex == pad { liveKit.activeSceneIndex = liveKit.activeSceneIndex == pad ? nil : pad }
+            selectedScenePadIndex = pad
+        } else {
+            selectedPerfPadIndex = pad
+        }
+    }
+
+    func selectMacroEntry(_ side: MacroSide, _ pad: Int, _ id: UUID) {
+        if side == .scenes {
+            selectedScenePadIndex = pad
+            selectedSceneEntry = id
+        } else {
+            selectedPerfPadIndex = pad
+            selectedPerfEntry = id
+        }
+    }
+
+    func toggleMacroPadLock(_ side: MacroSide, _ pad: Int) {
+        if side == .scenes { liveKit.scenes[pad].isLocked.toggle() } else { liveKit.performances[pad].isLocked.toggle() }
+        persistActiveKitIfBound()
+    }
+
+    func toggleMacroEntryLock(_ side: MacroSide, _ pad: Int, _ id: UUID) {
+        if side == .scenes, let i = liveKit.scenes[pad].entries.firstIndex(where: { $0.id == id }) {
+            liveKit.scenes[pad].entries[i].isLocked.toggle()
+        } else if side == .performances, let i = liveKit.performances[pad].entries.firstIndex(where: { $0.id == id }) {
+            liveKit.performances[pad].entries[i].isLocked.toggle()
+        }
+        persistActiveKitIfBound()
+    }
+
+    func moveMacroEntry(_ side: MacroSide, _ entry: RytmMacroEntry, from: Int, to: Int) {
+        let target = MacroTools.entries(of: side, pad: to, in: liveKit)
+        let added = MacroTools.paste(target + [entry], to: side, pad: to, in: liveKit)
+        // A locked destination keeps its entries, so the move must not delete the original.
+        guard from != to, added != liveKit else { return }
+        let next = MacroTools.remove(entry.id, from: side, pad: from, in: added)
+        guard next != added else { return }
+        replaceKit(next, "Move Entry")
+        if let moved = MacroTools.entries(of: side, pad: to, in: liveKit).last { selectMacroEntry(side, to, moved.id) }
+    }
 
     func randomizeScenes() {
         pushUndoSnapshot()
