@@ -15,85 +15,42 @@ enum StudioLayout {
     static let xyPadMinSize: CGFloat = 180
 }
 
-/// Authentic Marcos Kohler Collider palette (deep black studio canvas + radial glow emerald, gold, crimson, cyan, magenta, and blue; adaptive for Light & Dark checks).
+/// Type sizes of the studio pages. Nothing is smaller than 11 pt.
+extension Font {
+    static let studio = Font.system(size: 12)
+    static let studioSmall = Font.system(size: 11)
+}
+
+/// Graphite in dark mode, warm paper in light mode, with muted signal colors.
 enum StudioSurface {
-    static let chassis = Color(
-        light: 0xECEEF2,
-        dark: 0x060709,
-        highContrastLight: 0xE2E5EC,
-        highContrastDark: 0x020304
-    )
+    static let chassis = Color(light: 0xE8E6E1, dark: 0x131519, highContrastLight: 0xDEDBD4, highContrastDark: 0x0A0B0D)
+    static let card = Color(light: 0xF8F7F4, dark: 0x1B1E24, highContrastLight: 0xFFFFFF, highContrastDark: 0x141619)
+    static let cardHeader = Color(light: 0xEFEDE8, dark: 0x22262E, highContrastLight: 0xE2DFD8, highContrastDark: 0x2A2F38)
+    static let tileDark = Color(light: 0xE6E3DC, dark: 0x292E37, highContrastLight: 0xD8D4CA, highContrastDark: 0x333945)
+    static let encoderWell = Color(light: 0xE0DDD5, dark: 0x15171C, highContrastLight: 0xD0CCC2, highContrastDark: 0x0B0C0F)
+    static let encoderRingTrack = Color(light: 0xCBC7BD, dark: 0x3A404C, highContrastLight: 0x9E998D, highContrastDark: 0x555D6D)
+    static let hairline = Color(light: 0xD2CEC4, dark: 0x353B47, highContrastLight: 0xA29D91, highContrastDark: 0x59616F)
 
-    static let card = Color(
-        light: 0xF6F7FA,
-        dark: 0x0D0F13,
-        highContrastLight: 0xFFFFFF,
-        highContrastDark: 0x08090C
-    )
-
-    static let cardHeader = Color(
-        light: 0xE4E7EE,
-        dark: 0x15181F,
-        highContrastLight: 0xD8DCE6,
-        highContrastDark: 0x1C2029
-    )
-
-    static let tileDark = Color(
-        light: 0xE2E5ED,
-        dark: 0x181B22,
-        highContrastLight: 0xD4D8E3,
-        highContrastDark: 0x20242E
-    )
-
-    static let encoderWell = Color(
-        light: 0xDDE0E9,
-        dark: 0x0A0C10,
-        highContrastLight: 0xCFD3DF,
-        highContrastDark: 0x050608
-    )
-
-    static let encoderRingTrack = Color(
-        light: 0xBFC4D2,
-        dark: 0x252932,
-        highContrastLight: 0x9FA5B8,
-        highContrastDark: 0x3A404E
-    )
-
-    static let hairline = Color(
-        light: 0xC8CDD9,
-        dark: 0x242832,
-        highContrastLight: 0xA4ABB9,
-        highContrastDark: 0x3D4354
-    )
-
-    // Signature Collider Glow Colors (measured from reference sheets)
-    static let colliderEmerald = Color(light: 0x0D8A6A, dark: 0x12A87D)
-    static let colliderSandGold = Color(light: 0x8F734C, dark: 0xC7AB82)
-    static let colliderCyan = Color(light: 0x0E849E, dark: 0x22C3DC)
-    static let colliderCrimson = Color(light: 0xB02330, dark: 0xD93848)
-    static let colliderMagenta = Color(light: 0x8A259E, dark: 0xB83AD1)
-    static let colliderBlue = Color(light: 0x1864AB, dark: 0x2486E2)
-    static let colliderSlate = Color(light: 0x525866, dark: 0x7A8294)
-    static let colliderUmber = Color(light: 0x6E3B26, dark: 0x9E5234)
-    static let lockGold = Color(light: 0xB86E00, dark: 0xFBBF24)
-    static let muteGreen = Color(light: 0x0F8A5F, dark: 0x34D399)
-
-    static let watermarkInk = Color(
-        light: 0x94A3B8,
-        dark: 0x2B4257,
-        highContrastLight: 0x64748B,
-        highContrastDark: 0x36536E
-    )
+    static let green = Color(light: 0x2C7D5B, dark: 0x55C592)
+    static let amber = Color(light: 0x9A5F00, dark: 0xE9A845)
+    static let cyan = Color(light: 0x10707F, dark: 0x4FBCCB)
+    static let red = Color(light: 0xAE3B30, dark: 0xE8766A)
+    static let violet = Color(light: 0x6247B8, dark: 0xA28DF0)
+    static let blue = Color(light: 0x2A62A8, dark: 0x6BA4EA)
+    static let slate = Color(light: 0x5C6270, dark: 0x8B93A4)
+    static let clay = Color(light: 0x875036, dark: 0xCB8964)
+    static let lockGold = Color(light: 0x9A5F00, dark: 0xF6C453)
+    static let muteGreen = Color(light: 0x2C7D5B, dark: 0x55C592)
 
     static func pageAccent(_ kind: RytmPageKind) -> Color {
         switch kind {
-        case .synth: colliderEmerald
-        case .sample: colliderCyan
-        case .filter: colliderSandGold
-        case .amp: colliderMagenta
-        case .lfo, .fxLFO: colliderBlue
-        case .trig: colliderSandGold
-        case .delay, .reverb, .distortion, .compressor, .track: colliderCyan
+        case .synth: green
+        case .sample: cyan
+        case .filter: amber
+        case .amp: violet
+        case .lfo, .fxLFO: blue
+        case .trig: amber
+        case .delay, .reverb, .distortion, .compressor, .track: cyan
         }
     }
 }

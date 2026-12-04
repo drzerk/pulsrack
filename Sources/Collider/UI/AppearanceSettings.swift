@@ -27,7 +27,7 @@ struct AppearanceSettings: View {
                         }
                     }
                     Text(store.theme.name)
-                        .font(.caption)
+                        .font(.studio)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -90,7 +90,7 @@ private struct AccentPreview: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Inbox").font(.headline)
                 Spacer()
-                Text("1 left").font(.caption).foregroundStyle(Palette.accentText)
+                Text("1 left").font(.studio).foregroundStyle(Palette.accentText)
             }
             task("Pick a color", done: true)
             task("Ship the first build", done: false, tag: "Today")
@@ -105,7 +105,7 @@ private struct AccentPreview: View {
                     .frame(height: 24)
                     .background(Palette.accent, in: Capsule())
                 Spacer()
-                Text("Focus").font(.caption).foregroundStyle(.secondary)
+                Text("Focus").font(.studio).foregroundStyle(.secondary)
                 Capsule()
                     .fill(Palette.accent)
                     .frame(width: 28, height: 16)
@@ -127,7 +127,7 @@ private struct AccentPreview: View {
             Spacer()
             if let tag {
                 Text(tag)
-                    .font(.caption.weight(.medium))
+                    .font(.studio.weight(.medium))
                     .foregroundStyle(Palette.accentText)
                     .padding(.horizontal, Space.sm)
                     .padding(.vertical, 2)

@@ -155,40 +155,27 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .kit: "Kit & Synth"
-        case .mixer: "Mixer & XY"
-        case .chromatic: "Chromatic Pads"
-        case .pattern: "Pattern Matrix"
-        case .scenes: "Scenes & Perf"
-        case .live: "Live Banks & Rig"
-        case .projects: "Projects A↔B"
+        case .kit: "Kit"
+        case .mixer: "Mixer"
+        case .chromatic: "Chromatic"
+        case .pattern: "Pattern"
+        case .scenes: "Scenes"
+        case .live: "Live"
+        case .projects: "Projects"
         case .sounds: "Sound Pool"
-        }
-    }
-
-    var shortTitle: String {
-        switch self {
-        case .kit: "KIT"
-        case .mixer: "MIX·XY"
-        case .chromatic: "CHROM"
-        case .pattern: "PTN"
-        case .scenes: "SCN·PRF"
-        case .live: "LIVE"
-        case .projects: "PROJ A↔B"
-        case .sounds: "SOUNDS"
         }
     }
 
     var symbol: String {
         switch self {
-        case .kit: "circle.grid.3x3.fill"
+        case .kit: "dial.medium"
         case .mixer: "slider.vertical.3"
-        case .chromatic: "square.grid.4x3.fill"
-        case .pattern: "record.circle"
-        case .scenes: "sparkles"
+        case .chromatic: "pianokeys"
+        case .pattern: "square.grid.4x3.fill"
+        case .scenes: "wand.and.stars"
         case .live: "bolt.horizontal.fill"
-        case .projects: "arrow.left.arrow.right.square.fill"
-        case .sounds: "waveform.circle.fill"
+        case .projects: "folder"
+        case .sounds: "waveform"
         }
     }
 

@@ -116,7 +116,7 @@ struct MIDISettings: View {
             }
             HStack {
                 Text("Supports USB-MIDI or DIN MIDI alongside Overbridge multitrack audio.")
-                    .font(.caption)
+                    .font(.studio)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Rescan Ports") { model.refreshMIDIPorts() }
@@ -156,7 +156,7 @@ struct AISettingsView: View {
                 SecureField("API Key (\(ai.provider.envKeyName))", text: $ai.apiKey)
             } else {
                 Text("Local Ollama / LM Studio needs no API key (e.g. http://127.0.0.1:11434/v1/chat/completions).")
-                    .font(.caption)
+                    .font(.studio)
                     .foregroundStyle(.secondary)
             }
         }

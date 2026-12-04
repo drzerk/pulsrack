@@ -16,7 +16,7 @@ struct PatternWorkspaceView: View {
 
     var body: some View {
         VStack(spacing: Space.xs) {
-            ColliderSnapshotStrip(usePatternSnapshots: true)
+            SnapshotStrip(usePatternSnapshots: true)
                 .frame(maxWidth: .infinity)
                 .gridProbe("ptn-snaps", area: "ptn-page")
             HStack(spacing: Space.xs) {
@@ -59,14 +59,14 @@ struct PatternWorkspaceView: View {
     private var mfxRow: some View {
         HStack(spacing: Space.xs) {
             Text("MFX Track")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(StudioSurface.colliderCyan)
+                .font(.studioSmall.weight(.bold))
+                .foregroundStyle(StudioSurface.cyan)
                 .frame(width: 144, alignment: .trailing)
             HStack(spacing: 2) {
                 ForEach(0..<stepCount, id: \.self) { offset in
                     let index = firstStep + offset
                     let on = model.livePattern.mfxSteps?[index] ?? false
-                    dot(on: on, color: StudioSurface.colliderCyan, strong: offset % 4 == 0, marked: false, label: "MFX step \(index + 1)") {
+                    dot(on: on, color: StudioSurface.cyan, strong: offset % 4 == 0, marked: false, label: "MFX step \(index + 1)") {
                         var next = model.livePattern
                         var steps = next.mfxSteps ?? Array(repeating: false, count: 64)
                         steps[index].toggle()
@@ -91,8 +91,8 @@ struct PatternWorkspaceView: View {
                     model.selectedTrackNumber = seq.trackNumber
                 } label: {
                     Text("\(seq.trackNumber) \(role.code)")
-                        .font(.caption2.weight(.heavy).monospacedDigit())
-                        .foregroundStyle(selected ? StudioSurface.colliderCyan : .secondary)
+                        .font(.studioSmall.weight(.heavy).monospacedDigit())
+                        .foregroundStyle(selected ? StudioSurface.cyan : .secondary)
                         .frame(width: 40, alignment: .trailing)
                 }
                 .buttonStyle(.plain)
@@ -104,14 +104,14 @@ struct PatternWorkspaceView: View {
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
-                .font(.caption2.weight(.bold))
+                .font(.studioSmall.weight(.bold))
                 .frame(width: 32, height: 16)
-                .background(StudioSurface.colliderMagenta.opacity(selected ? 0.8 : 0.4), in: RoundedRectangle(cornerRadius: 2))
+                .background(StudioSurface.violet.opacity(selected ? 0.8 : 0.4), in: RoundedRectangle(cornerRadius: 2))
 
-                letter("M", on: kitTrack.isMuted, color: StudioSurface.colliderCrimson, off: StudioSurface.muteGreen, help: "Mute") {
+                letter("M", on: kitTrack.isMuted, color: StudioSurface.red, off: StudioSurface.muteGreen, help: "Mute") {
                     model.liveKit.tracks[idx].isMuted.toggle()
                 }
-                letter("S", on: kitTrack.isSoloed, color: StudioSurface.colliderSandGold, off: .secondary, help: "Solo") {
+                letter("S", on: kitTrack.isSoloed, color: StudioSurface.amber, off: .secondary, help: "Solo") {
                     model.liveKit.tracks[idx].isSoloed.toggle()
                 }
                 letter("L", on: seq.isLocked, color: StudioSurface.lockGold, off: .secondary, help: "Lock") {
@@ -133,7 +133,7 @@ struct PatternWorkspaceView: View {
                     let focused = model.patternDetail == .trig && selected && model.selectedStepIndex == sIdx
                     dot(
                         on: step.isEnabled,
-                        color: StudioSurface.colliderCrimson,
+                        color: StudioSurface.red,
                         strong: offset % 4 == 0,
                         marked: step.isEnabled && marked,
                         label: "\(role.code) step \(sIdx + 1)"
@@ -157,7 +157,7 @@ struct PatternWorkspaceView: View {
     private func letter(_ title: String, on: Bool, color: Color, off: Color, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption2.weight(.heavy))
+                .font(.studioSmall.weight(.heavy))
                 .foregroundStyle(on ? color : off)
                 .frame(width: 12, height: 16)
                 .contentShape(Rectangle())
@@ -186,20 +186,20 @@ struct PatternWorkspaceView: View {
 
     private var rail: some View {
         VStack(spacing: 2) {
-            ColliderActionTile(label: "ALL", isActive: model.patternEditAllTracks) { model.patternEditAllTracks.toggle() }
-            ColliderActionTile(label: "\(model.patternStepsShown)") {
+            StudioTile(label: "ALL", isActive: model.patternEditAllTracks) { model.patternEditAllTracks.toggle() }
+            StudioTile(label: "\(model.patternStepsShown)") {
                 model.patternStepsShown = model.patternStepsShown == 16 ? 32 : model.patternStepsShown == 32 ? 64 : 16
             }
-            ColliderActionTile(label: "TD", isActive: model.patternDetail == .trig) {
+            StudioTile(label: "TD", isActive: model.patternDetail == .trig) {
                 model.patternDetail = model.patternDetail == .trig ? .none : .trig
             }
-            ColliderActionTile(label: "PL", isActive: model.patternDetail == .pLocks) {
+            StudioTile(label: "PL", isActive: model.patternDetail == .pLocks) {
                 model.patternDetail = model.patternDetail == .pLocks ? .none : .pLocks
             }
-            ColliderActionTile(label: "1", isActive: model.patternStepsShown != 64 && firstStep == 0) { model.activeSequencerBar = 0 }
-            ColliderActionTile(label: "2", isActive: model.patternStepsShown != 64 && firstStep == 32) { model.activeSequencerBar = 2 }
-            ColliderActionTile(label: "UNDO") { model.undo() }
-            ColliderActionTile(label: "REDO") { model.redo() }
+            StudioTile(label: "1", isActive: model.patternStepsShown != 64 && firstStep == 0) { model.activeSequencerBar = 0 }
+            StudioTile(label: "2", isActive: model.patternStepsShown != 64 && firstStep == 32) { model.activeSequencerBar = 2 }
+            StudioTile(label: "UNDO") { model.undo() }
+            StudioTile(label: "REDO") { model.redo() }
         }
         .frame(width: 48)
     }
@@ -214,7 +214,7 @@ struct PatternWorkspaceView: View {
 
         return HStack(spacing: Space.lg) {
             if model.patternDetail == .trig {
-                Text("T\(t + 1) · Step \(s + 1)").font(.caption.weight(.heavy))
+                Text("T\(t + 1) · Step \(s + 1)").font(.studio.weight(.heavy))
                 Toggle("Trig", isOn: $model.livePattern.tracks[t].steps[s].isEnabled)
                 Stepper("Note \(step.noteOffset)", value: $model.livePattern.tracks[t].steps[s].noteOffset, in: -24...24)
                 Stepper("Velocity \(step.velocity)", value: $model.livePattern.tracks[t].steps[s].velocity, in: 1...127)
@@ -227,11 +227,11 @@ struct PatternWorkspaceView: View {
                 .frame(width: 168)
             } else {
                 let locked = model.livePattern.tracks[t].steps.filter { !$0.pLocks.isEmpty }
-                Text("T\(t + 1) · \(locked.count) steps with P-Locks").font(.caption.weight(.heavy))
+                Text("T\(t + 1) · \(locked.count) steps with P-Locks").font(.studio.weight(.heavy))
                 Text(locked.prefix(4).map { s in
                     "\(s.stepIndex + 1): " + s.pLocks.map { "\($0.destination) \($0.value)" }.joined(separator: ", ")
                 }.joined(separator: "   "))
-                    .font(.caption.monospaced())
+                    .font(.studio.monospaced())
                     .lineLimit(1)
                 Spacer()
                 Button("Random") { model.editPattern(.randomPLocks, "Random P-Locks") }
@@ -239,7 +239,7 @@ struct PatternWorkspaceView: View {
             }
             Spacer(minLength: 0)
         }
-        .font(.caption.monospacedDigit())
+        .font(.studio.monospacedDigit())
         .controlSize(.small)
         .padding(.horizontal, Space.md)
         .frame(height: 32)
@@ -300,9 +300,9 @@ struct PatternWorkspaceView: View {
                 value("CHNG \(model.livePattern.chance ?? 100)", [25, 50, 75, 90, 100]) { model.livePattern.chance = $0 }
             }
             column {
-                ColliderActionTile(label: "Euclid", tint: StudioSurface.colliderSandGold, isActive: showEuclid) { showEuclid.toggle() }
+                StudioTile(label: "Euclid", tint: StudioSurface.amber, isActive: showEuclid) { showEuclid.toggle() }
                     .popover(isPresented: $showEuclid, arrowEdge: .top) { euclidPopover }
-                ColliderActionTile(label: "Length =") {
+                StudioTile(label: "Length =") {
                     model.replacePattern(PatternTools.setLength(track.length, in: model.livePattern), "All Lengths \(track.length)")
                 }
                 menu("Rand Retrigs") {
@@ -330,18 +330,18 @@ struct PatternWorkspaceView: View {
                     edit("Trig Length", .randomLength)
                     edit("Notes", .randomNotes)
                 }
-                ColliderActionTile(label: "Linear") { model.editPattern(.velocityRamp, "Velocity Ramp") }
-                slotGrid(title: "Load", tint: StudioSurface.colliderCrimson, bank: model.patternBankView,
+                StudioTile(label: "Linear") { model.editPattern(.velocityRamp, "Velocity Ramp") }
+                slotGrid(title: "Load", tint: StudioSurface.red, bank: model.patternBankView,
                          selectBank: { model.patternBankView = $0 }) { model.loadPattern(fromSlot: model.patternBankView * 16 + $0) }
                     .frame(minHeight: 48)
             }
             column {
-                ColliderActionTile(label: "Swap") { model.editPattern(.swapHalves, "Swap Halves") }
-                ColliderActionTile(label: "Nudge") { model.editPattern(.nudge, "Nudge") }
-                ColliderActionTile(label: "Collapse") { model.editPattern(.collapse, "Collapse") }
-                ColliderActionTile(label: "Double") { model.editPattern(.double, "Double") }
-                ColliderActionTile(label: "RND Notes") { model.editPattern(.randomNotes, "Random Notes") }
-                ColliderActionTile(label: "CLR Notes") { model.editPattern(.clearNotes, "Clear Notes") }
+                StudioTile(label: "Swap") { model.editPattern(.swapHalves, "Swap Halves") }
+                StudioTile(label: "Nudge") { model.editPattern(.nudge, "Nudge") }
+                StudioTile(label: "Collapse") { model.editPattern(.collapse, "Collapse") }
+                StudioTile(label: "Double") { model.editPattern(.double, "Double") }
+                StudioTile(label: "RND Notes") { model.editPattern(.randomNotes, "Random Notes") }
+                StudioTile(label: "CLR Notes") { model.editPattern(.clearNotes, "Clear Notes") }
             }
             column {
                 arrow("arrow.up", "Move Track Up") { model.moveSelectedTrack(by: 1) }
@@ -350,16 +350,16 @@ struct PatternWorkspaceView: View {
                     arrow("arrow.right", "Shift Right") { model.editPattern(.shiftRight, "Shift Right") }
                 }
                 arrow("arrow.down", "Move Track Down") { model.moveSelectedTrack(by: -1) }
-                ColliderActionTile(label: "Spread") { model.editPattern(.spread, "Spread") }
-                ColliderActionTile(label: "+ Ghost") { model.editPattern(.ghosts, "Ghost Trigs") }
-                ColliderActionTile(label: "CLR Page", tint: StudioSurface.colliderCrimson, filled: true) {
+                StudioTile(label: "Spread") { model.editPattern(.spread, "Spread") }
+                StudioTile(label: "+ Ghost") { model.editPattern(.ghosts, "Ghost Trigs") }
+                StudioTile(label: "CLR Page", tint: StudioSurface.red, filled: true) {
                     model.editPattern(.clearPage(firstStep), "Clear Page")
                 }
             }
             column {
-                ColliderActionTile(label: "Fill Snaps", tint: StudioSurface.colliderSandGold, filled: true) { model.fillPatternSnapshots() }
-                ColliderActionTile(label: "PTN GEN", tint: StudioSurface.colliderBlue, filled: true) { model.applySelectedGroove() }
-                ColliderActionTile(label: "Snaps → Bank \(Self.banks[model.patternSnapshotBank])", tint: StudioSurface.colliderSandGold, filled: true) {
+                StudioTile(label: "Fill Snaps", tint: StudioSurface.amber, filled: true) { model.fillPatternSnapshots() }
+                StudioTile(label: "PTN GEN", tint: StudioSurface.blue, filled: true) { model.applySelectedGroove() }
+                StudioTile(label: "Snaps → Bank \(Self.banks[model.patternSnapshotBank])", tint: StudioSurface.amber, filled: true) {
                     if model.occupiedSlots(inBank: model.patternSnapshotBank) > 0 {
                         confirmStore = true
                     } else {
@@ -369,7 +369,7 @@ struct PatternWorkspaceView: View {
                 slotGrid(title: "Target", tint: StudioSurface.muteGreen, bank: model.patternSnapshotBank,
                          selectBank: { model.patternSnapshotBank = $0 }, selectSlot: nil)
                     .frame(minHeight: 24)
-                ColliderActionTile(label: "CLR All", tint: StudioSurface.colliderCrimson, filled: true) { model.editPattern(.clearAll, "Clear") }
+                StudioTile(label: "CLR All", tint: StudioSurface.red, filled: true) { model.editPattern(.clearAll, "Clear") }
             }
         }
     }
@@ -404,7 +404,7 @@ struct PatternWorkspaceView: View {
         Menu(title, content: content)
             .menuStyle(.button)
             .buttonStyle(.plain)
-            .font(.caption.weight(.semibold))
+            .font(.studio.weight(.semibold))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(StudioSurface.tileDark)
     }
@@ -419,15 +419,15 @@ struct PatternWorkspaceView: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .font(.caption.weight(.bold).monospacedDigit())
+        .font(.studio.weight(.bold).monospacedDigit())
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(StudioSurface.colliderMagenta.opacity(0.32))
+        .background(StudioSurface.violet.opacity(0.32))
     }
 
     private func arrow(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.caption.weight(.bold))
+                .font(.studio.weight(.bold))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(StudioSurface.tileDark)
                 .contentShape(Rectangle())
@@ -440,7 +440,7 @@ struct PatternWorkspaceView: View {
     private func pair(_ title: String, _ downSymbol: String, _ downTitle: String, _ down: TrackEdit,
                       _ upSymbol: String, _ upTitle: String, _ up: TrackEdit, _ reset: TrackEdit) -> some View {
         HStack(spacing: 2) {
-            Text(title).font(.caption.weight(.bold)).frame(maxWidth: .infinity)
+            Text(title).font(.studio.weight(.bold)).frame(maxWidth: .infinity)
             arrow(downSymbol, downTitle) { model.editPattern(down, downTitle) }
             arrow(upSymbol, upTitle) { model.editPattern(up, upTitle) }
             arrow("xmark", "Reset \(title)") { model.editPattern(reset, "Reset \(title)") }
@@ -455,7 +455,7 @@ struct PatternWorkspaceView: View {
         func cell(_ text: String, active: Bool, label: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Text(text)
-                    .font(.system(size: 9, weight: active ? .heavy : .regular).monospacedDigit())
+                    .font(.system(size: 11, weight: active ? .heavy : .regular).monospacedDigit())
                     .foregroundStyle(active ? tint : .secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())

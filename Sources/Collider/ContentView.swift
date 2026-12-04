@@ -10,9 +10,11 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ColliderTopChromeBar()
+            TopBar()
 
             HStack(spacing: 0) {
+                NavigationRail()
+
                 activePageView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 

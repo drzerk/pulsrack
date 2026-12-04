@@ -7,7 +7,7 @@ import ColliderKit
 struct ScenesWorkspaceView: View {
     var body: some View {
         VStack(spacing: Space.xs) {
-            ColliderSnapshotStrip(usePatternSnapshots: false)
+            SnapshotStrip(usePatternSnapshots: false)
                 .frame(maxWidth: .infinity)
                 .gridProbe("scn-snaps", area: "scn-page")
             HStack(spacing: Space.sm) {
@@ -34,7 +34,7 @@ private struct MacroColumn: View {
     var side: MacroSide
 
     private var isScenes: Bool { side == .scenes }
-    private var tint: Color { isScenes ? StudioSurface.colliderSandGold : StudioSurface.colliderMagenta }
+    private var tint: Color { isScenes ? StudioSurface.amber : StudioSurface.violet }
     private var prefix: String { isScenes ? "S" : "P" }
     private var selectedPad: Int { isScenes ? model.selectedScenePadIndex : model.selectedPerfPadIndex }
     private var selectedID: UUID? { isScenes ? model.selectedSceneEntry : model.selectedPerfEntry }
@@ -61,10 +61,10 @@ private struct MacroColumn: View {
 
     private var header: some View {
         HStack {
-            Text(isScenes ? "SCENES" : "PERFORMANCES").font(.caption.weight(.heavy)).foregroundStyle(tint)
+            Text(isScenes ? "SCENES" : "PERFORMANCES").font(.studio.weight(.heavy)).foregroundStyle(tint)
             Spacer()
             Text("\(MacroTools.total(of: side, in: model.liveKit)) of \(MacroTools.maxEntries) entries")
-                .font(.caption2.monospacedDigit())
+                .font(.studioSmall.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, Space.sm)
@@ -77,7 +77,7 @@ private struct MacroColumn: View {
             ForEach(0..<12, id: \.self) { pad in
                 let locked = isScenes ? model.liveKit.scenes[pad].isLocked : model.liveKit.performances[pad].isLocked
                 let playing = isScenes && model.liveKit.activeSceneIndex == pad
-                ColliderActionTile(label: "\(prefix)\(pad + 1)\(locked ? " •" : "")", tint: tint, isActive: selectedPad == pad || playing) {
+                StudioTile(label: "\(prefix)\(pad + 1)\(locked ? " •" : "")", tint: tint, isActive: selectedPad == pad || playing) {
                     if NSEvent.modifierFlags.contains(.option) {
                         model.toggleMacroPadLock(side, pad)
                     } else {
@@ -94,7 +94,7 @@ private struct MacroColumn: View {
         @Bindable var model = model
         let pad = selectedPad
         return HStack(spacing: Space.sm) {
-            Text("P\(pad + 1) Depth").font(.caption2.weight(.bold))
+            Text("P\(pad + 1) Depth").font(.studioSmall.weight(.bold))
             Slider(
                 value: Binding(
                     get: { Double(model.liveKit.performances[pad].depth) },
@@ -103,7 +103,7 @@ private struct MacroColumn: View {
                 in: 0...127
             )
             .controlSize(.small)
-            Text("\(model.liveKit.performances[pad].depth)").font(.caption2.monospacedDigit()).frame(width: 28, alignment: .trailing)
+            Text("\(model.liveKit.performances[pad].depth)").font(.studioSmall.monospacedDigit()).frame(width: 28, alignment: .trailing)
             Button("Zero All") {
                 for i in model.liveKit.performances.indices { model.liveKit.performances[i].depth = 0 }
             }
@@ -142,15 +142,15 @@ private struct MacroColumn: View {
                 Text("\(prefix)\(row.pad + 1):").fontWeight(.heavy).foregroundStyle(tint).frame(width: 32, alignment: .leading)
                 Text("\(row.entry.trackIndex + 1) - \(title(machine, parameter?.name ?? row.entry.destination.label))").lineLimit(1)
                 if let parameter {
-                    Text("(\(parameter.value))").foregroundStyle(StudioSurface.colliderCyan)
+                    Text("(\(parameter.value))").foregroundStyle(StudioSurface.cyan)
                 }
                 Text(isScenes ? "\(parameter?.shown(fromRaw: row.entry.value) ?? row.entry.value)"
                     : row.entry.value < 0 ? "\(row.entry.value)" : "+\(row.entry.value)")
-                    .foregroundStyle(StudioSurface.colliderCrimson)
+                    .foregroundStyle(StudioSurface.red)
                 Spacer()
                 if row.entry.isLocked { Image(systemName: "lock.fill").foregroundStyle(StudioSurface.lockGold) }
             }
-            .font(.caption.monospacedDigit())
+            .font(.studio.monospacedDigit())
             .padding(.horizontal, Space.sm)
             .frame(height: 24)
             .background(selectedID == row.id ? tint.opacity(0.24) : StudioSurface.tileDark)
@@ -171,35 +171,35 @@ private struct MacroColumn: View {
     private var actions: some View {
         VStack(spacing: 2) {
             HStack(spacing: 2) {
-                ColliderActionTile(label: "Create", tint: StudioSurface.colliderSandGold, filled: true) {
+                StudioTile(label: "Create", tint: StudioSurface.amber, filled: true) {
                     if isScenes { model.randomizeScenes() } else { model.randomizePerformances() }
                 }
-                ColliderActionTile(label: "Randomize", tint: StudioSurface.colliderCrimson, filled: true) { run(.randomize, "Randomize") }
-                ColliderActionTile(label: "Morph", tint: StudioSurface.colliderBlue, filled: true) { run(.morph, "Morph") }
+                StudioTile(label: "Randomize", tint: StudioSurface.red, filled: true) { run(.randomize, "Randomize") }
+                StudioTile(label: "Morph", tint: StudioSurface.blue, filled: true) { run(.morph, "Morph") }
                 if isScenes {
-                    ColliderActionTile(label: "Commit S\(selectedPad + 1)", tint: StudioSurface.colliderEmerald, filled: true) {
+                    StudioTile(label: "Commit S\(selectedPad + 1)", tint: StudioSurface.green, filled: true) {
                         model.replaceKit(MacroTools.commitScene(selectedPad, in: model.liveKit), "Commit Scene \(selectedPad + 1)")
                     }
                 } else {
-                    ColliderActionTile(label: "Invert", tint: StudioSurface.colliderEmerald, filled: true) { run(.invert, "Invert") }
-                    ColliderActionTile(label: "Commit", tint: StudioSurface.colliderEmerald, filled: true) { model.commitPerformancesToKit() }
+                    StudioTile(label: "Invert", tint: StudioSurface.green, filled: true) { run(.invert, "Invert") }
+                    StudioTile(label: "Commit", tint: StudioSurface.green, filled: true) { model.commitPerformancesToKit() }
                 }
-                ColliderActionTile(label: "Clear", tint: StudioSurface.colliderUmber, filled: true) { run(.clear, "Clear") }
+                StudioTile(label: "Clear", tint: StudioSurface.clay, filled: true) { run(.clear, "Clear") }
             }
             HStack(spacing: 2) {
-                ColliderActionTile(label: "Less") { run(.less, "Less") }
-                ColliderActionTile(label: "More") { run(.more, "More") }
-                ColliderActionTile(label: "Collapse", tint: StudioSurface.colliderCrimson) { run(.collapse, "Collapse") }
-                ColliderActionTile(label: "COPY") {
+                StudioTile(label: "Less") { run(.less, "Less") }
+                StudioTile(label: "More") { run(.more, "More") }
+                StudioTile(label: "Collapse", tint: StudioSurface.red) { run(.collapse, "Collapse") }
+                StudioTile(label: "COPY") {
                     model.macroClipboard = MacroTools.entries(of: side, pad: selectedPad, in: model.liveKit)
                     model.statusMessage = "Copied \(model.macroClipboard.count) entries from \(prefix)\(selectedPad + 1)"
                 }
-                ColliderActionTile(label: "PASTE") {
+                StudioTile(label: "PASTE") {
                     model.replaceKit(MacroTools.paste(model.macroClipboard, to: side, pad: selectedPad, in: model.liveKit), "Paste to \(prefix)\(selectedPad + 1)")
                 }
                 .disabled(model.macroClipboard.isEmpty)
                 .opacity(model.macroClipboard.isEmpty ? 0.4 : 1)
-                ColliderActionTile(label: padLocked ? "Unlock \(prefix)\(selectedPad + 1)" : "Lock \(prefix)\(selectedPad + 1)", tint: StudioSurface.lockGold, isActive: padLocked) {
+                StudioTile(label: padLocked ? "Unlock \(prefix)\(selectedPad + 1)" : "Lock \(prefix)\(selectedPad + 1)", tint: StudioSurface.lockGold, isActive: padLocked) {
                     model.toggleMacroPadLock(side, selectedPad)
                 }
             }
@@ -211,17 +211,17 @@ private struct MacroColumn: View {
     private var assignments: some View {
         HStack(alignment: .top, spacing: Space.xs) {
             VStack(spacing: 2) {
-                ColliderActionTile(label: "Add") {
+                StudioTile(label: "Add") {
                     model.replaceKit(MacroTools.add(1, to: side, pad: selectedPad, track: model.selectedTrackNumber - 1, in: model.liveKit), "Add Entry")
                 }
-                ColliderActionTile(label: "Del", tint: StudioSurface.colliderUmber) {
+                StudioTile(label: "Del", tint: StudioSurface.clay) {
                     if let row = selectedRow { model.replaceKit(MacroTools.remove(row.id, from: side, pad: row.pad, in: model.liveKit), "Delete Entry") }
                 }
-                ColliderActionTile(label: "Rnd", tint: StudioSurface.colliderCrimson) {
+                StudioTile(label: "Rnd", tint: StudioSurface.red) {
                     change("Random Target") { $0.destinationCode = MacroTools.randomDestination().rawValue }
                 }
-                ColliderActionTile(label: "Less") { change("Less") { $0.value -= 8 } }
-                ColliderActionTile(label: "More") { change("More") { $0.value += 8 } }
+                StudioTile(label: "Less") { change("Less") { $0.value -= 8 } }
+                StudioTile(label: "More") { change("More") { $0.value += 8 } }
             }
             .frame(width: 48)
 
@@ -230,7 +230,7 @@ private struct MacroColumn: View {
                     editor(row)
                 } else {
                     Text("Select an entry to change its pad, Track, target and value.")
-                        .font(.caption)
+                        .font(.studio)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

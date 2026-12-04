@@ -3,9 +3,9 @@ import SwiftData
 import SwiftUI
 import ColliderKit
 
-// MARK: - Authentic Collider Top Header Bar (GET/SEND KIT & PTN · 7 Page Dots · RYTM/A4/DUAL Rig · AI Co-Pilot)
+// MARK: - Top bar: Kit library, transfer, status, rig
 
-struct ColliderTopChromeBar: View {
+struct TopBar: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \KitDocument.updatedAt, order: .reverse) private var kitDocs: [KitDocument]
     @State private var showKitPopover = false
@@ -13,161 +13,59 @@ struct ColliderTopChromeBar: View {
     var body: some View {
         @Bindable var model = model
 
-        HStack(spacing: Space.md) {
-            // Left: Iconic Collider colored SysEx / Library text actions
-            HStack(spacing: Space.sm) {
-                Button {
-                    showKitPopover.toggle()
-                } label: {
-                    Text("KITS (\(kitDocs.count))")
-                        .font(.system(size: 10, weight: .heavy).monospacedDigit())
-                        .foregroundStyle(StudioSurface.colliderCyan)
-                }
-                .buttonStyle(.plain)
-                .popover(isPresented: $showKitPopover, arrowEdge: .bottom) {
-                    kitLibraryPopover
-                }
-
-                Button("GET KIT") { model.requestKitFromRytmWorkbuffer() }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .buttonStyle(.plain)
-
-                Button("SEND KIT") { model.pushKitToRytmWorkbuffer() }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(StudioSurface.colliderCrimson)
-                    .buttonStyle(.plain)
-
-                Button("GET PTN") { model.requestPatternFromRytmWorkbuffer() }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(StudioSurface.colliderCrimson)
-                    .buttonStyle(.plain)
-
-                Button("SEND PTN") { model.pushPatternToRytmWorkbuffer() }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(StudioSurface.colliderEmerald)
-                    .buttonStyle(.plain)
+        HStack(spacing: Space.sm) {
+            Button { showKitPopover.toggle() } label: {
+                Label("Kits (\(kitDocs.count))", systemImage: "square.stack")
             }
+            .popover(isPresented: $showKitPopover, arrowEdge: .bottom) { kitLibraryPopover }
 
-            Spacer(minLength: Space.sm)
+            ControlGroup {
+                Button("Get Kit") { model.requestKitFromRytmWorkbuffer() }
+                    .help("Read the Kit in the Rytm's working memory (⇧⌘G)")
+                Button("Send Kit") { model.pushKitToRytmWorkbuffer() }
+                    .help("Write this Kit to the Rytm's working memory. Its Kit is backed up first (⇧⌘P)")
+            }
+            .fixedSize()
+            .disabled(model.isSysExBusy)
+            ControlGroup {
+                Button("Get Pattern") { model.requestPatternFromRytmWorkbuffer() }
+                    .help("Read the Pattern in the Rytm's working memory")
+                Button("Send Pattern") { model.pushPatternToRytmWorkbuffer() }
+                    .help("Write this Pattern to the Rytm's working memory. Its Pattern is backed up first")
+            }
+            .fixedSize()
+            .disabled(model.isSysExBusy)
 
-            // Center: Signature Collider Page Dots + Compact Page Pills
-            HStack(spacing: Space.sm) {
-                ForEach(SidebarItem.allCases) { item in
-                    let active = (model.sidebar ?? .kit) == item
-                    Button {
-                        model.sidebar = item
-                    } label: {
-                        HStack(spacing: Space.xs) {
-                            Circle()
-                                .fill(active ? Color.primary : Color.secondary.opacity(0.42))
-                                .frame(width: Space.sm, height: Space.sm)
-                            Text(item.shortTitle)
-                                .font(.system(size: 9, weight: active ? .heavy : .semibold))
-                                .foregroundStyle(active ? .primary : .secondary)
-                        }
-                        .padding(.horizontal, Space.xs)
-                        .padding(.vertical, 2)
-                    }
-                    .buttonStyle(.plain)
-                    .help(Text(verbatim: "\(item.title) (⌘\(item.shortcutKey.character))"))
+            Text(model.statusMessage)
+                .font(.studio)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .help(model.statusMessage)
+
+            Picker("Rig", selection: $model.rigMode) {
+                ForEach(RigMode.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            Menu("\(model.musicalRoot.label) \(model.musicalScale.rawValue)") {
+                Picker("Root Note", selection: $model.musicalRoot) {
+                    ForEach(MusicalRoot.allCases) { Text($0.label).tag($0) }
+                }
+                Picker("Scale", selection: $model.musicalScale) {
+                    ForEach(MusicalScale.allCases) { Text($0.rawValue).tag($0) }
                 }
             }
-
-            Spacer(minLength: Space.sm)
-
-            // Right: Unified Rig Switcher (RYTM · A4 · DUAL RIG) + Key/Scale + AI Co-Pilot
-            HStack(spacing: Space.xs) {
-                ForEach(RigMode.allCases) { rig in
-                    let on = model.rigMode == rig
-                    Button {
-                        model.rigMode = rig
-                    } label: {
-                        Text(rig.rawValue)
-                            .font(.system(size: 9, weight: .heavy))
-                            .padding(.horizontal, Space.sm)
-                            .padding(.vertical, Space.xs)
-                            .background(
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(on ? rigColor(rig) : StudioSurface.tileDark)
-                            )
-                            .foregroundStyle(on ? Color.white : .secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Menu {
-                    Section("Root Note") {
-                        ForEach(MusicalRoot.allCases) { r in
-                            Button(r.label) { model.musicalRoot = r }
-                        }
-                    }
-                    Section("Musical Scale") {
-                        ForEach(MusicalScale.allCases) { sc in
-                            Button(sc.rawValue) { model.musicalScale = sc }
-                        }
-                    }
-                } label: {
-                    Label("\(model.musicalRoot.label) \(model.musicalScale.rawValue)", systemImage: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .bold).monospaced())
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, Space.sm)
-                        .padding(.vertical, Space.xs)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .fixedSize()
-
-                Button {
-                    ThemeStore.shared.toggleDarkMode()
-                } label: {
-                    Image(systemName: "circle.lefthalf.filled")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, Space.sm)
-                        .padding(.vertical, Space.xs)
-                        .background(RoundedRectangle(cornerRadius: 2).fill(StudioSurface.tileDark))
-                }
-                .buttonStyle(.plain)
-                .help("Toggle Dark Mode (Shift-Command-D)")
-                .accessibilityLabel("Toggle Dark Mode")
-
-                Button {
-                    withAnimation(Motion.quick) {
-                        model.showAICoPilot.toggle()
-                    }
-                } label: {
-                    HStack(spacing: Space.xs) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 10, weight: .bold))
-                        Text("AI")
-                            .font(.system(size: 10, weight: .heavy))
-                    }
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, Space.xs)
-                    .background(
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(model.showAICoPilot ? StudioSurface.colliderMagenta : StudioSurface.tileDark)
-                    )
-                    .foregroundStyle(model.showAICoPilot ? Color.white : StudioSurface.colliderMagenta)
-                }
-                .buttonStyle(.plain)
-                .help("Toggle Integrated AI Live-Act Co-Pilot (Command-K)")
-            }
+            .fixedSize()
         }
-        .padding(.horizontal, Space.md)
-        .padding(.vertical, Space.xs)
+        .controlSize(.small)
+        .padding(.horizontal, Space.sm)
+        .frame(height: 40)
         .background(StudioSurface.cardHeader)
         .overlay(alignment: .bottom) {
             Rectangle().fill(StudioSurface.hairline).frame(height: 1)
-        }
-    }
-
-    private func rigColor(_ rig: RigMode) -> Color {
-        switch rig {
-        case .rytm: StudioSurface.colliderEmerald
-        case .analogFour: StudioSurface.colliderBlue
-        case .dual: StudioSurface.colliderMagenta
         }
     }
 
@@ -188,13 +86,13 @@ struct ColliderTopChromeBar: View {
                             showKitPopover = false
                         } label: {
                             HStack {
-                                Text(doc.title).font(.caption.weight(.semibold)).lineLimit(1)
+                                Text(doc.title).font(.studio.weight(.semibold)).lineLimit(1)
                                 Spacer()
-                                Text(doc.summary).font(.system(size: 9).monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                                Text(doc.summary).font(.system(size: 11).monospaced()).foregroundStyle(.secondary).lineLimit(1)
                             }
                             .padding(.horizontal, Space.sm)
                             .padding(.vertical, Space.xs)
-                            .background(model.selectedKitDocID == doc.id ? StudioSurface.colliderEmerald.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 2))
+                            .background(model.selectedKitDocID == doc.id ? StudioSurface.green.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 2))
                         }
                         .buttonStyle(.plain)
                     }
@@ -208,7 +106,7 @@ struct ColliderTopChromeBar: View {
 
 // MARK: - Iconic Collider K1..K12 Snapshot & Pink-to-Cyan Morph Strip
 
-struct ColliderSnapshotStrip: View {
+struct SnapshotStrip: View {
     @Environment(AppModel.self) private var model
     var usePatternSnapshots: Bool = false
 
@@ -219,7 +117,7 @@ struct ColliderSnapshotStrip: View {
                 let w = max(24, geo.size.width)
                 ZStack {
                     LinearGradient(
-                        colors: [StudioSurface.colliderCrimson, StudioSurface.colliderCyan],
+                        colors: [StudioSurface.blue, StudioSurface.blue],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -232,7 +130,7 @@ struct ColliderSnapshotStrip: View {
                         .padding(.leading, min(max(0, CGFloat(model.morphPosition) * (w - 4)), w - 4)) // grid: ok live morph cursor
 
                     Text("\(Int((model.morphPosition * 127).rounded()))")
-                        .font(.caption2.monospacedDigit().weight(.heavy))
+                        .font(.studioSmall.monospacedDigit().weight(.heavy))
                         .foregroundStyle(.white)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 2))
@@ -270,16 +168,16 @@ struct ColliderSnapshotStrip: View {
                     }
                 } label: {
                     Text("\(prefix)\(idx + 1)")
-                        .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(isPrimary ? Color.black : (occupied ? StudioSurface.colliderSandGold : .secondary))
+                        .font(.studioSmall.weight(.bold).monospacedDigit())
+                        .foregroundStyle(isPrimary ? Color.black : (occupied ? StudioSurface.amber : .secondary))
                         .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
                         .background(
                             RoundedRectangle(cornerRadius: 2)
-                                .fill(isPrimary ? StudioSurface.colliderSandGold : StudioSurface.card)
+                                .fill(isPrimary ? StudioSurface.amber : StudioSurface.card)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 2)
-                                .strokeBorder(occupied ? StudioSurface.colliderSandGold.opacity(0.55) : StudioSurface.hairline, lineWidth: 1)
+                                .strokeBorder(occupied ? StudioSurface.amber.opacity(0.55) : StudioSurface.hairline, lineWidth: 1)
                         )
                 }
                 .buttonStyle(.plain)
@@ -287,15 +185,15 @@ struct ColliderSnapshotStrip: View {
             }
 
             Button("UNDO") { model.undo() }
-                .font(.caption2.weight(.heavy))
-                .foregroundStyle(model.canUndo ? StudioSurface.colliderSandGold : .secondary.opacity(0.4))
+                .font(.studioSmall.weight(.heavy))
+                .foregroundStyle(model.canUndo ? StudioSurface.amber : .secondary.opacity(0.4))
                 .frame(width: 48, height: 28)
                 .buttonStyle(.plain)
                 .disabled(!model.canUndo)
 
             Button("REDO") { model.redo() }
-                .font(.caption2.weight(.heavy))
-                .foregroundStyle(model.canRedo ? StudioSurface.colliderSandGold : .secondary.opacity(0.4))
+                .font(.studioSmall.weight(.heavy))
+                .foregroundStyle(model.canRedo ? StudioSurface.amber : .secondary.opacity(0.4))
                 .frame(width: 48, height: 28)
                 .buttonStyle(.plain)
                 .disabled(!model.canRedo)
@@ -326,8 +224,8 @@ struct AICoPilotDrawerView: View {
             // Header + Provider Picker
             HStack {
                 Label("AI LIVE CO-PILOT", systemImage: "sparkles")
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(StudioSurface.colliderMagenta)
+                    .font(.studio.weight(.heavy))
+                    .foregroundStyle(StudioSurface.violet)
                 Spacer()
                 Picker("Backend", selection: Binding(
                     get: { ai.provider },
@@ -345,13 +243,13 @@ struct AICoPilotDrawerView: View {
             TextField("Model (\(ai.provider.defaultModel))", text: $ai.modelName)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
-                .font(.caption.monospaced())
+                .font(.studio.monospaced())
 
             if ai.provider != .ollama {
                 SecureField("API Key (optional — Offline-Engine aktiv)", text: $ai.apiKey)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
-                    .font(.caption)
+                    .font(.studio)
             }
 
             // Instant Live-Act Macro Chips
@@ -361,11 +259,11 @@ struct AICoPilotDrawerView: View {
                         Button(chip.0) {
                             ai.sendPrompt(chip.1, model: model)
                         }
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, Space.xs)
-                        .background(StudioSurface.colliderMagenta.opacity(0.22), in: RoundedRectangle(cornerRadius: Radius.xs))
-                        .overlay(RoundedRectangle(cornerRadius: Radius.xs).strokeBorder(StudioSurface.colliderMagenta.opacity(0.5), lineWidth: 1))
+                        .background(StudioSurface.violet.opacity(0.22), in: RoundedRectangle(cornerRadius: Radius.xs))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.xs).strokeBorder(StudioSurface.violet.opacity(0.5), lineWidth: 1))
                         .buttonStyle(.plain)
                     }
                 }
@@ -379,11 +277,11 @@ struct AICoPilotDrawerView: View {
                     ForEach(ai.messages) { turn in
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(turn.role == .user ? "YOU" : "CONDUCTOR")
-                                .font(.system(size: 9, weight: .heavy))
-                                .foregroundStyle(turn.role == .user ? StudioSurface.colliderCyan : StudioSurface.colliderMagenta)
+                                .font(.system(size: 11, weight: .heavy))
+                                .foregroundStyle(turn.role == .user ? StudioSurface.cyan : StudioSurface.violet)
 
                             Text(turn.text)
-                                .font(.caption)
+                                .font(.studio)
                                 .foregroundStyle(.primary)
 
                             if !turn.toolBadges.isEmpty {
@@ -409,7 +307,7 @@ struct AICoPilotDrawerView: View {
                 } label: {
                     Image(systemName: ai.isBusy ? "hourglass" : "arrow.up.circle.fill")
                         .font(.title3)
-                        .foregroundStyle(StudioSurface.colliderMagenta)
+                        .foregroundStyle(StudioSurface.violet)
                 }
                 .buttonStyle(.plain)
                 .disabled(ai.isBusy)
@@ -438,11 +336,11 @@ private struct FlowBadgesRow: View {
             HStack(spacing: Space.xs) {
                 ForEach(badges, id: \.self) { b in
                     Text("⚡ \(b)")
-                        .font(.system(size: 9, weight: .bold).monospaced())
+                        .font(.system(size: 11, weight: .bold).monospaced())
                         .padding(.horizontal, Space.xs)
                         .padding(.vertical, 2)
-                        .background(StudioSurface.colliderEmerald.opacity(0.22), in: RoundedRectangle(cornerRadius: 2))
-                        .foregroundStyle(StudioSurface.colliderEmerald)
+                        .background(StudioSurface.green.opacity(0.22), in: RoundedRectangle(cornerRadius: 2))
+                        .foregroundStyle(StudioSurface.green)
                 }
             }
         }

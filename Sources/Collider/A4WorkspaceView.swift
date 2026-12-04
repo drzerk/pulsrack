@@ -32,7 +32,7 @@ struct A4WorkspaceView: View {
     private var modeRail: some View {
         VStack(spacing: 2) {
             ForEach(A4PadMode.allCases) { mode in
-                ColliderActionTile(label: mode.rawValue, isActive: model.a4PadMode == mode) { model.a4PadMode = mode }
+                StudioTile(label: mode.rawValue, isActive: model.a4PadMode == mode) { model.a4PadMode = mode }
             }
         }
         .frame(width: 48)
@@ -47,10 +47,10 @@ struct A4WorkspaceView: View {
 
     private var scopeRail: some View {
         VStack(spacing: 2) {
-            ColliderActionTile(label: "Rand", tint: StudioSurface.colliderCrimson) { model.generateA4Kit() }
-            ColliderActionTile(label: "Morph", tint: StudioSurface.colliderCyan) { model.morphA4(to: 0.5) }
-            ColliderActionTile(label: "Reset", tint: StudioSurface.colliderSandGold) { model.runA4Tool(.reset) }
-            ColliderActionTile(label: "All", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
+            StudioTile(label: "Rand", tint: StudioSurface.red) { model.generateA4Kit() }
+            StudioTile(label: "Morph", tint: StudioSurface.cyan) { model.morphA4(to: 0.5) }
+            StudioTile(label: "Reset", tint: StudioSurface.amber) { model.runA4Tool(.reset) }
+            StudioTile(label: "All", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
         }
         .frame(width: 48)
     }
@@ -58,9 +58,9 @@ struct A4WorkspaceView: View {
     private var snapshotStrip: some View {
         HStack(spacing: 2) {
             ForEach(0..<12, id: \.self) { slot in
-                ColliderActionTile(
+                StudioTile(
                     label: "K\(slot + 1)",
-                    tint: model.a4Snapshots[slot] == nil ? StudioSurface.tileDark : StudioSurface.colliderSandGold,
+                    tint: model.a4Snapshots[slot] == nil ? StudioSurface.tileDark : StudioSurface.amber,
                     isActive: model.a4SnapshotSlot == slot,
                     filled: model.a4SnapshotSlot == slot
                 ) {
@@ -83,15 +83,15 @@ struct A4WorkspaceView: View {
                 Button { model.a4Panel = panel } label: {
                     VStack(spacing: 2) {
                         Text(panel.rawValue)
-                            .font(.caption2.weight(.heavy))
-                            .foregroundStyle(on ? StudioSurface.colliderSandGold : .secondary)
-                        Rectangle().fill(on ? StudioSurface.colliderSandGold : Color.clear).frame(width: 28, height: 2)
+                            .font(.studioSmall.weight(.heavy))
+                            .foregroundStyle(on ? StudioSurface.amber : .secondary)
+                        Rectangle().fill(on ? StudioSurface.amber : Color.clear).frame(width: 28, height: 2)
                     }
                 }
                 .buttonStyle(.plain)
             }
             Spacer()
-            Text(model.statusMessage).font(.system(size: 10).monospaced()).foregroundStyle(.secondary).lineLimit(1)
+            Text(model.statusMessage).font(.system(size: 11).monospaced()).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(height: 20)
     }
@@ -111,17 +111,17 @@ private struct A4TrackColumn: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            ColliderGlowPad(
+            StudioPad(
                 title: "T\(index + 1)",
                 subtitle: voice.name,
-                glowColor: StudioSurface.colliderSandGold,
+                glowColor: StudioSurface.amber,
                 isSelected: model.selectedA4TrackNumber == index + 1,
                 isLocked: voice.isLocked,
                 isMuted: voice.isMuted
             ) { press() }
             .frame(height: 112)
 
-            A4Bar(label: "PAN", value: voice.value("amp.pan"), range: -64...63, tint: StudioSurface.colliderSandGold) { v in
+            A4Bar(label: "PAN", value: voice.value("amp.pan"), range: -64...63, tint: StudioSurface.amber) { v in
                 model.changeA4 { $0.tracks[index].set("amp.pan", v) }
             }
             .frame(height: 24)
@@ -134,7 +134,7 @@ private struct A4TrackColumn: View {
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
-                .font(.caption2.weight(.bold))
+                .font(.studioSmall.weight(.bold))
                 .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24)
                 .background(StudioSurface.tileDark)
                 .help(id == "osc1.wav" ? "Oscillator 1 waveform" : "Oscillator 2 waveform")
@@ -147,7 +147,7 @@ private struct A4TrackColumn: View {
                 VStack(spacing: 2) {
                     ForEach(Self.toggles, id: \.0) { title, id, on in
                         let active = voice.value(id) != (A4Map.parameter(id)?.standard ?? 0)
-                        ColliderActionTile(label: title, tint: StudioSurface.colliderMagenta, isActive: active) {
+                        StudioTile(label: title, tint: StudioSurface.violet, isActive: active) {
                             let standard = A4Map.parameter(id)?.standard ?? 0
                             model.changeA4 { $0.tracks[index].set(id, active ? standard : on) }
                         }
@@ -188,52 +188,52 @@ private struct A4ActionMatrix: View {
         VStack(spacing: 2) {
             HStack(spacing: 2) {
                 section(.osc1); section(.osc2); section(.filter); section(.chorus); section(.delay)
-                ColliderActionTile(label: "TRK", tint: StudioSurface.colliderSandGold, isActive: !model.a4AllTracks) { model.a4AllTracks.toggle() }
+                StudioTile(label: "TRK", tint: StudioSurface.amber, isActive: !model.a4AllTracks) { model.a4AllTracks.toggle() }
             }
             HStack(spacing: 2) {
                 section(.amp); section(.envelopes); section(.lfo); section(.reverb)
-                panel("MODS", .mods, StudioSurface.colliderMagenta)
-                panel("MIXER", .mixer, StudioSurface.colliderSandGold)
+                panel("MODS", .mods, StudioSurface.violet)
+                panel("MIXER", .mixer, StudioSurface.amber)
             }
             ForEach(0..<2, id: \.self) { row in
                 HStack(spacing: 2) {
                     ForEach(Array(A4Recipe.allCases[(row * 5)..<(row * 5 + 5)])) { recipe in
-                        ColliderActionTile(label: recipe.rawValue) { model.runA4Recipe(recipe) }
+                        StudioTile(label: recipe.rawValue) { model.runA4Recipe(recipe) }
                     }
                 }
             }
             ForEach(0..<Self.toolRows.count, id: \.self) { row in
                 HStack(spacing: 2) {
                     ForEach(Self.toolRows[row]) { tool in
-                        ColliderActionTile(label: tool.rawValue, tint: tool == .fxUp || tool == .fxDown ? StudioSurface.colliderCyan : StudioSurface.tileDark) {
+                        StudioTile(label: tool.rawValue, tint: tool == .fxUp || tool == .fxDown ? StudioSurface.cyan : StudioSurface.tileDark) {
                             model.runA4Tool(tool)
                         }
                     }
                 }
             }
             HStack(spacing: 2) {
-                ColliderActionTile(label: "COPY", tint: StudioSurface.colliderMagenta, filled: true) {
+                StudioTile(label: "COPY", tint: StudioSurface.violet, filled: true) {
                     model.a4Clipboard = model.liveA4Kit.tracks[model.a4TrackIndex]
                     model.statusMessage = "Copied T\(model.a4TrackIndex + 1)"
                 }
-                ColliderActionTile(label: "PASTE") { model.pasteA4Track() }
+                StudioTile(label: "PASTE") { model.pasteA4Track() }
                     .disabled(model.a4Clipboard == nil)
                     .opacity(model.a4Clipboard == nil ? 0.4 : 1)
-                ColliderActionTile(label: "SPREAD", tint: StudioSurface.colliderBlue, filled: true) {
+                StudioTile(label: "SPREAD", tint: StudioSurface.blue, filled: true) {
                     model.replaceA4(A4Tools.spread(model.liveA4Kit), "Spread")
                 }
-                ColliderActionTile(label: "FILL SNAPS", tint: StudioSurface.colliderSandGold, filled: true) { model.fillA4Snapshots() }
-                ColliderActionTile(label: "KIT GEN", tint: StudioSurface.colliderUmber, filled: true) { model.generateA4Kit() }
-                ColliderActionTile(label: "PTN ARP", tint: StudioSurface.colliderCrimson, filled: true) { model.arpeggiateA4Pattern() }
+                StudioTile(label: "FILL SNAPS", tint: StudioSurface.amber, filled: true) { model.fillA4Snapshots() }
+                StudioTile(label: "KIT GEN", tint: StudioSurface.clay, filled: true) { model.generateA4Kit() }
+                StudioTile(label: "PTN ARP", tint: StudioSurface.red, filled: true) { model.arpeggiateA4Pattern() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func section(_ section: A4Section) -> some View {
-        ColliderActionTile(
+        StudioTile(
             label: section.rawValue,
-            tint: section.isEffect ? StudioSurface.colliderBlue : StudioSurface.colliderSlate,
+            tint: section.isEffect ? StudioSurface.blue : StudioSurface.slate,
             isActive: model.a4Panel == .parameters && model.a4Section == section
         ) {
             model.a4Section = section
@@ -242,7 +242,7 @@ private struct A4ActionMatrix: View {
     }
 
     private func panel(_ title: String, _ panel: A4Panel, _ tint: Color) -> some View {
-        ColliderActionTile(label: title, tint: tint, isActive: model.a4Panel == panel) { model.a4Panel = panel }
+        StudioTile(label: title, tint: tint, isActive: model.a4Panel == panel) { model.a4Panel = panel }
     }
 }
 
@@ -272,7 +272,7 @@ private struct A4LowerPanel: View {
         return HStack(spacing: Space.sm) {
             VStack(spacing: 2) {
                 ForEach(A4Section.allCases) { s in
-                    ColliderActionTile(label: s.rawValue, isActive: s == section) { model.a4Section = s }
+                    StudioTile(label: s.rawValue, isActive: s == section) { model.a4Section = s }
                 }
             }
             .frame(width: 56)
@@ -280,7 +280,7 @@ private struct A4LowerPanel: View {
                 ForEach(section.pageIDs, id: \.self) { pageID in
                     if let page = A4Map.page(pageID) {
                         Text("\(section.isEffect ? "FX" : "T\(track + 1)") · \(page.title)")
-                            .font(.caption.weight(.heavy))
+                            .font(.studio.weight(.heavy))
                             .foregroundStyle(.secondary)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.sm), count: 5), spacing: Space.sm) {
                             ForEach(page.parameters) { p in bar(p, voice: voice, track: track) }
@@ -292,10 +292,10 @@ private struct A4LowerPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, Space.sm)
             VStack(spacing: 2) {
-                ColliderActionTile(label: "ALL", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
-                ColliderActionTile(label: "LOCK", tint: StudioSurface.colliderCrimson, isActive: model.a4LockBars) { model.a4LockBars.toggle() }
+                StudioTile(label: "ALL", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
+                StudioTile(label: "LOCK", tint: StudioSurface.red, isActive: model.a4LockBars) { model.a4LockBars.toggle() }
                     .help("Click a bar to lock or unlock it")
-                ColliderActionTile(label: "UNLOCK", tint: StudioSurface.colliderUmber) {
+                StudioTile(label: "UNLOCK", tint: StudioSurface.clay) {
                     model.liveA4Kit.tracks[track].lockedParameters = []
                     model.liveA4Kit.tracks[track].isLocked = false
                 }
@@ -307,7 +307,7 @@ private struct A4LowerPanel: View {
 
     private func bar(_ p: A4Parameter, voice: A4VoiceTrack, track: Int) -> some View {
         let locked = voice.isLocked || voice.lockedParameters.contains(p.id)
-        return A4Bar(label: p.short, value: voice.value(p.id), range: p.range, tint: locked ? StudioSurface.lockGold : StudioSurface.colliderSlate) { v in
+        return A4Bar(label: p.short, value: voice.value(p.id), range: p.range, tint: locked ? StudioSurface.lockGold : StudioSurface.slate) { v in
             guard !model.a4LockBars else { return }
             model.changeA4 { kit in
                 let targets = track == A4Map.fxTrack ? [track] : (model.a4AllTracks ? [0, 1, 2, 3] : [track])
@@ -351,13 +351,13 @@ private struct A4LowerPanel: View {
         return HStack(spacing: Space.sm) {
             VStack(spacing: 2) {
                 ForEach(A4ModSource.allCases) { s in
-                    ColliderActionTile(label: s.rawValue, tint: StudioSurface.colliderMagenta, isActive: s == source) { model.a4ModSource = s }
+                    StudioTile(label: s.rawValue, tint: StudioSurface.violet, isActive: s == source) { model.a4ModSource = s }
                 }
             }
             .frame(width: 112)
             VStack(spacing: Space.sm) {
                 Text("T\(track + 1) · \(source.rawValue) · kept in the app, not sent to the device")
-                    .font(.caption)
+                    .font(.studio)
                     .foregroundStyle(.secondary)
                 HStack(spacing: Space.sm) {
                     ForEach(0..<A4ModSource.slots, id: \.self) { slot in
@@ -367,7 +367,7 @@ private struct A4LowerPanel: View {
                                 ForEach(targets) { Text($0.name).tag($0.id) }
                             }
                             .labelsHidden()
-                            A4Bar(label: "DEPTH", value: routes[slot].depth, range: -128...127, tint: StudioSurface.colliderMagenta) { v in
+                            A4Bar(label: "DEPTH", value: routes[slot].depth, range: -128...127, tint: StudioSurface.violet) { v in
                                 change(slot) { $0.depth = v }
                             }
                             .frame(height: 48)
@@ -379,11 +379,11 @@ private struct A4LowerPanel: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.sm)
             VStack(spacing: 2) {
-                ColliderActionTile(label: "Reset") { model.liveA4Kit.tracks[track].modulation[source.rawValue] = nil }
-                ColliderActionTile(label: "Rand Dest", tint: StudioSurface.colliderCrimson) { model.runA4Tool(.randomDestination) }
-                ColliderActionTile(label: "Less Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = $0.depth * 3 / 4 } } }
-                ColliderActionTile(label: "More Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(max($0.depth * 5 / 4, -128), 127) } } }
-                ColliderActionTile(label: "Invert") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(-$0.depth, 127) } } }
+                StudioTile(label: "Reset") { model.liveA4Kit.tracks[track].modulation[source.rawValue] = nil }
+                StudioTile(label: "Rand Dest", tint: StudioSurface.red) { model.runA4Tool(.randomDestination) }
+                StudioTile(label: "Less Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = $0.depth * 3 / 4 } } }
+                StudioTile(label: "More Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(max($0.depth * 5 / 4, -128), 127) } } }
+                StudioTile(label: "Invert") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(-$0.depth, 127) } } }
             }
             .frame(width: 96)
         }
@@ -397,10 +397,10 @@ private struct A4LowerPanel: View {
             ForEach(0..<4, id: \.self) { i in
                 let voice = model.liveA4Kit.tracks[i]
                 VStack(spacing: Space.xs) {
-                    Text("T\(i + 1) · \(voice.name)").font(.caption.weight(.heavy))
+                    Text("T\(i + 1) · \(voice.name)").font(.studio.weight(.heavy))
                     ForEach(["amp.vol", "amp.pan", "amp.cho", "amp.del", "amp.rev"], id: \.self) { id in
                         if let p = A4Map.parameter(id) {
-                            A4Bar(label: p.name, value: voice.value(id), range: p.range, tint: StudioSurface.colliderBlue) { v in
+                            A4Bar(label: p.name, value: voice.value(id), range: p.range, tint: StudioSurface.blue) { v in
                                 model.changeA4 { $0.tracks[i].set(id, v) }
                             }
                             .frame(maxHeight: .infinity)
@@ -417,10 +417,10 @@ private struct A4LowerPanel: View {
 
     private var banks: some View {
         HStack(spacing: Space.sm) {
-            slots(title: "A4 PATTERNS", tint: StudioSurface.colliderMagenta, patternOnly: true)
-            slots(title: "A4 KITS", tint: StudioSurface.colliderUmber, patternOnly: false)
+            slots(title: "A4 PATTERNS", tint: StudioSurface.violet, patternOnly: true)
+            slots(title: "A4 KITS", tint: StudioSurface.clay, patternOnly: false)
             VStack(spacing: 2) {
-                ColliderActionTile(label: "Random Song", tint: StudioSurface.colliderCrimson) { model.playRandomSlot() }
+                StudioTile(label: "Random Song", tint: StudioSurface.red) { model.playRandomSlot() }
                     .help("Jump to another filled slot of Project A")
             }
             .frame(width: 112)
@@ -431,10 +431,10 @@ private struct A4LowerPanel: View {
     private func slots(title: String, tint: Color, patternOnly: Bool) -> some View {
         let bank = patternOnly ? model.activeBankA : model.activeKitBank
         return VStack(spacing: 2) {
-            Text(title).font(.caption2.weight(.heavy))
+            Text(title).font(.studioSmall.weight(.heavy))
             HStack(spacing: 2) {
                 ForEach(0..<8, id: \.self) { b in
-                    ColliderActionTile(label: ["A", "B", "C", "D", "E", "F", "G", "H"][b], tint: tint, isActive: b == bank) {
+                    StudioTile(label: ["A", "B", "C", "D", "E", "F", "G", "H"][b], tint: tint, isActive: b == bank) {
                         if patternOnly { model.activeBankA = b } else { model.activeKitBank = b }
                     }
                 }
@@ -445,7 +445,7 @@ private struct A4LowerPanel: View {
                         let slot = bank * 16 + row * 8 + column
                         let item = model.projectA.slots[slot]
                         let filled = patternOnly ? item.a4Pattern != nil : model.projectA.a4Kit(for: item) != nil
-                        ColliderActionTile(label: "\(row * 8 + column + 1)", tint: filled ? tint : StudioSurface.tileDark) {
+                        StudioTile(label: "\(row * 8 + column + 1)", tint: filled ? tint : StudioSurface.tileDark) {
                             model.loadA4(fromSlot: slot, patternOnly: patternOnly)
                         }
                     }
@@ -468,8 +468,8 @@ private struct A4Keyboard: View {
         HStack(spacing: Space.sm) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 Text("\(model.musicalRoot.label) \(model.musicalScale.rawValue)")
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(StudioSurface.colliderCrimson)
+                    .font(.studio.weight(.heavy))
+                    .foregroundStyle(StudioSurface.red)
                 Stepper("Oct \(model.a4Octave)", value: $model.a4Octave, in: 0...7)
                 Stepper("Vel \(model.a4Velocity)", value: $model.a4Velocity, in: 1...127, step: 8)
                 Toggle("Latch", isOn: $model.a4Latch)
@@ -479,7 +479,7 @@ private struct A4Keyboard: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
             }
-            .font(.caption.monospacedDigit())
+            .font(.studio.monospacedDigit())
             .controlSize(.small)
             .frame(width: 144)
 
@@ -505,7 +505,7 @@ private struct A4Keyboard: View {
 
             VStack(spacing: 2) {
                 ForEach(A4KeyControl.allCases) { control in
-                    ColliderActionTile(label: control.rawValue, tint: StudioSurface.colliderBlue, isActive: model.a4KeyControl == control) {
+                    StudioTile(label: control.rawValue, tint: StudioSurface.blue, isActive: model.a4KeyControl == control) {
                         model.a4KeyControl = control
                     }
                 }
@@ -520,10 +520,10 @@ private struct A4Keyboard: View {
         let inScale = model.musicalScale.intervals.contains(((semitone - model.musicalRoot.rawValue) % 12 + 12) % 12)
         return GeometryReader { geo in
             RoundedRectangle(cornerRadius: 2)
-                .fill(black ? StudioSurface.encoderWell : StudioSurface.colliderSlate.opacity(0.55))
+                .fill(black ? StudioSurface.encoderWell : StudioSurface.slate.opacity(0.55))
                 .overlay(alignment: .bottom) {
                     if inScale {
-                        Circle().fill(StudioSurface.colliderSandGold).frame(width: 8, height: 8).padding(.bottom, Space.sm)
+                        Circle().fill(StudioSurface.amber).frame(width: 8, height: 8).padding(.bottom, Space.sm)
                     }
                 }
                 .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(StudioSurface.hairline, lineWidth: 1))
@@ -574,7 +574,7 @@ private struct A4Bar: View {
                     Spacer(minLength: Space.xs)
                     Text("\(value)")
                 }
-                .font(.caption2.weight(.bold).monospacedDigit())
+                .font(.studioSmall.weight(.bold).monospacedDigit())
                 .padding(.horizontal, Space.sm)
             }
             .clipShape(RoundedRectangle(cornerRadius: 2))
@@ -602,10 +602,10 @@ private struct A4Fader: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 StudioSurface.encoderWell
-                LinearGradient(colors: [StudioSurface.colliderCrimson, StudioSurface.colliderCyan], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [StudioSurface.red, StudioSurface.cyan], startPoint: .bottom, endPoint: .top)
                     .frame(height: geo.size.height * CGFloat(value) / 127)
                 Text("\(value)")
-                    .font(.caption.weight(.bold).monospacedDigit())
+                    .font(.studio.weight(.bold).monospacedDigit())
                     .foregroundStyle(.white)
                     .shadow(radius: 2)
                     .frame(maxHeight: .infinity)

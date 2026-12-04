@@ -38,7 +38,7 @@ struct SoundPoolWorkspaceView: View {
         return VStack(spacing: 0) {
             HStack(spacing: Space.sm) {
                 Text("SOUND POOL · \(rows.count) OF \(sounds.count)")
-                    .font(.caption.weight(.heavy).monospacedDigit())
+                    .font(.studio.weight(.heavy).monospacedDigit())
                 Spacer(minLength: Space.sm)
                 Toggle("Only for T\(model.selectedDrumTrack.trackNumber) \(model.selectedDrumTrack.role.code)", isOn: $model.soundsFitTrackOnly)
                     .toggleStyle(.checkbox)
@@ -122,7 +122,7 @@ struct SoundPoolWorkspaceView: View {
                     ForEach(row * 6..<(row * 6 + 6), id: \.self) { i in
                         let track = model.liveKit.tracks[i]
                         let on = model.selectedDrumTrack.trackNumber == track.trackNumber
-                        ColliderActionTile(label: "\(track.trackNumber) \(track.role.code)", tint: StudioSurface.colliderSlate,
+                        StudioTile(label: "\(track.trackNumber) \(track.role.code)", tint: StudioSurface.slate,
                                            isActive: on, filled: on) { model.selectedTrackNumber = track.trackNumber }
                     }
                 }
@@ -159,11 +159,11 @@ struct SoundPoolWorkspaceView: View {
             }
             if let doc = selected, !fits {
                 Text("\(doc.machine.name) does not run on \(track.role.code).")
-                    .font(.caption)
+                    .font(.studio)
                     .foregroundStyle(.secondary)
             }
             Text(model.statusMessage)
-                .font(.caption)
+                .font(.studio)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,7 +175,7 @@ struct SoundPoolWorkspaceView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(doc.title).font(.headline).lineLimit(1)
-                    Text("\(doc.machine.name) · \(doc.origin)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(doc.machine.name) · \(doc.origin)").font(.studio).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Button("Delete…", role: .destructive) { pendingDelete = doc }
@@ -186,12 +186,12 @@ struct SoundPoolWorkspaceView: View {
                     ForEach([RytmPageKind.synth, .sample, .filter, .amp, .lfo], id: \.self) { kind in
                         if let page = sound.track.sound.page(for: kind) {
                             VStack(alignment: .leading, spacing: Space.xs) {
-                                Text(kind.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(.secondary)
+                                Text(kind.title.uppercased()).font(.studioSmall.weight(.heavy)).foregroundStyle(.secondary)
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 4), spacing: Space.xs) {
                                     ForEach(Array(page.parameters.enumerated()), id: \.offset) { _, parameter in
                                         VStack(spacing: 0) {
-                                            Text(parameter.shortName).font(.caption2).foregroundStyle(.secondary)
-                                            Text("\(parameter.value)").font(.callout.monospacedDigit().weight(.semibold))
+                                            Text(parameter.shortName).font(.studioSmall).foregroundStyle(.secondary)
+                                            Text(parameter.displayValue(machine: sound.machine)).font(.callout.monospacedDigit().weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                                         }
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, Space.xs)
