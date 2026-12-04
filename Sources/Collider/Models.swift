@@ -150,6 +150,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case live
     case projects
     case sounds
+    case record
 
     var id: String { rawValue }
 
@@ -163,6 +164,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .live: "Live"
         case .projects: "Projects"
         case .sounds: "Sound Pool"
+        case .record: "Record"
         }
     }
 
@@ -176,6 +178,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .live: "bolt.horizontal.fill"
         case .projects: "folder"
         case .sounds: "waveform"
+        case .record: "record.circle"
         }
     }
 
@@ -189,6 +192,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .live: "6"
         case .projects: "7"
         case .sounds: "8"
+        case .record: "9"
         }
     }
 }
@@ -269,6 +273,9 @@ final class AppModel {
     var selectedSlotB: Int = 0
     var activeBankA: Int = 0 // 0..7 (A..H)
     var activeBankB: Int = 0
+
+    /// Audio and MIDI recording.
+    let recorder = Recorder()
 
     // Sound Pool
     var selectedSoundID: PersistentIdentifier?

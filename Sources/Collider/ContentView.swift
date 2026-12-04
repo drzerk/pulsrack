@@ -65,6 +65,8 @@ struct ContentView: View {
             ProjectsWorkspaceView()
         case .sounds:
             SoundPoolWorkspaceView()
+        case .record:
+            RecordWorkspaceView()
         }
     }
 }

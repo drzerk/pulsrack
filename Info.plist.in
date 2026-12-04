@@ -13,5 +13,6 @@
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Collider records the audio inputs you choose, for example the tracks of your Analog Rytm.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

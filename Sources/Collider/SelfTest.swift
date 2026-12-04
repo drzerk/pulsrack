@@ -210,6 +210,11 @@ enum SelfTest {
                 check("A folder of .arsnd presets imports once", now > had && model.allSounds().count == now, model.statusMessage)
             }
 
+            // Recording
+            model.recorder.refresh()
+            check("Recording names MIDI channels after the tracks", model.midiTrackName(1) == "2 SD" && model.midiTrackName(12) == "FX")
+            check("Test takes stay beside the test store", Recorder.takesFolder.path.contains("/tmp/"))
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

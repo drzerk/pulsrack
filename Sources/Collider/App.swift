@@ -55,6 +55,12 @@ struct ColliderApp: App {
                     .disabled(!model.canRedo)
             }
 
+            CommandMenu("Record") {
+                Button("Start or Stop Recording") { model.toggleRecording() }
+                    .keyboardShortcut("r", modifiers: [.command, .option])
+                Button("Show Recordings") { model.recorder.revealTakes() }
+            }
+
             CommandMenu("Sounds") {
                 Button("Import Sounds…") { FilePanels.openSoundImport(into: model) }
                     .keyboardShortcut("o", modifiers: [.command, .shift])

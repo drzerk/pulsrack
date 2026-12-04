@@ -309,10 +309,17 @@ public actor RytmMIDIService {
         MIDIOutputPortCreate(client, "ColliderOut" as CFString, &outPort)
         MIDIInputPortCreateWithProtocol(client, "ColliderIn" as CFString, ._1_0, &inPort) { [weak self, incoming] eventListPtr, _ in
             // Assembled here, on CoreMIDI's thread, so the packets of a long dump stay in order.
-            for frame in incoming.feed(Self.words(from: eventListPtr)) {
+            let words = Self.words(from: eventListPtr)
+            incoming.forwardChannelMessages(words)
+            for frame in incoming.feed(words) {
                 Task { await self?.deliver(frame) }
             }
         }
+    }
+
+    /// Notes and controllers coming in, called on CoreMIDI's thread with the system uptime. Nil stops it.
+    public func listen(_ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) {
+        incoming.listen(handler)
     }
 
     public func availableOutputs() -> [MIDIEndpointDescriptor] {
@@ -415,6 +422,14 @@ public actor RytmMIDIService {
 private final class IncomingSysEx: Sendable {
     private let assembler = Mutex(SysExAssembler())
     func feed(_ words: [UInt32]) -> [Data] { assembler.withLock { $0.feed(words: words) } }
+
+    private let listener = Mutex<(@Sendable (TimeInterval, [UInt8]) -> Void)?>(nil)
+    func listen(_ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) { listener.withLock { $0 = handler } }
+    func forwardChannelMessages(_ words: [UInt32]) {
+        guard let handler = listener.withLock({ $0 }) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        for bytes in SysExAssembler.channelMessages(words: words) { handler(now, bytes) }
+    }
 }
 
 /// Heap-retained box ensuring `MIDISysexSendRequest` and its payload bytes remain pinned until CoreMIDI calls `completionProc`.
