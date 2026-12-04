@@ -115,11 +115,12 @@ public enum PatternTools {
         case .randomRetrigs:
             eachTrig { s, r in
                 s.retrigEnabled = Int.random(in: 0...3, using: &r) == 0
-                if s.retrigEnabled { s.retrigRate = Int.random(in: 4...12, using: &r) }
+                // 1/8 to 1/48
+                if s.retrigEnabled { s.retrigRate = Int.random(in: 6...14, using: &r) }
             }
         case .clearRetrigs: eachTrig { s, _ in s.retrigEnabled = false }
-        case .halveRetrigs: eachTrig { s, _ in s.retrigRate = max(0, s.retrigRate - 2) }
-        case .doubleRetrigs: eachTrig { s, _ in s.retrigRate = min(16, s.retrigRate + 2) }
+        case .halveRetrigs: eachTrig { s, _ in s.retrigRate = RytmRetrig.rate(s.retrigRate, times: 0.5) }
+        case .doubleRetrigs: eachTrig { s, _ in s.retrigRate = RytmRetrig.rate(s.retrigRate, times: 2) }
         case .cross(let hits): setMask(GeneratorEngine.euclideanMask(pulses: hits, steps: n))
         case .every(let gap): setMask((0..<n).map { $0 % max(1, gap) == 0 })
         case .randomTrigs: setMask((0..<n).map { _ in Int.random(in: 0...3, using: &rng) == 0 })

@@ -144,6 +144,9 @@ final class Recorder {
     @ObservationIgnored private var input: DeviceInput?
     @ObservationIgnored private let box = CaptureBox()
     @ObservationIgnored private var poll: Task<Void, Never>?
+    /// Set while the plugin rack plays what the input hears: nobody else may close it then.
+    @ObservationIgnored var isNeededByRack = false
+    @ObservationIgnored private var takeEnding: (bpm: Double, output: Int32?, names: (Int) -> String)?
 
     var device: AudioInputDevice? { devices.first { $0.id == deviceID } }
     var isRecording: Bool { recordingSince != nil }
@@ -169,7 +172,7 @@ final class Recorder {
     func select(_ id: AudioDeviceID?) {
         guard !isRecording else { return }
         let wasMonitoring = isMonitoring
-        stopMonitoring()
+        closeInput()
         deviceID = id
         lanes = RecordLane.lanes(channelNames: device?.channelNames ?? [])
         if wasMonitoring { Task { await startMonitoring() } }
@@ -203,7 +206,13 @@ final class Recorder {
         return true
     }
 
+    /// Closes the input unless a recording or the rack still needs it.
     func stopMonitoring() {
+        guard !isNeededByRack else { return }
+        closeInput()
+    }
+
+    private func closeInput() {
         guard !isRecording else { return }
         input?.stop()
         input = nil
@@ -230,11 +239,14 @@ final class Recorder {
         if isRecording {
             history = state.history
             midi = state.midi
-            if let failure = state.failure { message = "Aufnahme abgebrochen: \(failure)" }
+            // A take that cannot be written any more ends here, and says so.
+            if let failure = state.failure, let ending = takeEnding {
+                finishTake(bpm: ending.bpm, midiOutput: ending.output, trackName: ending.names, failure: failure)
+            }
         }
     }
 
-    func start(midiInput: Int32?, midiOutput: Int32?) async {
+    func start(midiInput: Int32?, midiOutput: Int32?, bpm: Double = 120, trackName: @escaping (Int) -> String = { "Kanal \($0 + 1)" }) async {
         guard !isRecording, await startMonitoring(), let input else { return }
         guard lanes.contains(where: \.isArmed) || includeMIDI else {
             message = "Mach mindestens eine Spur scharf."
@@ -251,6 +263,7 @@ final class Recorder {
         }
         lastTake = folder
         recordingSince = .now
+        takeEnding = (bpm, midiOutput, trackName)
         message = "Aufnahme läuft…"
         if includeMIDI {
             await RytmMIDIService.shared.connectInput(uniqueID: midiInput)
@@ -260,16 +273,32 @@ final class Recorder {
         if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFA], to: midiOutput) }
     }
 
-    func stop(bpm: Double, midiOutput: Int32?, trackName: @escaping (Int) -> String) async {
+    func stop(bpm: Double, midiOutput: Int32?, trackName: @escaping (Int) -> String) {
+        finishTake(bpm: bpm, midiOutput: midiOutput, trackName: trackName, failure: nil)
+    }
+
+    /// Ends the take before the app quits, so the files are complete.
+    func finishForQuit() {
+        guard isRecording, let ending = takeEnding else { return }
+        finishTake(bpm: ending.bpm, midiOutput: ending.output, trackName: ending.names, failure: nil)
+        input?.stop()
+        input = nil
+    }
+
+    /// Closes the audio files and writes the MIDI, all before returning.
+    private func finishTake(bpm: Double, midiOutput: Int32?, trackName: (Int) -> String, failure: String?) {
         guard isRecording, let folder = lastTake else { return }
-        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
-        await RytmMIDIService.shared.listen("record", nil)
-        take()
+        let sequencer = drivesSequencer
+        Task {
+            if sequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
+            await RytmMIDIService.shared.listen("record", nil)
+        }
         let events = box.end()
         recordingSince = nil
+        takeEnding = nil
         midi = events
         let files = lanes.filter(\.isArmed).count
-        var text = "\(files) Audiodateien gespeichert"
+        var text = failure.map { "Aufnahme abgebrochen: \($0). Die \(files) Audiodateien sind unvollständig" } ?? "\(files) Audiodateien gespeichert"
         if includeMIDI {
             if events.isEmpty {
                 text += ". Es kam kein MIDI an"

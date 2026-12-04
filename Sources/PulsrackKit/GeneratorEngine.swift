@@ -447,7 +447,7 @@ public enum GeneratorEngine {
                 seq.steps[s].velocity = on ? ((s % 4 == 0) ? 112 : Int.random(in: 78...104, using: &rng)) : 100
                 if on && role == .ch && s % 4 == 3 && groove == .idm {
                     seq.steps[s].retrigEnabled = true
-                    seq.steps[s].retrigRate = 8
+                    seq.steps[s].retrigRate = 11 // 1/24
                     seq.steps[s].condition = .p50
                 } else {
                     seq.steps[s].retrigEnabled = false

@@ -173,7 +173,9 @@ extension AppModel {
     }
 
     func toggleMeters() {
-        if recorder.isMonitoring {
+        if recorder.isNeededByRack {
+            statusMessage = "Das Plugin-Rack braucht den Eingang. Stoppe zuerst das Rack."
+        } else if recorder.isMonitoring {
             recorder.stopMonitoring()
             statusMessage = "VU-Meter aus"
         } else {

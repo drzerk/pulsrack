@@ -122,7 +122,7 @@ extension AppModel {
             return list.filter { !known.contains(content($0.payload)) }.map { ($0, ids.contains($0.uuid)) }
         }
         for (item, isCopy) in missing(backup.kits, items(KitDocument.self).map { ($0.uuid, $0.payloadJSON) }) {
-            guard var kit = try? JSONDecoder().decode(RytmKit.self, from: item.payload) else { continue }
+            guard var kit = (try? JSONDecoder().decode(RytmKit.self, from: item.payload))?.current else { continue }
             if isCopy { kit.id = UUID(); kit.name += suffix }
             let doc = KitDocument(kit: kit, isFavorite: item.isFavorite)
             doc.tags = item.tags; doc.rating = item.rating
@@ -143,7 +143,7 @@ extension AppModel {
             context.insert(doc); added += 1
         }
         for (item, _) in missing(backup.banks, items(SnapshotBankDocument.self).map { ($0.uuid, $0.payloadJSON) }) {
-            guard let bank = try? JSONDecoder().decode(RytmSnapshotBank.self, from: item.payload) else { continue }
+            guard let bank = (try? JSONDecoder().decode(RytmSnapshotBank.self, from: item.payload))?.current else { continue }
             context.insert(SnapshotBankDocument(bank: bank)); added += 1
         }
         for (item, isCopy) in missing(backup.setlists, items(SetlistDocument.self).map { ($0.uuid, $0.payloadJSON) }) {

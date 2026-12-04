@@ -121,6 +121,15 @@ public struct RytmRetrig: Codable, Sendable, Equatable, Hashable {
         "1/20", "1/24", "1/32", "1/40", "1/48", "1/64", "1/80",
     ]
 
+    /// The rate `times` as fast: the table's note value closest to it, one place at least where there is one.
+    public static func rate(_ index: Int, times: Double) -> Int {
+        let values = rateLabels.map { Double($0.dropFirst(2)) ?? 1 }
+        let from = min(max(index, 0), values.count - 1)
+        let wanted = values[from] * times
+        let side = values.indices.filter { times > 1 ? $0 > from : $0 < from }
+        return side.min { abs(values[$0] - wanted) < abs(values[$1] - wanted) } ?? from
+    }
+
     public var isLocked: Bool
     public var rate: Int
     public var length: Int

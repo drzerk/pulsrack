@@ -45,7 +45,7 @@ struct SetupAssistant: View {
                         Text("Pulsrack fragt den Rytm nach dem Kit im Arbeitsspeicher. Das liest nur; nichts ändert sich.")
                         Button("Rytm fragen") { test() }
                             .buttonStyle(.borderedProminent)
-                            .disabled(testing || model.midiProfile.selectedInputID == nil || model.midiProfile.selectedOutputID == nil)
+                            .disabled(testing || model.isSysExBusy || model.midiProfile.selectedInputID == nil || model.midiProfile.selectedOutputID == nil)
                         Text(testResult.isEmpty ? "Noch kein Test. Du kannst ihn auch überspringen und später verbinden." : testResult)
                             .foregroundStyle(.secondary)
                     }
@@ -75,10 +75,15 @@ struct SetupAssistant: View {
     }
 
     private func test() {
+        guard model.canTransfer else {
+            testResult = model.statusMessage
+            return
+        }
+        model.isSysExBusy = true
         testing = true
         testResult = "Warte auf den Rytm…"
         Task {
-            defer { testing = false }
+            defer { testing = false; model.isSysExBusy = false }
             guard let dump = await model.fetchWorking(.kit) else {
                 testResult = "Keine Antwort. Prüfe USB-Kabel, die beiden MIDI-Anschlüsse oben und ob ein anderes Programm sie belegt."
                 return

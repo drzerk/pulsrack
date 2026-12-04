@@ -53,13 +53,13 @@ extension AppModel {
             statusMessage = "Die letzte Sitzung war nicht lesbar. Sie liegt als \(aside.lastPathComponent) bereit."
             return false
         }
-        liveKit = state.kit.withoutPlaceholderMacros()
+        liveKit = state.kit.current
         livePattern = state.pattern
         liveA4Kit = state.a4Kit
         liveA4Pattern = state.a4Pattern
-        projectA = state.projectA
-        projectB = state.projectB
-        liveBank = state.snapshots
+        projectA = state.projectA.current
+        projectB = state.projectB.current
+        liveBank = state.snapshots.current
         patternSnapshots = state.patternSnapshots
         midiProfile = state.midi
         a4MIDIOutputID = state.a4Output
@@ -72,12 +72,39 @@ extension AppModel {
         return true
     }
 
+    /// Kits saved in an older numbering are rewritten once, after a backup of how they were.
+    func upgradeStoredKits() {
+        let context = container.mainContext
+        let kits = ((try? context.fetch(FetchDescriptor<KitDocument>())) ?? []).filter {
+            (try? JSONDecoder().decode(RytmKit.self, from: $0.payloadJSON))?.needsUpgrade ?? false
+        }
+        let banks = ((try? context.fetch(FetchDescriptor<SnapshotBankDocument>())) ?? []).filter {
+            (try? JSONDecoder().decode(RytmSnapshotBank.self, from: $0.payloadJSON))?.needsUpgrade ?? false
+        }
+        guard !kits.isEmpty || !banks.isEmpty else { return }
+        do {
+            try writeBackup()
+        } catch {
+            statusMessage = "Alte Kits bleiben unverändert, weil die Sicherung fehlschlug: \(error.localizedDescription)"
+            return
+        }
+        let updated = kits.map(\.updatedAt)
+        for (doc, date) in zip(kits, updated) {
+            doc.decodedKit = doc.decodedKit
+            doc.updatedAt = date
+        }
+        for doc in banks { doc.decodedBank = doc.decodedBank }
+        saveLibrary()
+        statusMessage = "\(kits.count) Kits und \(banks.count) Snapshot-Bänke auf die Nummern des Rytm umgerechnet. Der alte Stand liegt in der Sicherung."
+    }
+
     /// Called once at launch: brings back the session, then keeps versions, the session and a backup going.
     func beginSession() {
         guard !Store.isOverridden else { return }
         restoreSession()
         backUpLibraryIfChanged()
         AppDelegate.onQuit = { [weak self] in
+            self?.recorder.finishForQuit()
             self?.keepVersions(reason: "Beenden")
             self?.saveSession()
             self?.rack.save()

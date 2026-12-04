@@ -11,6 +11,7 @@ extension AppModel {
                 guard await recorder.startMonitoring() else { statusMessage = recorder.message; return }
             }
             await rack.start(inputRate: recorder.inputRate ?? 48_000)
+            recorder.isNeededByRack = rack.isRunning && rack.needsInput
             recorder.setFeed(rack.isRunning ? rack.feed() : nil)
             if rack.isRunning {
                 await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
@@ -23,6 +24,8 @@ extension AppModel {
     func stopRack() {
         recorder.setFeed(nil)
         rack.stop()
+        recorder.isNeededByRack = false
+        if sidebar != .record && sidebar != .mixer { recorder.stopMonitoring() }
         Task { await RytmMIDIService.shared.listen("rack", nil) }
         statusMessage = rack.message
     }

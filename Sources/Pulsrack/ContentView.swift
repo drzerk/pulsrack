@@ -39,6 +39,7 @@ struct ContentView: View {
             AgentRouter.model = model
             AgentSocket.listen { AgentRouter.handle($0) }
             SeedData.insertIfRequested(into: model)
+            model.upgradeStoredKits()
             model.bootstrapLibraryIfNeeded()
             model.beginSession()
             model.refreshMIDIPorts()
@@ -103,8 +104,8 @@ enum FilePanels {
         if ext == "pulsrackproj" || ext == "colliderproj" || ext == "proj",
            let data = try? Data(contentsOf: url),
            let proj = try? ProjectOrganizer.importProjectJSON(data) {
-            model.projectA = proj
-            if let k = proj.rytmKits.first { model.liveKit = k }
+            model.projectA = proj.current
+            if let k = model.projectA.rytmKits.first { model.liveKit = k }
             if let ak = proj.a4Kits.first { model.liveA4Kit = ak }
             model.statusMessage = "Projekt „\(proj.name)“ importiert"
             return
@@ -163,7 +164,7 @@ enum FilePanels {
                 model.importColliderArchive(from: url)
                 return
             }
-            if targetIsA { model.projectA = proj } else { model.projectB = proj }
+            if targetIsA { model.projectA = proj.current } else { model.projectB = proj.current }
             model.statusMessage = "„\(proj.name)“ in \(targetIsA ? "Projekt A" : "Projekt B") geladen"
         }
     }

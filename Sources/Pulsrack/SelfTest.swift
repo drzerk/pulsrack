@@ -303,6 +303,53 @@ enum SelfTest {
                 check("Apple's Audio Units are found", false)
             }
 
+            // Undo after loading from the library must not write into the loaded Kit.
+            let undoA = KitDocument(kit: RytmKit(name: "Undo A")), undoB = KitDocument(kit: RytmKit(name: "Undo B"))
+            context.insert(undoA)
+            context.insert(undoB)
+            try? context.save()
+            model.loadKitDocument(undoA)
+            model.loadLibraryItem(undoB.persistentModelID)
+            model.undo()
+            check("Undo after a library load leaves both library Kits as they were",
+                  model.liveKit.name == "Undo A" && undoB.decodedKit.name == "Undo B" && model.selectedKitDocID == undoA.persistentModelID,
+                  "\(model.liveKit.name) \(undoB.decodedKit.name)")
+            model.redo()
+            check("Redo goes back to the loaded Kit", model.liveKit.name == "Undo B" && undoA.decodedKit.name == "Undo A")
+
+            // A late answer
+            if let blank = RytmDeviceKit(raw: [UInt8](repeating: 0, count: 2610)) {
+                model.lateAnswers = [LateAnswer(object: .kit, isWorking: true, number: 0, until: .now + 60)]
+                let kept = model.liveKit.name
+                let late = ElektronSysEx.encode(.init(object: .kit, isWorking: true, number: 0, raw: blank.writing(RytmKit(name: "TOO LATE")).raw))
+                model.handleReceivedSysEx(late)
+                check("A late answer changes nothing", model.liveKit.name == kept)
+                model.handleReceivedSysEx(late)
+                check("A dump sent afterwards loads again", model.liveKit.name == "TOO LATE")
+                model.undo()
+            }
+
+            // Old numbering in the database
+            var aged = RytmKit(name: "Aged")
+            var destination = aged.tracks[0].sound.lfoPage[short: "DST"]!
+            destination.maxValue = 32
+            destination.value = 9
+            aged.tracks[0].sound.lfoPage[short: "DST"] = destination
+            let agedDoc = KitDocument(kit: aged)
+            context.insert(agedDoc)
+            try? context.save()
+            let backupsBefore = model.backupFiles().count
+            model.upgradeStoredKits()
+            let stored = try? JSONDecoder().decode(RytmKit.self, from: agedDoc.payloadJSON)
+            check("Old Kits are converted once, after a backup",
+                  stored?.needsUpgrade == false && stored?.tracks[0].sound.lfoPage[short: "DST"]?.value == 8 && model.backupFiles().count > backupsBefore)
+
+            // The rack keeps its input
+            model.recorder.isNeededByRack = true
+            model.recorder.stopMonitoring()
+            check("Pages cannot close the input the rack uses", model.recorder.isNeededByRack)
+            model.recorder.isNeededByRack = false
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

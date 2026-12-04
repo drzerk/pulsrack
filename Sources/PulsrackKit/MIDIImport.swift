@@ -19,15 +19,18 @@ public struct MIDIClip: Codable, Sendable, Equatable {
     public var name: String
     public var notes: [ClipNote]
     public var bpm: Double?
+    /// A length that is known; otherwise whole bars up to the last note.
+    public var beats: Double?
 
-    public init(name: String, notes: [ClipNote], bpm: Double? = nil) {
+    public init(name: String, notes: [ClipNote], bpm: Double? = nil, beats: Double? = nil) {
+        self.beats = beats
         self.name = name
         self.notes = notes.sorted { ($0.start, $0.note) < ($1.start, $1.note) }
         self.bpm = bpm
     }
 
     /// Whole bars of four quarters, at least one.
-    public var lengthInBeats: Double { max(4, (((notes.map { $0.start + 0.01 }.max() ?? 0) / 4).rounded(.up)) * 4) }
+    public var lengthInBeats: Double { beats.map { max(0.25, $0) } ?? max(4, (((notes.map { $0.start + 0.01 }.max() ?? 0) / 4).rounded(.up)) * 4) }
 }
 
 public enum MIDIImport {
@@ -189,6 +192,6 @@ public enum MIDIImport {
         MIDIClip(name: "Pattern track \(track.trackNumber)", notes: track.steps.prefix(track.length).filter(\.isEnabled).map {
             ClipNote(start: max(0, (Double($0.stepIndex) + Double($0.microtiming) / 24) / 4), length: 0.25,
                      note: min(max(root + $0.noteOffset, 0), 127), velocity: $0.velocity)
-        })
+        }, beats: Double(track.length) / 4)
     }
 }

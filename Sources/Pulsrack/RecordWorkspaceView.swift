@@ -233,11 +233,12 @@ extension AppModel {
     func toggleRecording() {
         Task {
             if recorder.isRecording {
-                await recorder.stop(bpm: livePattern.bpm, midiOutput: midiProfile.selectedOutputID) { [self] in midiTrackName($0) }
+                recorder.stop(bpm: livePattern.bpm, midiOutput: midiProfile.selectedOutputID) { [self] in midiTrackName($0) }
             } else {
                 sidebar = .record
                 if recorder.deviceID == nil { recorder.refresh() }
-                await recorder.start(midiInput: midiProfile.selectedInputID, midiOutput: midiProfile.selectedOutputID)
+                await recorder.start(midiInput: midiProfile.selectedInputID, midiOutput: midiProfile.selectedOutputID,
+                                     bpm: livePattern.bpm) { [self] in midiTrackName($0) }
             }
             statusMessage = recorder.message
         }

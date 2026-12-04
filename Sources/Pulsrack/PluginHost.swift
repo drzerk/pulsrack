@@ -68,22 +68,14 @@ nonisolated final class ClipPlayer: @unchecked Sendable {
         var rytmChannel: UInt8?
     }
 
-    private struct Event {
-        var beat: Double
-        var voice: Int
-        var note: UInt8
-        var velocity: UInt8
-    }
-
     private let queue = DispatchQueue(label: "pulsrack.clips", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
     private var voices: [Voice] = []
-    private var events: [Event] = []
-    private var length = 4.0
+    private var loops: [LoopTrack] = []
+    /// Notes started and not yet released, per voice.
+    private var sounding: [Int: Set<UInt8>] = [:]
     private var bpm = 120.0
     private var started: UInt64 = 0
-    private var next = 0
-    private var round = 0
     private var destination: Int32?
 
     func start(_ voices: [Voice], bpm: Double, destination: Int32?) {
@@ -92,19 +84,9 @@ nonisolated final class ClipPlayer: @unchecked Sendable {
             self.voices = voices
             self.bpm = min(max(bpm, 20), 400)
             self.destination = destination
-            length = voices.map(\.clip.lengthInBeats).max() ?? 4
-            events = voices.enumerated().flatMap { index, voice in
-                voice.clip.notes.flatMap { note in
-                    let key = UInt8(min(max(note.note, 0), 127))
-                    return [Event(beat: note.start, voice: index, note: key, velocity: UInt8(min(max(note.velocity, 1), 127))),
-                            Event(beat: min(note.start + note.length, length - 0.01), voice: index, note: key, velocity: 0)]
-                }
-            }
-            .sorted { ($0.beat, $0.velocity) < ($1.beat, $1.velocity) }
-            guard !events.isEmpty else { return }
+            loops = voices.map { LoopTrack($0.clip) }
+            guard loops.contains(where: { !$0.events.isEmpty }) else { return }
             started = DispatchTime.now().uptimeNanoseconds
-            next = 0
-            round = 0
             let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
             timer.schedule(deadline: .now(), repeating: .milliseconds(2), leeway: .milliseconds(1))
             timer.setEventHandler { [weak self] in self?.tick() }
@@ -117,21 +99,18 @@ nonisolated final class ClipPlayer: @unchecked Sendable {
 
     private func tick() {
         let beat = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000 * bpm / 60
-        while !events.isEmpty, Double(round) * length + events[next].beat <= beat {
-            send(events[next])
-            next += 1
-            if next == events.count {
-                next = 0
-                round += 1
-            }
+        for index in loops.indices {
+            for event in loops[index].due(upTo: beat) { send(event, voice: index) }
         }
     }
 
-    private func send(_ event: Event) {
-        let voice = voices[event.voice]
+    private func send(_ event: LoopTrack.Event, voice index: Int) {
+        let voice = voices[index]
         if event.velocity > 0 {
+            sounding[index, default: []].insert(event.note)
             voice.instrument?.startNote(event.note, withVelocity: event.velocity, onChannel: 0)
         } else {
+            sounding[index]?.remove(event.note)
             voice.instrument?.stopNote(event.note, onChannel: 0)
         }
         if let channel = voice.rytmChannel {
@@ -144,8 +123,10 @@ nonisolated final class ClipPlayer: @unchecked Sendable {
     private func halt() {
         timer?.cancel()
         timer = nil
-        // Every note that may still sound is released.
-        for event in events where event.velocity == 0 { send(event) }
-        events = []
+        for (index, notes) in sounding {
+            for note in notes { send(LoopTrack.Event(beat: 0, note: note, velocity: 0), voice: index) }
+        }
+        sounding = [:]
+        loops = []
     }
 }

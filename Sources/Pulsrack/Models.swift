@@ -27,7 +27,7 @@ final class KitDocument {
     }
 
     var decodedKit: RytmKit {
-        get { (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON))?.withoutPlaceholderMacros() ?? RytmKit(id: uuid, name: title) }
+        get { (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON))?.current ?? RytmKit(id: uuid, name: title) }
         set {
             title = newValue.name
             summary = newValue.machineSummary
@@ -54,7 +54,7 @@ final class SnapshotBankDocument {
     }
 
     var decodedBank: RytmSnapshotBank {
-        get { (try? JSONDecoder().decode(RytmSnapshotBank.self, from: payloadJSON)) ?? RytmSnapshotBank(id: uuid, name: title) }
+        get { (try? JSONDecoder().decode(RytmSnapshotBank.self, from: payloadJSON))?.current ?? RytmSnapshotBank(id: uuid, name: title) }
         set {
             title = newValue.name
             occupiedSlots = newValue.occupiedCount
@@ -420,7 +420,14 @@ final class AppModel {
     var xyFXY: Double = 0.40
 
     // MIDI & Status
-    var midiProfile: RytmMIDIProfile = RytmMIDIProfile()
+    var midiProfile: RytmMIDIProfile = RytmMIDIProfile() {
+        didSet {
+            // What the Rytm sends by itself only arrives once its input is connected.
+            guard oldValue.selectedInputID != midiProfile.selectedInputID, !Store.isOverridden else { return }
+            let input = midiProfile.selectedInputID
+            Task { await RytmMIDIService.shared.connectInput(uniqueID: input) }
+        }
+    }
     var a4MIDIOutputID: Int32?
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
@@ -428,6 +435,8 @@ final class AppModel {
     var isSysExBusy: Bool = false
     /// A dump Pulsrack asked for and is waiting on.
     @ObservationIgnored var pendingDump: PendingDump?
+    /// Requests that ran out of time, whose answers may still arrive.
+    @ObservationIgnored var lateAnswers: [LateAnswer] = []
     /// The last kit dump seen. Exporting a .syx writes the live Kit over it.
     @ObservationIgnored var deviceKit: ElektronSysEx.Dump?
     var canUndo: Bool = false
@@ -437,8 +446,18 @@ final class AppModel {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
     }
 
-    @ObservationIgnored private var undoHistory: [(RytmKit, RytmPattern, A4Kit, A4Pattern)] = []
-    @ObservationIgnored private var redoHistory: [(RytmKit, RytmPattern, A4Kit, A4Pattern)] = []
+    /// What undo brings back, including which library Kit was open: restoring one Kit
+    /// while another stays open would save it over that one.
+    private struct Moment {
+        var kit: RytmKit
+        var pattern: RytmPattern
+        var a4Kit: A4Kit
+        var a4Pattern: A4Pattern
+        var openKit: PersistentIdentifier?
+    }
+
+    @ObservationIgnored private var undoHistory: [Moment] = []
+    @ObservationIgnored private var redoHistory: [Moment] = []
 
     init(container: ModelContainer) {
         self.container = container
@@ -497,8 +516,12 @@ final class AppModel {
 
     // MARK: - Undo / Redo
 
+    private var moment: Moment {
+        Moment(kit: liveKit, pattern: livePattern, a4Kit: liveA4Kit, a4Pattern: liveA4Pattern, openKit: selectedKitDocID)
+    }
+
     func pushUndoSnapshot() {
-        undoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
+        undoHistory.append(moment)
         if undoHistory.count > 40 { undoHistory.removeFirst() }
         redoHistory.removeAll()
         canUndo = !undoHistory.isEmpty
@@ -507,30 +530,42 @@ final class AppModel {
 
     func undo() {
         guard let prev = undoHistory.popLast() else { return }
-        redoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
-        liveKit = prev.0
-        livePattern = prev.1
-        sendA4(from: liveA4Kit, to: prev.2)
-        liveA4Kit = prev.2
-        liveA4Pattern = prev.3
-        persistActiveKitIfBound()
-        canUndo = !undoHistory.isEmpty
-        canRedo = !redoHistory.isEmpty
+        redoHistory.append(moment)
+        apply(prev)
         statusMessage = "Widerrufen"
     }
 
     func redo() {
         guard let next = redoHistory.popLast() else { return }
-        undoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
-        liveKit = next.0
-        livePattern = next.1
-        sendA4(from: liveA4Kit, to: next.2)
-        liveA4Kit = next.2
-        liveA4Pattern = next.3
+        undoHistory.append(moment)
+        apply(next)
+        statusMessage = "Wiederholt"
+    }
+
+    private func apply(_ moment: Moment) {
+        sendLevels(from: liveKit, to: moment.kit)
+        liveKit = moment.kit
+        livePattern = moment.pattern
+        sendA4(from: liveA4Kit, to: moment.a4Kit)
+        liveA4Kit = moment.a4Kit
+        liveA4Pattern = moment.a4Pattern
+        let documents = (try? container.mainContext.fetch(FetchDescriptor<KitDocument>())) ?? []
+        selectedKitDocID = documents.first { $0.persistentModelID == moment.openKit }?.persistentModelID
         persistActiveKitIfBound()
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
-        statusMessage = "Wiederholen"
+    }
+
+    /// Track levels are sent as they move, so taking a change back has to send them too.
+    private func sendLevels(from old: RytmKit, to new: RytmKit) {
+        guard old.id == new.id, let destination = midiProfile.selectedOutputID else { return }
+        var bytes: [UInt8] = []
+        for (before, after) in zip(old.tracks, new.tracks) where before.level != after.level {
+            bytes += RytmMIDICodec.ccBytes(channel: midiProfile.channel(forTrack: after.trackNumber), controller: 95,
+                                           value: UInt8(RytmParameter.clamp(after.level, min: 0, max: 127)))
+        }
+        guard !bytes.isEmpty else { return }
+        Task { await RytmMIDIService.shared.sendBytes(bytes, to: destination) }
     }
 
     // MARK: - Library & Archive Bootstrap
@@ -1170,8 +1205,9 @@ final class AppModel {
             if midiProfile.selectedInputID == nil,
                let rytmIn = ins.first(where: { $0.name.localizedCaseInsensitiveContains("rytm") }) {
                 midiProfile.selectedInputID = rytmIn.id
-                await RytmMIDIService.shared.connectInput(uniqueID: rytmIn.id)
             }
+            // Also for an input the last session brought back.
+            await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
         }
     }
 

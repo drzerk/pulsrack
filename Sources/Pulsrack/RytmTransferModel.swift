@@ -10,6 +10,13 @@ struct PendingDump {
     let continuation: CheckedContinuation<ElektronSysEx.Dump?, Never>
 }
 
+struct LateAnswer {
+    let object: ElektronSysEx.Object
+    let isWorking: Bool
+    let number: UInt8
+    let until: Date
+}
+
 /// Kits, patterns and sounds to and from the Rytm's working memory. Nothing here writes a stored slot.
 extension AppModel {
     func requestKitFromRytmWorkbuffer() { receive(.kit) }
@@ -18,6 +25,10 @@ extension AppModel {
     func pushPatternToRytmWorkbuffer() { send(.pattern) }
 
     var canTransfer: Bool {
+        guard pendingDump == nil else {
+            statusMessage = "Es läuft schon eine Übertragung."
+            return false
+        }
         guard midiProfile.selectedOutputID != nil, midiProfile.selectedInputID != nil else {
             statusMessage = "Wähle den Rytm in den Einstellungen als MIDI-Eingang und -Ausgang (⌘,)"
             return false
@@ -93,13 +104,20 @@ extension AppModel {
 
     func fetch(_ request: Data, object: ElektronSysEx.Object, isWorking: Bool, number: UInt8) async -> ElektronSysEx.Dump? {
         await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
+        // One question at a time: a second one must not take the first one's place.
+        guard pendingDump == nil else { return nil }
+        lateAnswers.removeAll { $0.object == object && $0.isWorking == isWorking && $0.number == number }
+        // A Pattern is about 15 kB; over DIN that alone takes five seconds.
+        let patience: Duration = object == .pattern ? .seconds(15) : object == .kit ? .seconds(8) : .seconds(5)
         return await withCheckedContinuation { continuation in
             let pending = PendingDump(object: object, isWorking: isWorking, number: number, continuation: continuation)
             pendingDump = pending
             let destination = midiProfile.selectedOutputID
             Task {
                 _ = await RytmMIDIService.shared.sendSysEx(request, to: destination, pacingMs: 0)
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: patience)
+                guard pendingDump?.id == pending.id else { return }
+                lateAnswers.append(LateAnswer(object: object, isWorking: isWorking, number: number, until: .now + 90))
                 finishPending(pending.id, with: nil)
             }
         }
@@ -115,6 +133,15 @@ extension AppModel {
     func handleReceivedSysEx(_ data: Data) {
         guard let dump = ElektronSysEx.parse(data) else {
             statusMessage = "SysEx empfangen, das Pulsrack nicht lesen kann. Nichts geändert."
+            return
+        }
+        // An answer that comes after Pulsrack gave up must not replace anything.
+        lateAnswers.removeAll { $0.until < .now }
+        if let late = lateAnswers.firstIndex(where: {
+            $0.object == dump.object && $0.isWorking == dump.isWorking && (dump.isWorking || $0.number == dump.number)
+        }) {
+            lateAnswers.remove(at: late)
+            statusMessage = "Verspätete Antwort vom Rytm verworfen. Nichts geändert."
             return
         }
         if let pending = pendingDump {
