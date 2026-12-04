@@ -343,8 +343,11 @@ public enum ColliderArchiveImporter {
         guard case .dict(let d) = node else { return nil }
         let name = graph.string(d["paramName"]) ?? "Param"
         let short = graph.string(d["paramShortName"]) ?? name
-        let lo = graph.int(d["paramMin"]) ?? 0
-        let hi = graph.int(d["paramMax"]) ?? 127
+        // A range that is upside down or absurdly wide would trap in sliders and arithmetic later.
+        func bounded(_ value: Int) -> Int { min(max(value, -1_000_000), 1_000_000) }
+        let first = bounded(graph.int(d["paramMin"]) ?? 0), second = bounded(graph.int(d["paramMax"]) ?? 127)
+        let lo = min(first, second)
+        let hi = max(first, second)
         let def = graph.int(d["paramDefaultValue"]) ?? lo
         let cur = graph.int(d["paramCurrentValue"]) ?? def
         let lock = graph.bool(d["paramLock"])
@@ -434,18 +437,21 @@ enum BinaryPlistReader {
         let trailerStart = data.count - 32
         let offsetIntSize = Int(data[trailerStart + 6])
         let objectRefSize = Int(data[trailerStart + 7])
-        let numObjects = Int(readBEUInt(data, offset: trailerStart + 8, length: 8))
-        let topObject = Int(readBEUInt(data, offset: trailerStart + 16, length: 8))
-        let offsetTableOffset = Int(readBEUInt(data, offset: trailerStart + 24, length: 8))
+        // Everything in the file is untrusted: numbers that do not fit become -1 and fail the checks below.
+        func number(at offset: Int, length: Int) -> Int { Int(exactly: readBEUInt(data, offset: offset, length: length)) ?? -1 }
+        let numObjects = number(at: trailerStart + 8, length: 8)
+        let topObject = number(at: trailerStart + 16, length: 8)
+        let offsetTableOffset = number(at: trailerStart + 24, length: 8)
 
-        guard offsetIntSize > 0, objectRefSize > 0, numObjects > 0,
-              offsetTableOffset + numObjects * offsetIntSize <= trailerStart else {
+        guard (1...8).contains(offsetIntSize), (1...8).contains(objectRefSize), numObjects > 0,
+              offsetTableOffset >= 0, offsetTableOffset <= trailerStart,
+              numObjects <= (trailerStart - offsetTableOffset) / offsetIntSize else {
             throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.")
         }
 
         var offsets = [Int](repeating: 0, count: numObjects)
         for i in 0 ..< numObjects {
-            offsets[i] = Int(readBEUInt(data, offset: offsetTableOffset + i * offsetIntSize, length: offsetIntSize))
+            offsets[i] = number(at: offsetTableOffset + i * offsetIntSize, length: offsetIntSize)
         }
 
         func readCount(at pos: inout Int, lowNibble: UInt8) throws -> Int {
@@ -454,18 +460,29 @@ enum BinaryPlistReader {
             let intMarker = data[pos]
             pos += 1
             let byteCount = 1 << Int(intMarker & 0x0F)
-            guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
-            let value = Int(readBEUInt(data, offset: pos, length: byteCount))
+            guard byteCount <= 8, pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+            let value = number(at: pos, length: byteCount)
+            // No list or text can be longer than the file.
+            guard value >= 0, value <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             pos += byteCount
             return value
         }
 
         var cache = [BPlistNode?](repeating: nil, count: numObjects)
+        var open: Set<Int> = []
+        var entriesLeft = 2_000_000
+        func spend(_ count: Int) throws {
+            entriesLeft -= count
+            guard entriesLeft >= 0 else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+        }
         func decodeObject(at index: Int) throws -> BPlistNode {
             guard offsets.indices.contains(index) else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             if let cached = cache[index] { return cached }
+            // A list that contains itself, or nests without end, would overflow the stack.
+            guard open.count < 64, open.insert(index).inserted else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+            defer { open.remove(index) }
             var pos = offsets[index]
-            guard pos < data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+            guard pos >= 0, pos < data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             let marker = data[pos]
             pos += 1
             let kind = marker >> 4
@@ -481,16 +498,16 @@ enum BinaryPlistReader {
                 }
             case 0x1:
                 let byteCount = 1 << Int(info)
-                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
-                if byteCount == 8 {
-                    let bits = readBEUInt(data, offset: pos, length: 8)
-                    result = .int(Int(bitPattern: UInt(truncatingIfNeeded: bits)))
+                guard byteCount <= 16, pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+                if byteCount >= 8 {
+                    let bits = readBEUInt(data, offset: pos + byteCount - 8, length: 8)
+                    result = .int(Int(truncatingIfNeeded: bits))
                 } else {
                     result = .int(Int(readBEUInt(data, offset: pos, length: byteCount)))
                 }
             case 0x2:
                 let byteCount = 1 << Int(info)
-                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+                guard byteCount == 4 || byteCount == 8, pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 if byteCount == 4 {
                     let bits = UInt32(readBEUInt(data, offset: pos, length: 4))
                     result = .real(Double(Float(bitPattern: bits)))
@@ -517,24 +534,26 @@ enum BinaryPlistReader {
             case 0x8:
                 let byteCount = Int(info) + 1
                 guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
-                result = .uid(Int(readBEUInt(data, offset: pos, length: byteCount)))
+                result = .uid(Int(exactly: readBEUInt(data, offset: pos, length: byteCount)) ?? -1)
             case 0xA, 0xC:
                 let count = try readCount(at: &pos, lowNibble: info)
                 guard pos + count * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+                try spend(count)
                 var arr = [BPlistNode]()
                 arr.reserveCapacity(count)
                 for i in 0 ..< count {
-                    let ref = Int(readBEUInt(data, offset: pos + i * objectRefSize, length: objectRefSize))
+                    let ref = number(at: pos + i * objectRefSize, length: objectRefSize)
                     arr.append(try decodeObject(at: ref))
                 }
                 result = .array(arr)
             case 0xD:
                 let count = try readCount(at: &pos, lowNibble: info)
                 guard pos + count * 2 * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
+                try spend(count)
                 var dict = [String: BPlistNode](minimumCapacity: count)
                 for i in 0 ..< count {
-                    let kRef = Int(readBEUInt(data, offset: pos + i * objectRefSize, length: objectRefSize))
-                    let vRef = Int(readBEUInt(data, offset: pos + (count + i) * objectRefSize, length: objectRefSize))
+                    let kRef = number(at: pos + i * objectRefSize, length: objectRefSize)
+                    let vRef = number(at: pos + (count + i) * objectRefSize, length: objectRefSize)
                     if case .string(let key) = try decodeObject(at: kRef) {
                         dict[key] = try decodeObject(at: vRef)
                     }
@@ -567,6 +586,11 @@ struct ZipEntryData {
 }
 
 enum SimpleZipReader {
+    /// A preset or backup entry is far smaller. Larger claims are skipped, and the sum is capped,
+    /// so a small file cannot ask for gigabytes.
+    private static let entryLimit = 64 << 20
+    private static let totalLimit = 512 << 20
+
     static func extractEntries(from data: Data) throws -> [ZipEntryData] {
         guard data.count >= 22 else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
         let searchStart = max(0, data.count - 65_557)
@@ -583,6 +607,7 @@ enum SimpleZipReader {
 
         var entries: [ZipEntryData] = []
         var cursor = cdOffset
+        var total = 0
         for _ in 0 ..< totalEntries {
             guard cursor + 46 <= data.count,
                   data[cursor] == 0x50, data[cursor + 1] == 0x4B,
@@ -595,16 +620,21 @@ enum SimpleZipReader {
             let commentLen = Int(readLEUInt16(data, cursor + 32))
             let localHeaderOffset = Int(readLEUInt32(data, cursor + 42))
 
+            guard cursor + 46 + nameLen <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             let nameSlice = data.subdata(in: (cursor + 46) ..< (cursor + 46 + nameLen))
             let name = String(decoding: nameSlice, as: UTF8.self)
             cursor += 46 + nameLen + extraLen + commentLen
 
-            guard !name.hasSuffix("/"), uncompSize > 0, localHeaderOffset + 30 <= data.count else { continue }
+            guard !name.hasSuffix("/"), uncompSize > 0, uncompSize <= entryLimit, compSize <= entryLimit,
+                  localHeaderOffset + 30 <= data.count else { continue }
             let lNameLen = Int(readLEUInt16(data, localHeaderOffset + 26))
             let lExtraLen = Int(readLEUInt16(data, localHeaderOffset + 28))
             let payloadStart = localHeaderOffset + 30 + lNameLen + lExtraLen
             guard payloadStart + compSize <= data.count else { continue }
             let payload = data.subdata(in: payloadStart ..< (payloadStart + compSize))
+
+            total += method == 0 ? compSize : uncompSize
+            guard total <= totalLimit else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
 
             if method == 0 {
                 entries.append(ZipEntryData(path: name, data: payload))

@@ -158,6 +158,9 @@ struct AISettingsView: View {
 
             if ai.provider != .ollama {
                 SecureField("API-Key (\(ai.provider.envKeyName))", text: $ai.apiKey)
+                Text(ai.keyProblem ?? "Der API-Key liegt im macOS-Schlüsselbund.")
+                    .font(.studio)
+                    .foregroundStyle(.secondary)
             } else {
                 Text("Lokales Ollama / LM Studio braucht keinen API-Key (z. B. http://127.0.0.1:11434/v1/chat/completions).")
                     .font(.studio)

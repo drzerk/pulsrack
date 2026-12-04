@@ -64,8 +64,23 @@ final class AICoPilotController {
     var endpointURL: String {
         didSet { UserDefaults.standard.set(endpointURL, forKey: "ai.endpoint.\(provider.rawValue)") }
     }
+    /// Kept in the keychain. A key from the environment is only used, never saved.
     var apiKey: String {
-        didSet { UserDefaults.standard.set(apiKey, forKey: "ai.key.\(provider.rawValue)") }
+        didSet {
+            guard !isLoadingKey, apiKey != oldValue else { return }
+            keyProblem = Self.keys.save(apiKey, for: provider.rawValue) ? nil
+                : "Der Schlüsselbund hat den API-Key nicht angenommen. Er gilt nur bis zum Beenden."
+        }
+    }
+    private(set) var keyProblem: String?
+    @ObservationIgnored private var isLoadingKey = false
+
+    /// Tests and snapshots never touch the real keychain.
+    private static let keys: APIKeys = Store.isOverridden ? APIKeys(vault: MemoryVault()) : APIKeys(vault: KeychainVault(service: "com.benjaminerk.pulsrack.api-keys"))
+
+    private static func storedKey(for provider: AIProviderKind) -> String {
+        if let key = keys.key(for: provider.rawValue, movingFrom: .standard) { return key }
+        return provider.envKeyName.isEmpty ? "" : (ProcessInfo.processInfo.environment[provider.envKeyName] ?? "")
     }
 
     var isBusy: Bool = false
@@ -81,16 +96,17 @@ final class AICoPilotController {
         self.provider = savedProv
         self.modelName = UserDefaults.standard.string(forKey: "ai.model.\(savedProv.rawValue)") ?? savedProv.defaultModel
         self.endpointURL = UserDefaults.standard.string(forKey: "ai.endpoint.\(savedProv.rawValue)") ?? savedProv.defaultEndpoint
-        let envVal = savedProv.envKeyName.isEmpty ? "" : (ProcessInfo.processInfo.environment[savedProv.envKeyName] ?? "")
-        self.apiKey = UserDefaults.standard.string(forKey: "ai.key.\(savedProv.rawValue)") ?? envVal
+        self.apiKey = Self.storedKey(for: savedProv)
     }
 
     func switchProvider(_ next: AIProviderKind) {
         provider = next
         modelName = UserDefaults.standard.string(forKey: "ai.model.\(next.rawValue)") ?? next.defaultModel
         endpointURL = UserDefaults.standard.string(forKey: "ai.endpoint.\(next.rawValue)") ?? next.defaultEndpoint
-        let envVal = next.envKeyName.isEmpty ? "" : (ProcessInfo.processInfo.environment[next.envKeyName] ?? "")
-        apiKey = UserDefaults.standard.string(forKey: "ai.key.\(next.rawValue)") ?? envVal
+        isLoadingKey = true
+        apiKey = Self.storedKey(for: next)
+        isLoadingKey = false
+        keyProblem = nil
     }
 
     /// Sends a natural-language prompt to the chosen LLM backend (or smart offline fallback if no API key/server is reachable) and executes structured hardware commands directly on `AppModel`.
@@ -184,12 +200,14 @@ final class AICoPilotController {
         switch provider {
         case .gemini:
             let base = endpoint.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            guard let url = URL(string: "\(base)/models/\(modelName):generateContent?key=\(apiKey)") else {
+            guard let url = URL(string: "\(base)/models/\(modelName):generateContent") else {
                 throw URLError(.badURL)
             }
             request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            // In a header, not in the address, where it could end up in logs.
+            request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
             let body: [String: Any] = [
                 "systemInstruction": ["parts": [["text": Self.systemInstruction]]],
                 "contents": [["role": "user", "parts": [["text": fullUser]]]],

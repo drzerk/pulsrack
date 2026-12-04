@@ -39,6 +39,9 @@ public enum LegacyData {
     /// Settings saved under the old identifier, for keys the new one does not have yet.
     public static func adoptSettings(from domain: String, into defaults: UserDefaults) {
         guard let old = defaults.persistentDomain(forName: domain) else { return }
-        for (key, value) in old where defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+        // API keys stay behind: they belong in the keychain, and copying them again would bring back a deleted one.
+        for (key, value) in old where !key.hasPrefix(APIKeys.prefix) && defaults.object(forKey: key) == nil {
+            defaults.set(value, forKey: key)
+        }
     }
 }
