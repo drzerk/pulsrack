@@ -7,6 +7,7 @@ struct MixerStrip: View {
     let indexLabel: String
     let roleCode: String
     let level: Int
+    var signal: Signal? = nil
     let pan: RytmParameter?
     let delaySend: RytmParameter?
     let reverbSend: RytmParameter?
@@ -29,8 +30,12 @@ struct MixerStrip: View {
             if let reverbSend { Knob(label: "REV", parameter: reverbSend, tint: StudioSurface.blue) { onKnobChange("REV", $0) } }
             if let pan { Knob(label: "PAN", parameter: pan, tint: StudioSurface.amber, centered: true) { onKnobChange("PAN", $0) } }
 
-            Fader(level: level, isMuted: isMuted, name: "\(roleCode) level", onChange: onLevelChange)
-                .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
+            HStack(spacing: Space.xs) {
+                Fader(level: level, isMuted: isMuted, name: "\(roleCode) level", onChange: onLevelChange)
+                    .frame(maxWidth: .infinity)
+                VUMeter(signal: signal, name: "\(roleCode) signal")
+            }
+            .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
 
             Text("\(level)")
                 .font(.studio.weight(.semibold).monospacedDigit())
@@ -63,6 +68,45 @@ struct MixerStrip: View {
         .help(help)
         .accessibilityLabel(help)
         .accessibilityAddTraits(lit ? .isSelected : [])
+    }
+}
+
+/// What an audio input hears: the current peak and the highest of the last moments, 0...1.
+struct Signal: Equatable {
+    var peak: Float
+    var hold: Float
+}
+
+/// A segmented level meter from -48 to 0 dB full scale. Dark when no input feeds it.
+struct VUMeter: View {
+    let signal: Signal?
+    let name: String
+
+    private static let segments = 24
+    private static let floor = 48.0
+
+    private static func share(_ value: Float) -> Double {
+        value > 0 ? min(max((20 * log10(Double(value)) + floor) / floor, 0), 1) : 0
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 2), with: .color(.black.opacity(0.55)))
+            let step = size.height / CGFloat(Self.segments)
+            let lit = Int((Self.share(signal?.peak ?? 0) * Double(Self.segments)).rounded())
+            let held = Int((Self.share(signal?.hold ?? 0) * Double(Self.segments)).rounded())
+            for index in 0..<Self.segments {
+                let db = Double(index + 1) / Double(Self.segments) * Self.floor - Self.floor
+                let color = db > -3 ? StudioSurface.red : db > -12 ? StudioSurface.amber : StudioSurface.green
+                let on = index < lit || (held > 0 && index == held - 1)
+                let block = CGRect(x: 2, y: size.height - CGFloat(index + 1) * step + 1, width: size.width - 4, height: max(1, step - 2))
+                context.fill(Path(block), with: .color(color.opacity(on ? 1 : 0.14)))
+            }
+        }
+        .frame(width: 12)
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityValue(signal.map { $0.peak > 0 ? "\(Int(20 * log10(Double($0.peak)))) decibels" : "silent" } ?? "no input")
     }
 }
 

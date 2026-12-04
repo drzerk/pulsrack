@@ -1,4 +1,5 @@
 import SwiftData
+import AVFoundation
 import SwiftUI
 import ColliderKit
 
@@ -431,6 +432,19 @@ struct MixerWorkspaceView: View {
 
     private static let filterModes = ["LP2", "LP1", "BP", "HP1", "HP2", "BS", "PK"]
 
+    /// The main output's level beside the channels.
+    private var mainMeter: some View {
+        VStack(spacing: Space.xs) {
+            Text("SUM").font(.studioSmall.weight(.bold))
+            VUMeter(signal: model.mainSignal, name: "Main signal")
+                .frame(maxHeight: .infinity)
+        }
+        .padding(.vertical, Space.sm)
+        .frame(width: 40)
+        .frame(maxHeight: .infinity)
+        .background(StudioSurface.card, in: RoundedRectangle(cornerRadius: Radius.xs))
+    }
+
     var body: some View {
         @Bindable var model = model
 
@@ -444,13 +458,14 @@ struct MixerWorkspaceView: View {
                         indexLabel: "\(track.trackNumber)",
                         roleCode: track.role.code,
                         level: track.level,
+                        signal: model.trackSignal(track.trackNumber),
                         pan: amp[short: "PAN"],
                         delaySend: amp[short: "DEL"],
                         reverbSend: amp[short: "REV"],
                         isMuted: track.isMuted,
                         isSoloed: track.isSoloed,
                         onToggleSolo: { model.liveKit.tracks[idx].isSoloed.toggle() },
-                        onLevelChange: { v in if !model.levelsLocked { model.liveKit.tracks[idx].level = v } },
+                        onLevelChange: { v in if !model.levelsLocked { model.setTrackLevel(track.trackNumber, v) } },
                         onKnobChange: { short, value in
                             guard let index = amp.parameters.firstIndex(where: { $0.shortName == short }),
                                   !track.isLocked, !model.liveKit.isLocked, !amp.isLocked, !amp.parameters[index].isLocked else { return }
@@ -460,6 +475,8 @@ struct MixerWorkspaceView: View {
                     )
                 }
             }
+            .padding(.trailing, 44)
+            .overlay(alignment: .trailing) { mainMeter }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gridProbe("mixer-bars", area: "mixer-page")
 
@@ -507,6 +524,10 @@ struct MixerWorkspaceView: View {
 
                 VStack(spacing: 2) {
                     StudioTile(label: "ALL", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
+                    StudioTile(label: "VU Meters", tint: StudioSurface.cyan, isActive: model.recorder.isMonitoring) { model.toggleMeters() }
+                    StudioTile(label: "Auto Mix…", tint: StudioSurface.green, filled: true) {
+                        if model.levelsLocked { model.statusMessage = "Levels are locked" } else { model.showAutoMix = true }
+                    }
                     StudioTile(label: "Rand Mixers", tint: StudioSurface.red, filled: true) {
                         guard !model.levelsLocked else { model.statusMessage = "Levels are locked"; return }
                         model.pushUndoSnapshot()
@@ -562,6 +583,14 @@ struct MixerWorkspaceView: View {
         }
         .padding(Space.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            // Starts by itself only once permission is given, never as a surprise question.
+            if !Store.isOverridden, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized {
+                model.recorder.refresh()
+                await model.recorder.startMonitoring()
+            }
+        }
+        .onDisappear { if !model.showAutoMix { model.recorder.stopMonitoring() } }
         .gridArea("mixer-page", inset: Space.sm)
     }
 }

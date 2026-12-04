@@ -31,6 +31,7 @@ struct ContentView: View {
             return true
         }
         .noInitialFocus()
+        .sheet(isPresented: Bindable(model).showAutoMix) { AutoMixView() }
         .task {
             AgentRouter.model = model
             AgentSocket.listen { AgentRouter.handle($0) }

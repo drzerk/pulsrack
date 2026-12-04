@@ -59,6 +59,10 @@ struct ColliderApp: App {
                 Button("Start or Stop Recording") { model.toggleRecording() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
                 Button("Show Recordings") { model.recorder.revealTakes() }
+                Divider()
+                Button("Auto Mix for Live…") { model.showAutoMix = true }
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+                    .disabled(model.levelsLocked)
             }
 
             CommandMenu("Sounds") {

@@ -15,6 +15,7 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
     private var midi: [RecordedMIDI] = []
     private var started: TimeInterval = 0
     private var failure: String?
+    private var loudness: LoudnessMeter?
 
     func setLanes(_ value: [RecordLane]) {
         lock.withLock {
@@ -45,6 +46,7 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
 
     func audio(_ buffer: AVAudioPCMBuffer) {
         lock.withLock {
+            loudness?.add(buffer, lanes: lanes)
             let now = MultitrackWriter.peaks(buffer, lanes: lanes)
             peaks = zip(now, peaks).map { max($0, $1 * 0.85) }
             guard let writer else { return }
@@ -59,6 +61,15 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
                 failure = error.localizedDescription
                 self.writer = nil
             }
+        }
+    }
+
+    func startMeasuring() { lock.withLock { loudness = LoudnessMeter(lanes: lanes.count) } }
+
+    func finishMeasuring() -> [Double?] {
+        lock.withLock {
+            defer { loudness = nil }
+            return loudness?.loudness() ?? []
         }
     }
 
@@ -119,6 +130,7 @@ final class Recorder {
     private(set) var lastTake: URL?
     private(set) var peaks: [Float] = []
     private(set) var history: [[Float]] = []
+    private(set) var holds: [Float] = []
     private(set) var midi: [RecordedMIDI] = []
     var includeMIDI = true
     var drivesSequencer = false
@@ -194,6 +206,7 @@ final class Recorder {
         isMonitoring = false
         poll?.cancel()
         peaks = []
+        holds = []
     }
 
     private func startPolling() {
@@ -209,6 +222,7 @@ final class Recorder {
     private func take() {
         let state = box.state()
         peaks = state.peaks
+        holds = peaks.enumerated().map { max($1, (holds.indices.contains($0) ? holds[$0] : 0) * 0.97) }
         if isRecording {
             history = state.history
             midi = state.midi
@@ -265,6 +279,21 @@ final class Recorder {
             }
         }
         message = text + " in \(folder.lastPathComponent)."
+    }
+
+    /// Listens for `seconds` and returns the loudness of every lane. Nil if the input cannot be opened.
+    func measure(seconds: Int, midiOutput: Int32?, progress: (Int) -> Void) async -> [Double?]? {
+        guard !isRecording, await startMonitoring() else { return nil }
+        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFA], to: midiOutput) }
+        box.startMeasuring()
+        for left in stride(from: seconds, to: 0, by: -1) {
+            progress(left)
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { break }
+        }
+        let result = box.finishMeasuring()
+        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
+        return Task.isCancelled ? nil : result
     }
 
     func revealTakes() {

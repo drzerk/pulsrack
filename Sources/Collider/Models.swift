@@ -274,6 +274,8 @@ final class AppModel {
     var activeBankA: Int = 0 // 0..7 (A..H)
     var activeBankB: Int = 0
 
+    var showAutoMix = false
+
     /// Audio and MIDI recording.
     let recorder = Recorder()
 

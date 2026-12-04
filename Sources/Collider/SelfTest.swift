@@ -215,6 +215,14 @@ enum SelfTest {
             check("Recording names MIDI channels after the tracks", model.midiTrackName(1) == "2 SD" && model.midiTrackName(12) == "FX")
             check("Test takes stay beside the test store", Recorder.takesFolder.path.contains("/tmp/"))
 
+            // Auto Mix
+            for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].level = 100; model.liveKit.tracks[i].isLocked = false }
+            model.liveKit.isLocked = false
+            model.applyMix(AutoMix.balance(model.liveKit, measured: [1: -12, 2: -6], profile: .club))
+            let mixed = model.liveKit.tracks[1].level
+            model.undo()
+            check("Auto Mix turns a loud snare down and Undo brings it back", mixed < 100 && model.liveKit.tracks[1].level == 100)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

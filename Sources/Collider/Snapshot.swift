@@ -37,6 +37,14 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
+                if only?.contains("automix") ?? true {
+                    model.sidebar = .mixer
+                    model.showAutoMix = true
+                    try? await Task.sleep(for: .seconds(1.2))
+                    capture(to: "\(dir)/automix-\(mode).png", window: NSApp.windows.first { $0.isSheet && $0.isVisible })
+                    model.showAutoMix = false
+                    try? await Task.sleep(for: .seconds(0.8))
+                }
                 if only?.contains("a4") ?? true {
                     model.sidebar = .kit
                     model.rigMode = .analogFour
