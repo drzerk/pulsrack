@@ -31,12 +31,16 @@ struct ContentView: View {
             return true
         }
         .noInitialFocus()
+        .overlay { if model.isPerforming { PerformView() } }
         .sheet(isPresented: Bindable(model).showAutoMix) { AutoMixView() }
+        .sheet(isPresented: Bindable(model).showSetupAssistant) { SetupAssistant() }
+        .sheet(isPresented: Bindable(model).showHelp) { HelpSheet() }
         .task {
             AgentRouter.model = model
             AgentSocket.listen { AgentRouter.handle($0) }
             SeedData.insertIfRequested(into: model)
             model.bootstrapLibraryIfNeeded()
+            model.beginSession()
             model.refreshMIDIPorts()
             SelfTest.runIfRequested(model: model)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
@@ -68,6 +72,12 @@ struct ContentView: View {
             SoundPoolWorkspaceView()
         case .record:
             RecordWorkspaceView()
+        case .setlist:
+            SetlistWorkspaceView()
+        case .library:
+            LibraryWorkspaceView()
+        case .history:
+            HistoryWorkspaceView()
         }
     }
 }

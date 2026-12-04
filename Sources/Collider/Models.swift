@@ -11,6 +11,8 @@ final class KitDocument {
     var summary: String = ""
     var payloadJSON: Data = Data()
     var isFavorite: Bool = false
+    var rating: Int = 0
+    var tags: String = ""
     var createdAt: Date = Date.now
     var updatedAt: Date = Date.now
 
@@ -66,6 +68,9 @@ final class PatternDocument {
     var uuid: UUID = UUID()
     var title: String
     var bpm: Double = 128.0
+    var isFavorite: Bool = false
+    var rating: Int = 0
+    var tags: String = ""
     var payloadJSON: Data = Data()
     var createdAt: Date = Date.now
 
@@ -122,6 +127,9 @@ final class SoundDocument {
     var machineID: Int = 0
     var origin: String = ""
     var fingerprint: String = ""
+    var isFavorite: Bool = false
+    var rating: Int = 0
+    var tags: String = ""
     var payloadJSON: Data = Data()
     var createdAt: Date = Date.now
 
@@ -139,6 +147,57 @@ final class SoundDocument {
     var sound: PoolSound? { try? JSONDecoder().decode(PoolSound.self, from: payloadJSON) }
 }
 
+/// An earlier state of a Kit or Pattern.
+@Model
+final class VersionDocument {
+    var uuid: UUID = UUID()
+    var subjectID: UUID = UUID()
+    var isPattern: Bool = false
+    var title: String = ""
+    var reason: String = ""
+    var payloadJSON: Data = Data()
+    var createdAt: Date = Date.now
+
+    init(subjectID: UUID, isPattern: Bool, title: String, reason: String, payload: Data) {
+        self.subjectID = subjectID
+        self.isPattern = isPattern
+        self.title = title
+        self.reason = reason
+        self.payloadJSON = payload
+    }
+
+    var kit: RytmKit? { isPattern ? nil : try? JSONDecoder().decode(RytmKit.self, from: payloadJSON) }
+    var pattern: RytmPattern? { isPattern ? try? JSONDecoder().decode(RytmPattern.self, from: payloadJSON) : nil }
+}
+
+/// A live set: what to play, in order.
+@Model
+final class SetlistDocument {
+    var uuid: UUID = UUID()
+    var title: String = "Setlist"
+    var payloadJSON: Data = Data()
+    var createdAt: Date = Date.now
+
+    init(title: String, entries: [SetEntry] = []) {
+        self.title = title
+        self.payloadJSON = (try? JSONEncoder().encode(entries)) ?? Data()
+    }
+
+    var entries: [SetEntry] {
+        get { (try? JSONDecoder().decode([SetEntry].self, from: payloadJSON)) ?? [] }
+        set { payloadJSON = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
+}
+
+/// One song of a set. It keeps its own copy of the Kit and Pattern, so later edits elsewhere cannot break a show.
+struct SetEntry: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var title: String
+    var note: String = ""
+    var kit: RytmKit
+    var pattern: RytmPattern
+}
+
 /// The full-bleed pages: (6 iconic Collider pages + Cross-Project Librarian).
 /// Snapshot mode automatically captures every page in Light and Dark mode.
 enum SidebarItem: String, CaseIterable, Identifiable {
@@ -151,6 +210,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case projects
     case sounds
     case record
+    case setlist
+    case library
+    case history
 
     var id: String { rawValue }
 
@@ -165,6 +227,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "Projects"
         case .sounds: "Sound Pool"
         case .record: "Record"
+        case .setlist: "Setlist"
+        case .library: "Library"
+        case .history: "History"
         }
     }
 
@@ -179,6 +244,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "folder"
         case .sounds: "waveform"
         case .record: "record.circle"
+        case .setlist: "list.number"
+        case .library: "books.vertical"
+        case .history: "clock.arrow.circlepath"
         }
     }
 
@@ -193,6 +261,9 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "7"
         case .sounds: "8"
         case .record: "9"
+        case .setlist: "b"
+        case .library: "0"
+        case .history: "y"
         }
     }
 }
@@ -275,6 +346,22 @@ final class AppModel {
     var activeBankB: Int = 0
 
     var showAutoMix = false
+    var showSetupAssistant = false
+    var showHelp = false
+
+    // Library, history and setlist pages
+    var librarySearch = ""
+    var libraryKind: LibraryKind? = nil
+    var libraryFavoritesOnly = false
+    var libraryMinRating = 0
+    var librarySelection: PersistentIdentifier?
+    var historySelection: PersistentIdentifier?
+    var historyAllSubjects = false
+    var activeSetlistID: PersistentIdentifier?
+    var setEntrySelection: UUID?
+    var isPerforming = false
+    /// What the last automatic version looked like, so unchanged work is not kept twice.
+    @ObservationIgnored var autosave: Task<Void, Never>?
 
     /// Audio and MIDI recording.
     let recorder = Recorder()
@@ -501,6 +588,7 @@ final class AppModel {
     }
 
     func loadKitDocument(_ doc: KitDocument) {
+        if selectedKitDocID != doc.id { keepVersion(kit: liveKit, reason: "Before loading another Kit") }
         selectedKitDocID = doc.id
         liveKit = doc.decodedKit
         statusMessage = "Loaded Kit: \(liveKit.name)"

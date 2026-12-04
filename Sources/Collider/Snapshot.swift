@@ -37,6 +37,21 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
+                for (name, show) in [("setup", { model.showSetupAssistant = $0 }), ("help", { model.showHelp = $0 })] as [(String, (Bool) -> Void)] {
+                    guard only?.contains(name) ?? true else { continue }
+                    show(true)
+                    try? await Task.sleep(for: .seconds(1.2))
+                    capture(to: "\(dir)/\(name)-\(mode).png", window: NSApp.windows.first { $0.isSheet && $0.isVisible })
+                    show(false)
+                    try? await Task.sleep(for: .seconds(0.8))
+                }
+                if only?.contains("stage") ?? true {
+                    model.sidebar = .setlist
+                    model.startPerforming()
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/stage-\(mode).png")
+                    model.isPerforming = false
+                }
                 if only?.contains("automix") ?? true {
                     model.sidebar = .mixer
                     model.showAutoMix = true

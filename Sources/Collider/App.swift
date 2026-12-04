@@ -19,9 +19,6 @@ struct ColliderApp: App {
         .defaultSize(width: 1380, height: 860)
         .windowToolbarStyle(.unified)
         .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            InspectorCommands()
 
             CommandGroup(before: .toolbar) {
                 Button("Toggle Dark Mode") { ThemeStore.shared.toggleDarkMode() }
@@ -53,6 +50,23 @@ struct ColliderApp: App {
                 Button("Redo") { model.redo() }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(!model.canRedo)
+            }
+
+            CommandGroup(replacing: .help) {
+                Button("Collider Help") { model.showHelp = true }
+                    .keyboardShortcut("?")
+                Button("Setup Assistant…") { model.showSetupAssistant = true }
+            }
+
+            CommandMenu("Set") {
+                Button("Add Current Kit and Pattern to Set") { model.addCurrentToSetlist() }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                Button("Stage View") { model.startPerforming() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Keep Version Now") { model.keepVersions(reason: "Kept by hand") }
+                    .keyboardShortcut("s")
+                Button("Save Current Pattern to Library") { model.saveCurrentPatternToLibrary() }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
             }
 
             CommandMenu("Record") {
@@ -134,7 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
+    /// Saves what must survive the quit.
+    static var onQuit: (() -> Void)?
+
     func applicationWillTerminate(_ notification: Notification) {
+        Self.onQuit?()
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
 }
@@ -158,6 +176,7 @@ enum Store {
         do {
             return try ModelContainer(
                 for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self, ProjectDocument.self, SoundDocument.self,
+                VersionDocument.self, SetlistDocument.self,
                 configurations: ModelConfiguration(url: url)
             )
         } catch {

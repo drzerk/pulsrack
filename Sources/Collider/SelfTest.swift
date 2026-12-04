@@ -223,6 +223,61 @@ enum SelfTest {
             model.undo()
             check("Auto Mix turns a loud snare down and Undo brings it back", mixed < 100 && model.liveKit.tracks[1].level == 100)
 
+            // Versions
+            model.liveKit.isLocked = false
+            model.liveKit.tracks[2].level = 51
+            model.keepVersion(kit: model.liveKit, reason: "test")
+            check("An unchanged Kit is not kept twice", !model.keepVersion(kit: model.liveKit, reason: "test"))
+            let version = model.versions(of: model.liveKit.id).first
+            model.liveKit.tracks[2].level = 99
+            model.liveKit.tracks[3].level = 98
+            if let version { model.restore(version, track: 3) }
+            check("History restores one track and leaves the others", model.liveKit.tracks[2].level == 51 && model.liveKit.tracks[3].level == 98)
+
+            // Library
+            model.saveCurrentPatternToLibrary()
+            if let id = model.librarySelection { model.updateLibraryItem(id, title: "Zeta Groove", tags: "peaktime", rating: 5, favorite: true) }
+            model.librarySearch = "zeta peaktime"
+            model.libraryMinRating = 5
+            let found = model.libraryRows()
+            check("The library finds by name and tag together", found.count == 1 && found.first?.kind == .pattern)
+            model.librarySearch = ""
+            model.libraryMinRating = 0
+
+            // Setlist
+            model.createSetlist()
+            model.liveKit.tracks[0].level = 61
+            model.addCurrentToSetlist()
+            model.liveKit.tracks[0].level = 62
+            model.addCurrentToSetlist()
+            model.setEntrySelection = nil
+            model.stepSetlist(1)
+            let first = model.liveKit.tracks[0].level
+            model.stepSetlist(1)
+            check("A set steps through its own copies", first == 61 && model.liveKit.tracks[0].level == 62)
+
+            // Session
+            model.midiProfile.sysexPacingMs = 77
+            model.projectA.name = "Session Check"
+            model.saveSession()
+            model.midiProfile.sysexPacingMs = 40
+            model.projectA.name = "changed"
+            check("The session brings back MIDI settings and projects",
+                  model.restoreSession() && model.midiProfile.sysexPacingMs == 77 && model.projectA.name == "Session Check")
+
+            // Backup
+            do {
+                let file = try model.writeBackup()
+                let count = kits().count
+                if let doc = kits().first { model.container.mainContext.delete(doc); try model.container.mainContext.save() }
+                model.restoreBackup(file)
+                let back = kits().count
+                model.restoreBackup(file)
+                check("A backup brings back a deleted Kit and adds nothing twice", back == count && kits().count == count, "\(count) \(back) \(kits().count)")
+            } catch {
+                check("A backup can be written", false, error.localizedDescription)
+            }
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

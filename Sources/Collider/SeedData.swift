@@ -53,6 +53,24 @@ enum SeedData {
         }
         model.selectedSoundID = model.allSounds().first?.persistentModelID
 
+        // A set, versions and tags so the new pages show something.
+        model.saveCurrentPatternToLibrary()
+        model.addCurrentToSetlist()
+        model.addCurrentToSetlist()
+        model.changeSetlist { entries in
+            entries[0].title = "Opening"
+            entries[0].note = "Filter closed, bring the kick in after 16 bars."
+            entries[1].title = "Peak"
+        }
+        model.setEntrySelection = model.activeSetlist?.entries.first?.id
+        model.keepVersion(kit: model.liveKit, reason: "Kept by hand")
+        model.liveKit.tracks[1].level = 96
+        model.historySelection = model.versions().first?.persistentModelID
+        if let row = model.libraryRows().first {
+            model.updateLibraryItem(row.id, tags: "techno, live", rating: 4, favorite: true)
+            model.librarySelection = row.id
+        }
+
         // Showcase an OS 1.70 machine & locks + macros for rich, realistic snapshots
         model.liveKit.tracks[0].isLocked = true
         model.liveKit.tracks[1].sound.filterPage.parameters[4].isLocked = true

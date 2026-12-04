@@ -23,6 +23,7 @@ struct SettingsView: View {
             case .general: GeneralSettings()
             case .midi: MIDISettings()
             case .ai: AISettingsView()
+            case .backup: BackupSettings()
             case .appearance: AppearanceSettings()
             }
         }
@@ -36,6 +37,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case midi
     case ai
+    case backup
     case appearance
 
     var id: String { rawValue }
@@ -45,6 +47,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "General"
         case .midi: "MIDI & Rig"
         case .ai: "AI Co-Pilot"
+        case .backup: "Backup"
         case .appearance: "Appearance"
         }
     }
@@ -54,6 +57,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "slider.horizontal.3"
         case .midi: "pianokeys"
         case .ai: "sparkles"
+        case .backup: "externaldrive.badge.timemachine"
         case .appearance: "paintpalette"
         }
     }

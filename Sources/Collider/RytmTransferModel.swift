@@ -44,6 +44,7 @@ extension AppModel {
         guard canTransfer else { return }
         isSysExBusy = true
         statusMessage = "Reading the \(object.title) on the Rytm first…"
+        keepVersions(reason: "Before sending")
         let kit = liveKit, pattern = livePattern
         Task {
             defer { isSysExBusy = false }
@@ -131,6 +132,7 @@ extension AppModel {
             guard let device = RytmDeviceKit(raw: dump.raw) else { return unreadable(dump.object) }
             deviceKit = dump
             guard !liveKit.isLocked else { statusMessage = "The Kit is locked. Nothing changed."; return }
+            keepVersion(kit: liveKit, reason: "Before a Kit from the Rytm")
             pushUndoSnapshot()
             // A received Kit is new; it must not overwrite the library Kit that was open.
             selectedKitDocID = nil
@@ -138,6 +140,7 @@ extension AppModel {
             statusMessage = "Received Kit '\(liveKit.name)' (\(device.formatName))"
         case .pattern:
             guard let device = RytmDevicePattern(raw: dump.raw) else { return unreadable(dump.object) }
+            keepVersion(pattern: livePattern, reason: "Before a Pattern from the Rytm")
             pushUndoSnapshot()
             livePattern = device.pattern(name: dump.isWorking ? "Rytm Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
             statusMessage = "Received Pattern (\(device.formatName))"
