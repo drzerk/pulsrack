@@ -157,7 +157,7 @@ struct LiveWorkspaceView: View {
         }
         .frame(height: 32)
         .accessibilityElement()
-        .accessibilityLabel("Performance \(idx + 1) depth")
+        .accessibilityLabel("Tiefe Performance \(idx + 1)")
         .accessibilityValue("\(depth)")
         .accessibilityAdjustableAction { direction in
             model.liveKit.performances[idx].depth = min(max(depth + (direction == .increment ? 8 : -8), 0), 127)
@@ -166,26 +166,26 @@ struct LiveWorkspaceView: View {
 
     private var side: some View {
         VStack(spacing: 2) {
-            pair(("Vol ↑", { model.nudgeLive(nil, by: 6, "Volume Up") }), ("Vol ↓", { model.nudgeLive(nil, by: -6, "Volume Down") }))
-            pair(("Amp ↑", { model.nudgeLive("DEC", by: 12, "Longer Amp Decay") }), ("Amp ↓", { model.nudgeLive("DEC", by: -12, "Shorter Amp Decay") }))
-            pair(("FX ↑", { model.raiseSends(by: 12, "FX Sends Up") }), ("FX ↓", { model.raiseSends(by: -12, "FX Sends Down") }))
+            pair(("Vol ↑", { model.nudgeLive(nil, by: 6, "Lauter") }), ("Vol ↓", { model.nudgeLive(nil, by: -6, "Leiser") }))
+            pair(("Amp ↑", { model.nudgeLive("DEC", by: 12, "Längeres Amp-Decay") }), ("Amp ↓", { model.nudgeLive("DEC", by: -12, "Kürzeres Amp-Decay") }))
+            pair(("FX ↑", { model.raiseSends(by: 12, "FX-Sends hoch") }), ("FX ↓", { model.raiseSends(by: -12, "FX-Sends runter") }))
             HStack(spacing: 2) {
                 StudioTile(label: "MUTES", tint: StudioSurface.green, isActive: model.liveMuteMode, filled: model.liveMuteMode) {
                     model.liveMuteMode.toggle()
                 }
-                .help("Pads mute instead of playing")
+                .help("Pads schalten stumm statt zu spielen")
                 StudioTile(label: "CM") {
                     for i in model.liveKit.tracks.indices {
                         model.liveKit.tracks[i].isMuted = false
                         model.liveKit.tracks[i].isSoloed = false
                     }
                 }
-                .help("Clear all Mutes and Solos")
+                .help("Alle Mutes und Solos aufheben")
             }
             StudioTile(label: "SONG") { model.playRandomSlot() }
-                .help("Jump to another filled slot of Project A")
+                .help("Zu einem anderen belegten Platz in Projekt A springen")
             HStack(spacing: 2) {
-                StudioTile(label: "REV SMP") { model.runKitTool(.reverse, "Reverse Samples") }
+                StudioTile(label: "REV SMP") { model.runKitTool(.reverse, "Samples umkehren") }
                 StudioTile(label: "HIGH FX", tint: StudioSurface.cyan) { model.raiseSends(by: 48, "High FX") }
             }
             Menu("Analog Four") {
@@ -196,7 +196,7 @@ struct LiveWorkspaceView: View {
             .font(.studioSmall.weight(.bold))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(StudioSurface.blue.opacity(0.28))
-            pair(("UNDO", { model.undo() }), ("REDO", { model.redo() }))
+            pair(("↶", { model.undo() }), ("↷", { model.redo() }))
         }
         .frame(width: 144)
     }

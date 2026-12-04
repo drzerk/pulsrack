@@ -6,7 +6,7 @@ struct AppearanceSettings: View {
 
     var body: some View {
         Section {
-            Picker("Mode", selection: $store.mode) {
+            Picker("Modus", selection: $store.mode) {
                 ForEach(AppearanceMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -17,7 +17,7 @@ struct AppearanceSettings: View {
         Section {
             AccentPreview()
                 .padding(.vertical, Space.xs)
-            LabeledContent("Accent color") {
+            LabeledContent("Akzentfarbe") {
                 VStack(alignment: .trailing, spacing: Space.xs) {
                     HStack(spacing: Space.sm) {
                         ForEach(Theme.all) { theme in
@@ -53,7 +53,7 @@ private struct AccentPreview: View {
         .overlay(shape.strokeBorder(.separator, lineWidth: 1))
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Preview of the accent color")
+        .accessibilityLabel("Vorschau der Akzentfarbe")
     }
 
     private var sidebar: some View {
@@ -67,7 +67,7 @@ private struct AccentPreview: View {
             .padding(.bottom, Space.sm)
             sidebarRow("Inbox", symbol: "tray", selected: true)
             sidebarRow("Today", symbol: "star", selected: false)
-            sidebarRow("Done", symbol: "checkmark.circle", selected: false)
+            sidebarRow("Fertig", symbol: "checkmark.circle", selected: false)
             Spacer(minLength: 0)
         }
         .padding(Space.sm)

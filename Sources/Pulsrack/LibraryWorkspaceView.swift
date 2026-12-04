@@ -88,14 +88,14 @@ extension AppModel {
     func loadLibraryItem(_ id: PersistentIdentifier) {
         switch container.mainContext.model(for: id) {
         case let doc as KitDocument:
-            keepVersion(kit: liveKit, reason: "Before loading another Kit")
+            keepVersion(kit: liveKit, reason: "Vor dem Laden eines anderen Kits")
             pushUndoSnapshot()
             loadKitDocument(doc)
         case let doc as PatternDocument:
-            keepVersion(pattern: livePattern, reason: "Before loading another Pattern")
+            keepVersion(pattern: livePattern, reason: "Vor dem Laden eines anderen Patterns")
             pushUndoSnapshot()
             livePattern = doc.decodedPattern
-            statusMessage = "Loaded Pattern: \(livePattern.name)"
+            statusMessage = "Pattern geladen: \(livePattern.name)"
         case is SoundDocument:
             selectedSoundID = id
             loadSelectedSound()
@@ -123,11 +123,11 @@ extension AppModel {
         container.mainContext.insert(doc)
         saveLibrary()
         librarySelection = doc.persistentModelID
-        statusMessage = "Saved Pattern '\(copy.name)' to the library"
+        statusMessage = "Pattern „\(copy.name)“ in der Bibliothek gespeichert"
     }
 
     func saveLibrary() {
-        do { try container.mainContext.save() } catch { statusMessage = "Could not save the library: \(error.localizedDescription)" }
+        do { try container.mainContext.save() } catch { statusMessage = "Bibliothek konnte nicht gespeichert werden: \(error.localizedDescription)" }
     }
 }
 
@@ -146,26 +146,26 @@ struct LibraryWorkspaceView: View {
         HStack(spacing: Space.xs) {
             VStack(spacing: 0) {
                 HStack(spacing: Space.sm) {
-                    Picker("Kind", selection: $model.libraryKind) {
-                        Text("All").tag(LibraryKind?.none)
+                    Picker("Art", selection: $model.libraryKind) {
+                        Text("Alle").tag(LibraryKind?.none)
                         ForEach(LibraryKind.allCases) { Text($0.rawValue).tag(LibraryKind?.some($0)) }
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    Toggle("Favorites", isOn: $model.libraryFavoritesOnly).toggleStyle(.checkbox)
-                    Picker("Rating", selection: $model.libraryMinRating) {
-                        Text("Any Rating").tag(0)
-                        ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0) + " and up").tag($0) }
+                    Toggle("Favoriten", isOn: $model.libraryFavoritesOnly).toggleStyle(.checkbox)
+                    Picker("Bewertung", selection: $model.libraryMinRating) {
+                        Text("Jede Bewertung").tag(0)
+                        ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0) + " und mehr").tag($0) }
                     }
                     .labelsHidden().fixedSize()
-                    TextField("Search names, tags, machines", text: $model.librarySearch)
+                    TextField("Namen, Tags, Maschinen suchen", text: $model.librarySearch)
                         .textFieldStyle(.roundedBorder)
-                    Menu("Add") {
-                        Button("Current Pattern") { model.saveCurrentPatternToLibrary() }
-                        Button("Copy of Current Kit") { model.duplicateActiveKit() }
-                        Button("Sound of Selected Track") { model.saveTrackAsSound() }
+                    Menu("Hinzufügen") {
+                        Button("Aktuelles Pattern") { model.saveCurrentPatternToLibrary() }
+                        Button("Kopie des aktuellen Kits") { model.duplicateActiveKit() }
+                        Button("Sound der gewählten Spur") { model.saveTrackAsSound() }
                         Divider()
-                        Button("Import Sounds…") { FilePanels.openSoundImport(into: model) }
-                        Button("Import Archive or .syx…") { FilePanels.openImportPanel(into: model) }
+                        Button("Sounds importieren…") { FilePanels.openSoundImport(into: model) }
+                        Button("Archiv oder .syx importieren…") { FilePanels.openImportPanel(into: model) }
                     }
                     .fixedSize()
                 }
@@ -175,7 +175,7 @@ struct LibraryWorkspaceView: View {
 
                 if rows.isEmpty {
                     ContentUnavailableView("Nothing Found", systemImage: "books.vertical",
-                                           description: Text("Change the search or the filters, or add something."))
+                                           description: Text("Ändere Suche oder Filter, oder füge etwas hinzu."))
                         .frame(maxHeight: .infinity)
                 } else {
                     Table(rows, selection: $model.librarySelection) {
@@ -187,19 +187,19 @@ struct LibraryWorkspaceView: View {
                                     .foregroundStyle(row.isFavorite ? StudioSurface.amber : .secondary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Favorite")
+                            .accessibilityLabel("Favorit")
                         }
                         .width(24)
                         TableColumn("Name") { Text($0.title).fontWeight(.semibold) }
-                        TableColumn("Kind") { Text($0.kind.one) }.width(64)
+                        TableColumn("Art") { Text($0.kind.one) }.width(64)
                         TableColumn("Details") { Text($0.detail).foregroundStyle(.secondary).lineLimit(1) }
                         TableColumn("Tags") { Text($0.tags) }
-                        TableColumn("Rating") { Text(String(repeating: "★", count: $0.rating)).foregroundStyle(StudioSurface.amber) }.width(80)
+                        TableColumn("Bewertung") { Text(String(repeating: "★", count: $0.rating)).foregroundStyle(StudioSurface.amber) }.width(80)
                     }
                     .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
                         if let row = rows.first(where: { ids.contains($0.id) }) {
-                            Button("Load") { model.loadLibraryItem(row.id) }
-                            Button("Delete…", role: .destructive) { pendingDelete = row }
+                            Button("Laden") { model.loadLibraryItem(row.id) }
+                            Button("Löschen…", role: .destructive) { pendingDelete = row }
                         }
                     } primaryAction: { ids in
                         if let id = ids.first { model.loadLibraryItem(id) }
@@ -216,7 +216,7 @@ struct LibraryWorkspaceView: View {
                     LibraryInspector(row: row) { pendingDelete = row }.id(row.id)
                 } else {
                     ContentUnavailableView("Nothing Selected", systemImage: "tag",
-                                           description: Text("Select a line to name, tag and rate it."))
+                                           description: Text("Wähle eine Zeile, um sie zu benennen, zu taggen und zu bewerten."))
                 }
             }
             .frame(width: 320)
@@ -225,14 +225,14 @@ struct LibraryWorkspaceView: View {
         }
         .padding(Space.sm)
         .gridArea("library-page", inset: Space.sm)
-        .confirmationDialog("Delete “\(pendingDelete?.title ?? "")” from the library?",
+        .confirmationDialog("„\(pendingDelete?.title ?? "")“ aus der Bibliothek löschen?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
-            Button("Delete", role: .destructive) {
+            Button("Löschen", role: .destructive) {
                 if let row = pendingDelete { model.deleteLibraryItem(row.id) }
                 pendingDelete = nil
             }
         } message: {
-            Text("A backup from Settings > Backup can bring it back. The Rytm is not changed.")
+            Text("Eine Sicherung unter Einstellungen > Sicherung holt es zurück. Der Rytm bleibt unverändert.")
         }
     }
 }
@@ -250,16 +250,16 @@ private struct LibraryInspector: View {
                 TextField("Name", text: $name).onSubmit { model.updateLibraryItem(row.id, title: name) }
                 TextField("Tags", text: $tags, prompt: Text("techno, dark, live"))
                     .onChange(of: tags) { model.updateLibraryItem(row.id, tags: tags) }
-                Picker("Rating", selection: Binding(get: { row.rating }, set: { model.updateLibraryItem(row.id, rating: $0) })) {
-                    Text("None").tag(0)
+                Picker("Bewertung", selection: Binding(get: { row.rating }, set: { model.updateLibraryItem(row.id, rating: $0) })) {
+                    Text("Keine").tag(0)
                     ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0)).tag($0) }
                 }
-                Toggle("Favorite", isOn: Binding(get: { row.isFavorite }, set: { model.updateLibraryItem(row.id, favorite: $0) }))
+                Toggle("Favorit", isOn: Binding(get: { row.isFavorite }, set: { model.updateLibraryItem(row.id, favorite: $0) }))
                 Text(row.detail).font(.studio).foregroundStyle(.secondary)
             }
             Section {
-                Button(row.kind == .sound ? "Load onto Track \(model.selectedDrumTrack.trackNumber)" : "Load") { model.loadLibraryItem(row.id) }
-                Button("Delete…", role: .destructive, action: onDelete)
+                Button(row.kind == .sound ? "Auf Spur \(model.selectedDrumTrack.trackNumber) laden" : "Laden") { model.loadLibraryItem(row.id) }
+                Button("Löschen…", role: .destructive, action: onDelete)
             }
         }
         .formStyle(.grouped)

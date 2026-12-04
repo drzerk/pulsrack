@@ -27,7 +27,7 @@ final class KitDocument {
     }
 
     var decodedKit: RytmKit {
-        get { (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON)) ?? RytmKit(id: uuid, name: title) }
+        get { (try? JSONDecoder().decode(RytmKit.self, from: payloadJSON))?.withoutPlaceholderMacros() ?? RytmKit(id: uuid, name: title) }
         set {
             title = newValue.name
             summary = newValue.machineSummary
@@ -221,17 +221,17 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .kit: "Kit"
         case .mixer: "Mixer"
-        case .chromatic: "Chromatic"
+        case .chromatic: "Chromatisch"
         case .pattern: "Pattern"
         case .scenes: "Scenes"
         case .live: "Live"
-        case .projects: "Projects"
-        case .sounds: "Sound Pool"
-        case .record: "Record"
+        case .projects: "Projekte"
+        case .sounds: "Sound-Pool"
+        case .record: "Aufnahme"
         case .studio: "Plugins"
         case .setlist: "Setlist"
-        case .library: "Library"
-        case .history: "History"
+        case .library: "Bibliothek"
+        case .history: "Verlauf"
         }
     }
 
@@ -424,7 +424,7 @@ final class AppModel {
     var a4MIDIOutputID: Int32?
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
-    var statusMessage: String = "Rytm + Analog Four Live Studio Ready"
+    var statusMessage: String = "Rytm + Analog Four Live-Studio bereit"
     var isSysExBusy: Bool = false
     /// A dump Pulsrack asked for and is waiting on.
     @ObservationIgnored var pendingDump: PendingDump?
@@ -516,7 +516,7 @@ final class AppModel {
         persistActiveKitIfBound()
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
-        statusMessage = "Undo"
+        statusMessage = "Widerrufen"
     }
 
     func redo() {
@@ -530,7 +530,7 @@ final class AppModel {
         persistActiveKitIfBound()
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
-        statusMessage = "Redo"
+        statusMessage = "Wiederholen"
     }
 
     // MARK: - Library & Archive Bootstrap
@@ -566,7 +566,7 @@ final class AppModel {
         liveKit = starter
     }
 
-    func createNewKit(name: String = "New Kit") {
+    func createNewKit(name: String = "Neues Kit") {
         pushUndoSnapshot()
         let kit = RytmKit(name: name)
         let doc = KitDocument(kit: kit)
@@ -577,7 +577,7 @@ final class AppModel {
         if !projectA.rytmKits.contains(where: { $0.id == kit.id }) {
             projectA.rytmKits.append(kit)
         }
-        statusMessage = "Created \(kit.name)"
+        statusMessage = "\(kit.name) angelegt"
     }
 
     func duplicateActiveKit() {
@@ -591,14 +591,14 @@ final class AppModel {
         selectedKitDocID = doc.id
         liveKit = copy
         projectA.rytmKits.append(copy)
-        statusMessage = "Duplicated \(copy.name)"
+        statusMessage = "\(copy.name) dupliziert"
     }
 
     func loadKitDocument(_ doc: KitDocument) {
-        if selectedKitDocID != doc.id { keepVersion(kit: liveKit, reason: "Before loading another Kit") }
+        if selectedKitDocID != doc.id { keepVersion(kit: liveKit, reason: "Vor dem Laden eines anderen Kits") }
         selectedKitDocID = doc.id
         liveKit = doc.decodedKit
-        statusMessage = "Loaded Kit: \(liveKit.name)"
+        statusMessage = "Kit geladen: \(liveKit.name)"
     }
 
     func deleteKitDocument(_ doc: KitDocument) {
@@ -745,7 +745,7 @@ final class AppModel {
         pushUndoSnapshot()
         if rigMode == .analogFour {
             liveA4Kit = A4Generator.applyFlavor(selectedA4Flavor, to: liveA4Kit, root: musicalRoot, limitResonance: limitFilterResonance)
-            statusMessage = "Rolled A4 \(selectedA4Flavor.rawValue) in \(musicalRoot.label) \(musicalScale.rawValue)"
+            statusMessage = "A4 \(selectedA4Flavor.rawValue) in \(musicalRoot.label) \(musicalScale.rawValue) gewürfelt"
             return
         }
         liveKit = GeneratorEngine.applyFlavor(
@@ -758,7 +758,7 @@ final class AppModel {
             liveA4Kit = A4Generator.applyFlavor(selectedA4Flavor, to: liveA4Kit, root: musicalRoot, limitResonance: limitFilterResonance)
         }
         persistActiveKitIfBound()
-        statusMessage = "Rolled \(selectedFlavor.rawValue) Flavor"
+        statusMessage = "Flavor \(selectedFlavor.rawValue) gewürfelt"
     }
 
     func rollA4Flavor(_ flavor: A4Flavor? = nil) {
@@ -768,7 +768,7 @@ final class AppModel {
         for t in 0..<4 {
             A4Generator.generateScaleSequence(for: &liveA4Pattern.tracks[t], root: musicalRoot, scale: musicalScale, density: t == 0 ? 6 : 4)
         }
-        statusMessage = "Generated A4 \(selectedA4Flavor.rawValue) (\(musicalRoot.label) \(musicalScale.rawValue))"
+        statusMessage = "A4 \(selectedA4Flavor.rawValue) erzeugt (\(musicalRoot.label) \(musicalScale.rawValue))"
     }
 
     // MARK: - Snapshots & Morphing
@@ -778,7 +778,7 @@ final class AppModel {
         var copy = liveKit
         copy.name = "\(liveKit.name) [K\(slot + 1)]"
         liveBank.slots[slot] = copy
-        statusMessage = "Saved Snapshot K\(slot + 1)"
+        statusMessage = "Snapshot K\(slot + 1) gespeichert"
     }
 
     func recallSnapshot(slot: Int) {
@@ -786,7 +786,7 @@ final class AppModel {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.morph(from: stored, to: stored, amount: 0, base: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Loaded Snapshot K\(slot + 1)"
+        statusMessage = "Snapshot K\(slot + 1) geladen"
     }
 
     func scrubMorph(to position: Double) {
@@ -815,7 +815,7 @@ final class AppModel {
                 a4Pattern: liveA4Pattern,
                 a4KitID: liveA4Kit.id
             )
-            statusMessage = "Saved Live Rig → \(projectA.name) [\(ProjectSlotItem.slotCode(for: idx))]"
+            statusMessage = "Live-Rig gespeichert → \(projectA.name) [\(ProjectSlotItem.slotCode(for: idx))]"
         } else {
             if !projectB.rytmKits.contains(where: { $0.id == liveKit.id }) {
                 projectB.rytmKits.append(liveKit)
@@ -830,7 +830,7 @@ final class AppModel {
                 a4Pattern: liveA4Pattern,
                 a4KitID: liveA4Kit.id
             )
-            statusMessage = "Saved Live Rig → \(projectB.name) [\(ProjectSlotItem.slotCode(for: idx))]"
+            statusMessage = "Live-Rig gespeichert → \(projectB.name) [\(ProjectSlotItem.slotCode(for: idx))]"
         }
     }
 
@@ -839,7 +839,7 @@ final class AppModel {
         guard proj.slots.indices.contains(slotIndex) else { return }
         let slot = proj.slots[slotIndex]
         guard !slot.isEmpty else {
-            statusMessage = "Slot \(slot.code) is empty"
+            statusMessage = "Platz \(slot.code) ist leer"
             return
         }
         pushUndoSnapshot()
@@ -849,7 +849,7 @@ final class AppModel {
         if let ak = proj.a4Kit(for: slot) { liveA4Kit = ak }
         musicalRoot = proj.musicalRoot
         musicalScale = proj.musicalScale
-        statusMessage = "Loaded \(proj.name) [\(slot.code)] (Rytm + A4)"
+        statusMessage = "\(proj.name) [\(slot.code)] geladen (Rytm + A4)"
     }
 
     func transferProjectSlotAtoB(move: Bool = false) {
@@ -860,7 +860,7 @@ final class AppModel {
             destIndex: selectedSlotB,
             move: move
         )
-        statusMessage = "\(move ? "Moved" : "Copied") \(ProjectSlotItem.slotCode(for: selectedSlotA)) + Linked Kits → \(projectB.name) [\(ProjectSlotItem.slotCode(for: selectedSlotB))]"
+        statusMessage = "\(move ? "Verschoben" : "Kopiert"): \(ProjectSlotItem.slotCode(for: selectedSlotA)) + verknüpfte Kits → \(projectB.name) [\(ProjectSlotItem.slotCode(for: selectedSlotB))]"
     }
 
     func transferProjectSlotBtoA(move: Bool = false) {
@@ -871,7 +871,7 @@ final class AppModel {
             destIndex: selectedSlotA,
             move: move
         )
-        statusMessage = "\(move ? "Moved" : "Copied") \(ProjectSlotItem.slotCode(for: selectedSlotB)) + Linked Kits → \(projectA.name) [\(ProjectSlotItem.slotCode(for: selectedSlotA))]"
+        statusMessage = "\(move ? "Verschoben" : "Kopiert"): \(ProjectSlotItem.slotCode(for: selectedSlotB)) + verknüpfte Kits → \(projectA.name) [\(ProjectSlotItem.slotCode(for: selectedSlotA))]"
     }
 
     // MARK: - Pattern, Euclidean, Grooves & Humanize
@@ -905,13 +905,13 @@ final class AppModel {
         for t in 0..<4 {
             A4Generator.generateScaleSequence(for: &liveA4Pattern.tracks[t], root: musicalRoot, scale: musicalScale, density: t == 0 ? 6 : 3)
         }
-        statusMessage = "Generated \(selectedGroove.displayName) (\(Int(livePattern.bpm)) BPM)"
+        statusMessage = "\(selectedGroove.displayName) erzeugt (\(Int(livePattern.bpm)) BPM)"
     }
 
     func humanizePattern() {
         pushUndoSnapshot()
         livePattern = GeneratorEngine.applyDillaHumanize(to: livePattern)
-        statusMessage = "Applied Dilla Humanize"
+        statusMessage = "Dilla-Humanize angewendet"
     }
 
     /// The Tracks a Pattern edit works on: the selected one, or all of them with ALL on.
@@ -927,7 +927,7 @@ final class AppModel {
     /// Every Pattern change goes through here, so each one can be undone.
     func replacePattern(_ next: RytmPattern, _ name: String) {
         guard next != livePattern else {
-            statusMessage = "\(name): nothing to change (empty or locked)"
+            statusMessage = "\(name): nichts zu ändern (leer oder gesperrt)"
             return
         }
         pushUndoSnapshot()
@@ -939,13 +939,13 @@ final class AppModel {
         let from = selectedTrackNumber - 1
         let next = PatternTools.swapTracks(from, from + delta, in: livePattern)
         guard next != livePattern else { return }
-        replacePattern(next, "Move Track")
+        replacePattern(next, "Spur verschieben")
         selectedTrackNumber += delta
     }
 
     func fillPatternSnapshots() {
         patternSnapshots = PatternTools.variations(of: livePattern)
-        statusMessage = "Filled P1–P12 with variations"
+        statusMessage = "P1–P12 mit Variationen gefüllt"
     }
 
     /// Project A slots that `storePatternSnapshots` would overwrite.
@@ -965,19 +965,19 @@ final class AppModel {
             )
             stored += 1
         }
-        statusMessage = "Stored \(stored) Patterns in Project A, Bank \(["A", "B", "C", "D", "E", "F", "G", "H"][bank])"
+        statusMessage = "\(stored) Patterns in Projekt A, Bank \(["A", "B", "C", "D", "E", "F", "G", "H"][bank]) gespeichert"
     }
 
     /// Loads only the Pattern of a Project A slot. The Kit stays.
     func loadPattern(fromSlot index: Int) {
         guard projectA.slots.indices.contains(index), let pattern = projectA.slots[index].rytmPattern else {
-            statusMessage = "Slot \(ProjectSlotItem.slotCode(for: index)) has no Pattern"
+            statusMessage = "Platz \(ProjectSlotItem.slotCode(for: index)) hat kein Pattern"
             return
         }
         selectedSlotA = index
         pushUndoSnapshot()
         livePattern = pattern
-        statusMessage = "Loaded Pattern \(ProjectSlotItem.slotCode(for: index))"
+        statusMessage = "Pattern \(ProjectSlotItem.slotCode(for: index)) geladen"
     }
 
     // MARK: - Scenes, Performances & Triple XY Pads
@@ -985,7 +985,7 @@ final class AppModel {
     /// Every Scene and Performance edit goes through here, so each one can be undone.
     func replaceKit(_ next: RytmKit, _ name: String) {
         guard next != liveKit else {
-            statusMessage = "\(name): nothing to change (empty or locked)"
+            statusMessage = "\(name): nichts zu ändern (leer oder gesperrt)"
             return
         }
         pushUndoSnapshot()
@@ -1008,19 +1008,19 @@ final class AppModel {
     /// Loads only the Kit of a Project A slot. The Pattern stays.
     func loadKit(fromSlot index: Int) {
         guard projectA.slots.indices.contains(index), let kit = projectA.rytmKit(for: projectA.slots[index]) else {
-            statusMessage = "Slot \(ProjectSlotItem.slotCode(for: index)) has no Kit"
+            statusMessage = "Platz \(ProjectSlotItem.slotCode(for: index)) hat kein Kit"
             return
         }
         pushUndoSnapshot()
         liveKit = kit
-        statusMessage = "Loaded Kit \(kit.name)"
+        statusMessage = "Kit \(kit.name) geladen"
     }
 
     /// Jumps to another filled slot of Project A.
     func playRandomSlot() {
         let filled = projectA.slots.indices.filter { !projectA.slots[$0].isEmpty && $0 != selectedSlotA }
         guard let next = filled.randomElement() else {
-            statusMessage = "Project A has no other filled slot"
+            statusMessage = "Projekt A hat keinen weiteren belegten Platz"
             return
         }
         selectedSlotA = next
@@ -1096,7 +1096,7 @@ final class AppModel {
         guard from != to, added != liveKit else { return }
         let next = MacroTools.remove(entry.id, from: side, pad: from, in: added)
         guard next != added else { return }
-        replaceKit(next, "Move Entry")
+        replaceKit(next, "Eintrag verschieben")
         if let moved = MacroTools.entries(of: side, pad: to, in: liveKit).last { selectMacroEntry(side, to, moved.id) }
     }
 
@@ -1104,21 +1104,21 @@ final class AppModel {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.randomizeScenes(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Randomized unlocked Scenes"
+        statusMessage = "Offene Scenes gewürfelt"
     }
 
     func randomizePerformances() {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.randomizePerformances(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Randomized unlocked Performances"
+        statusMessage = "Offene Performances gewürfelt"
     }
 
     func commitPerformancesToKit() {
         pushUndoSnapshot()
         liveKit = GeneratorEngine.commitPerformances(in: liveKit)
         persistActiveKitIfBound()
-        statusMessage = "Committed Performance offsets to Kit"
+        statusMessage = "Performance-Werte ins Kit übernommen"
     }
 
     func applyXYFilter(x: Double, y: Double) {

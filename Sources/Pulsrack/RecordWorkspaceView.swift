@@ -15,11 +15,11 @@ struct RecordWorkspaceView: View {
             Group {
                 if recorder.lanes.isEmpty {
                     ContentUnavailableView {
-                        Label("No Audio Input", systemImage: "mic.slash")
+                        Label("Kein Audio-Eingang", systemImage: "mic.slash")
                     } description: {
-                        Text("Connect the Rytm by USB, then search again. Single tracks need Overbridge; without it the Rytm offers a stereo input.")
+                        Text("Verbinde den Rytm per USB und suche erneut. Einzelspuren brauchen Overbridge; ohne gibt es nur einen Stereo-Eingang.")
                     } actions: {
-                        Button("Search Again") { recorder.refresh() }.buttonStyle(.borderedProminent)
+                        Button("Erneut suchen") { recorder.refresh() }.buttonStyle(.borderedProminent)
                     }
                 } else {
                     tracks(recorder)
@@ -47,7 +47,7 @@ struct RecordWorkspaceView: View {
                 Button {
                     model.toggleRecording()
                 } label: {
-                    Label(recorder.isRecording ? "Stop" : "Record", systemImage: recorder.isRecording ? "stop.fill" : "record.circle")
+                    Label(recorder.isRecording ? "Stopp" : "Aufnahme", systemImage: recorder.isRecording ? "stop.fill" : "record.circle")
                         .frame(width: 96)
                 }
                 .buttonStyle(.borderedProminent)
@@ -64,31 +64,31 @@ struct RecordWorkspaceView: View {
 
                 Spacer(minLength: Space.sm)
 
-                Picker("Input", selection: Binding(get: { recorder.deviceID ?? 0 }, set: { recorder.select($0) })) {
+                Picker("Eingang", selection: Binding(get: { recorder.deviceID ?? 0 }, set: { recorder.select($0) })) {
                     ForEach(recorder.devices) { Text("\($0.name) (\($0.channelNames.count) ch)").tag($0.id) }
                 }
                 .frame(maxWidth: 320)
                 .disabled(recorder.isRecording)
-                Button("Search Again", systemImage: "arrow.clockwise") { recorder.refresh() }
+                Button("Erneut suchen", systemImage: "arrow.clockwise") { recorder.refresh() }
                     .labelStyle(.iconOnly)
-                    .help("Look for audio inputs again")
+                    .help("Erneut nach Audio-Eingängen suchen")
                     .disabled(recorder.isRecording)
             }
             HStack(spacing: Space.lg) {
-                Toggle("Record MIDI", isOn: $recorder.includeMIDI)
-                    .help("Notes and controllers from the MIDI input chosen in Settings go into MIDI.mid")
-                Toggle("Start and stop the Rytm", isOn: $recorder.drivesSequencer)
-                    .help("Sends MIDI Start and Stop. The Rytm must have transport receive switched on.")
+                Toggle("MIDI aufnehmen", isOn: $recorder.includeMIDI)
+                    .help("Noten und Regler vom MIDI-Eingang aus den Einstellungen landen in MIDI.mid")
+                Toggle("Rytm starten und stoppen", isOn: $recorder.drivesSequencer)
+                    .help("Sendet MIDI Start und Stop. Am Rytm muss Transport-Empfang eingeschaltet sein.")
                 Spacer(minLength: Space.sm)
-                Button(recorder.isMonitoring ? "Meters Off" : "Meters On") {
+                Button(recorder.isMonitoring ? "Meter aus" : "Meter an") {
                     if recorder.isMonitoring { recorder.stopMonitoring() } else { Task { await recorder.startMonitoring() } }
                 }
                 .disabled(recorder.isRecording || recorder.lanes.isEmpty)
-                Button("Arm All") { for i in recorder.lanes.indices { recorder.lanes[i].isArmed = true } }
+                Button("Alle scharf") { for i in recorder.lanes.indices { recorder.lanes[i].isArmed = true } }
                     .disabled(recorder.isRecording)
-                Button("Disarm All") { for i in recorder.lanes.indices { recorder.lanes[i].isArmed = false } }
+                Button("Alle aus") { for i in recorder.lanes.indices { recorder.lanes[i].isArmed = false } }
                     .disabled(recorder.isRecording)
-                Button("Show Recordings") { recorder.revealTakes() }
+                Button("Aufnahmen zeigen") { recorder.revealTakes() }
             }
             .toggleStyle(.checkbox)
             .disabled(false)
@@ -99,7 +99,7 @@ struct RecordWorkspaceView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let device = recorder.device, device.channelNames.count <= 2, device.name.localizedCaseInsensitiveContains("rytm") {
-                Label("Only a stereo input. For single tracks, set the Rytm's USB configuration to Overbridge and start Overbridge.",
+                Label("Nur ein Stereo-Eingang. Für Einzelspuren stell die USB-Konfiguration des Rytm auf Overbridge und starte Overbridge.",
                       systemImage: "info.circle")
                     .font(.studio)
                     .foregroundStyle(.secondary)
@@ -138,11 +138,11 @@ struct RecordWorkspaceView: View {
             }
             .buttonStyle(.plain)
             .disabled(recorder.isRecording)
-            .accessibilityLabel("Arm \(lane.name)")
+            .accessibilityLabel("\(lane.name) scharf schalten")
             .accessibilityAddTraits(lane.isArmed ? .isSelected : [])
 
             VStack(alignment: .leading, spacing: 0) {
-                TextField("Track name", text: Binding(get: { lane.name }, set: { recorder.lanes[index].name = $0 }))
+                TextField("Spurname", text: Binding(get: { lane.name }, set: { recorder.lanes[index].name = $0 }))
                     .textFieldStyle(.plain)
                     .font(.studio.weight(.semibold))
                     .disabled(recorder.isRecording)
@@ -171,7 +171,7 @@ struct RecordWorkspaceView: View {
             let color = db > -1 ? StudioSurface.red : db > -12 ? StudioSurface.amber : StudioSurface.green
             context.fill(Path(CGRect(x: 0, y: 0, width: size.width * share, height: size.height)), with: .color(color))
         }
-        .accessibilityLabel("Level")
+        .accessibilityLabel("Pegel")
         .accessibilityValue(db <= -60 ? "silent" : "\(Int(db)) decibels")
     }
 
@@ -201,7 +201,7 @@ struct RecordWorkspaceView: View {
             Image(systemName: "pianokeys").frame(width: 24, height: 24).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 0) {
                 Text(model.midiTrackName(channel)).font(.studio.weight(.semibold))
-                Text("MIDI \(channel + 1) · \(notes.count) notes").font(.studioSmall).foregroundStyle(.secondary)
+                Text("MIDI \(channel + 1) · \(notes.count) Noten").font(.studioSmall).foregroundStyle(.secondary)
             }
             .frame(width: 248, alignment: .leading)
             Canvas { context, size in
@@ -227,7 +227,7 @@ extension AppModel {
         let base = Int(midiProfile.trackBaseChannel)
         let index = channel - base
         if liveKit.tracks.indices.contains(index) { return "\(index + 1) \(liveKit.tracks[index].role.code)" }
-        return channel == Int(midiProfile.fxChannel) ? "FX" : "Channel \(channel + 1)"
+        return channel == Int(midiProfile.fxChannel) ? "FX" : "Kanal \(channel + 1)"
     }
 
     func toggleRecording() {

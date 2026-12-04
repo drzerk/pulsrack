@@ -20,18 +20,18 @@ struct TopBar: View {
             .popover(isPresented: $showKitPopover, arrowEdge: .bottom) { kitLibraryPopover }
 
             ControlGroup {
-                Button("Get Kit") { model.requestKitFromRytmWorkbuffer() }
-                    .help("Read the Kit in the Rytm's working memory (⇧⌘G)")
-                Button("Send Kit") { model.pushKitToRytmWorkbuffer() }
-                    .help("Write this Kit to the Rytm's working memory. Its Kit is backed up first (⇧⌘P)")
+                Button("Kit holen") { model.requestKitFromRytmWorkbuffer() }
+                    .help("Das Kit im Arbeitsspeicher des Rytm lesen (⇧⌘G)")
+                Button("Kit senden") { model.pushKitToRytmWorkbuffer() }
+                    .help("Dieses Kit in den Arbeitsspeicher des Rytm schreiben. Sein Kit wird vorher gesichert (⇧⌘P)")
             }
             .fixedSize()
             .disabled(model.isSysExBusy)
             ControlGroup {
-                Button("Get Pattern") { model.requestPatternFromRytmWorkbuffer() }
-                    .help("Read the Pattern in the Rytm's working memory")
-                Button("Send Pattern") { model.pushPatternToRytmWorkbuffer() }
-                    .help("Write this Pattern to the Rytm's working memory. Its Pattern is backed up first")
+                Button("Pattern holen") { model.requestPatternFromRytmWorkbuffer() }
+                    .help("Das Pattern im Arbeitsspeicher des Rytm lesen")
+                Button("Pattern senden") { model.pushPatternToRytmWorkbuffer() }
+                    .help("Dieses Pattern in den Arbeitsspeicher des Rytm schreiben. Sein Pattern wird vorher gesichert")
             }
             .fixedSize()
             .disabled(model.isSysExBusy)
@@ -43,19 +43,19 @@ struct TopBar: View {
                 .frame(maxWidth: .infinity)
                 .help(model.statusMessage)
 
-            Picker("Rig", selection: $model.rigMode) {
-                ForEach(RigMode.allCases) { Text($0.rawValue).tag($0) }
+            Picker("Gerät", selection: $model.rigMode) {
+                ForEach(RigMode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
 
-            Menu("\(model.musicalRoot.label) \(model.musicalScale.rawValue)") {
-                Picker("Root Note", selection: $model.musicalRoot) {
+            Menu("\(model.musicalRoot.label) \(model.musicalScale.title)") {
+                Picker("Grundton", selection: $model.musicalRoot) {
                     ForEach(MusicalRoot.allCases) { Text($0.label).tag($0) }
                 }
-                Picker("Scale", selection: $model.musicalScale) {
-                    ForEach(MusicalScale.allCases) { Text($0.rawValue).tag($0) }
+                Picker("Tonleiter", selection: $model.musicalScale) {
+                    ForEach(MusicalScale.allCases) { Text($0.title).tag($0) }
                 }
             }
             .fixedSize()
@@ -72,11 +72,11 @@ struct TopBar: View {
     private var kitLibraryPopover: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack {
-                Text("Kit Library (\(kitDocs.count))")
+                Text("Kit-Bibliothek (\(kitDocs.count))")
                     .font(.headline)
                 Spacer()
-                Button("New") { model.createNewKit() }.controlSize(.small)
-                Button("Import…") { FilePanels.openImportPanel(into: model) }.controlSize(.small)
+                Button("Neu") { model.createNewKit() }.controlSize(.small)
+                Button("Importieren…") { FilePanels.openImportPanel(into: model) }.controlSize(.small)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
@@ -152,11 +152,11 @@ struct SnapshotStrip: View {
                     if usePatternSnapshots {
                         if NSEvent.modifierFlags.contains(.option) || model.patternSnapshots[idx] == nil {
                             model.patternSnapshots[idx] = model.livePattern
-                            model.statusMessage = "Saved Pattern P\(idx + 1)"
+                            model.statusMessage = "Pattern P\(idx + 1) gespeichert"
                         } else if let p = model.patternSnapshots[idx] {
                             model.pushUndoSnapshot()
                             model.livePattern = p
-                            model.statusMessage = "Loaded Pattern P\(idx + 1)"
+                            model.statusMessage = "Pattern P\(idx + 1) geladen"
                         }
                     } else {
                         if NSEvent.modifierFlags.contains(.option) || model.liveBank.slots[idx] == nil {
@@ -181,17 +181,21 @@ struct SnapshotStrip: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("\(prefix)\(idx + 1) — Click to recall, Option-click to store current \(usePatternSnapshots ? "Pattern" : "Kit")")
+                .help("\(prefix)\(idx + 1) — Klick ruft ab, Option-Klick speichert \(usePatternSnapshots ? "das Pattern" : "das Kit")")
             }
 
-            Button("UNDO") { model.undo() }
+            Button("Widerrufen", systemImage: "arrow.uturn.backward") { model.undo() }
+                .labelStyle(.iconOnly)
+                .help("Widerrufen (⌘Z)")
                 .font(.studioSmall.weight(.heavy))
                 .foregroundStyle(model.canUndo ? StudioSurface.amber : .secondary.opacity(0.4))
                 .frame(width: 48, height: 28)
                 .buttonStyle(.plain)
                 .disabled(!model.canUndo)
 
-            Button("REDO") { model.redo() }
+            Button("Wiederholen", systemImage: "arrow.uturn.forward") { model.redo() }
+                .labelStyle(.iconOnly)
+                .help("Wiederholen (⇧⌘Z)")
                 .font(.studioSmall.weight(.heavy))
                 .foregroundStyle(model.canRedo ? StudioSurface.amber : .secondary.opacity(0.4))
                 .frame(width: 48, height: 28)
@@ -227,7 +231,7 @@ struct AICoPilotDrawerView: View {
                     .font(.studio.weight(.heavy))
                     .foregroundStyle(StudioSurface.violet)
                 Spacer()
-                Picker("Backend", selection: Binding(
+                Picker("Dienst", selection: Binding(
                     get: { ai.provider },
                     set: { ai.switchProvider($0) }
                 )) {
@@ -240,13 +244,13 @@ struct AICoPilotDrawerView: View {
                 .frame(width: 144)
             }
 
-            TextField("Model (\(ai.provider.defaultModel))", text: $ai.modelName)
+            TextField("Modell (\(ai.provider.defaultModel))", text: $ai.modelName)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
                 .font(.studio.monospaced())
 
             if ai.provider != .ollama {
-                SecureField("API Key (optional — Offline-Engine aktiv)", text: $ai.apiKey)
+                SecureField("API-Key (optional — Offline-Engine aktiv)", text: $ai.apiKey)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .font(.studio)
@@ -276,7 +280,7 @@ struct AICoPilotDrawerView: View {
                 VStack(alignment: .leading, spacing: Space.sm) {
                     ForEach(ai.messages) { turn in
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            Text(turn.role == .user ? "YOU" : "CONDUCTOR")
+                            Text(turn.role == .user ? "DU" : "DIRIGENT")
                                 .font(.system(size: 11, weight: .heavy))
                                 .foregroundStyle(turn.role == .user ? StudioSurface.cyan : StudioSurface.violet)
 

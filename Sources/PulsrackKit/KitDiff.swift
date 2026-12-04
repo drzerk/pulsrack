@@ -32,31 +32,31 @@ public enum KitDiff {
         }
         for (a, b) in zip(old.tracks, new.tracks) {
             let track = b.trackNumber
-            add(track, "Sound", "Machine", a.machine.name, b.machine.name)
+            add(track, "Sound", "Maschine", a.machine.name, b.machine.name)
             add(track, "Sound", "Name", a.sound.name, b.sound.name)
-            add(track, "Track", "Level", "\(a.level)", "\(b.level)")
+            add(track, "Spur", "Pegel", "\(a.level)", "\(b.level)")
             // Another machine has other synth knobs; the machine line says it.
             for kind in soundPages where !(kind == .synth && a.machineID != b.machineID) {
                 compare(track, a.sound.page(for: kind), b.sound.page(for: kind), machines: (a.machine, b.machine))
             }
-            if a.retrig != b.retrig { add(track, "Track", "Retrig", "before", "changed") }
+            if a.retrig != b.retrig { add(track, "Spur", "Retrig", "vorher", "geändert") }
             if a.velocityMods.map({ [$0.destinationCode, $0.amount] }) != b.velocityMods.map({ [$0.destinationCode, $0.amount] }) {
-                add(track, "Mod", "Velocity", "before", "changed")
+                add(track, "Mod", "Velocity", "vorher", "geändert")
             }
             if a.aftertouchMods.map({ [$0.destinationCode, $0.amount] }) != b.aftertouchMods.map({ [$0.destinationCode, $0.amount] }) {
-                add(track, "Mod", "Aftertouch", "before", "changed")
+                add(track, "Mod", "Aftertouch", "vorher", "geändert")
             }
         }
-        add(13, "Effects", "Level", "\(old.mfx.level)", "\(new.mfx.level)")
+        add(13, "Effekte", "Pegel", "\(old.mfx.level)", "\(new.mfx.level)")
         for kind in RytmPageKind.allCases {
             compare(13, old.mfx.page(for: kind), new.mfx.page(for: kind), machines: (nil, nil))
         }
         func macros(_ entries: [[RytmMacroEntry]]) -> [[[Int]]] { entries.map { $0.map { [$0.trackIndex, $0.destinationCode, $0.value] } } }
         for (index, pair) in zip(macros(old.scenes.map(\.entries)), macros(new.scenes.map(\.entries))).enumerated() where pair.0 != pair.1 {
-            add(0, "Scenes", "Scene \(index + 1)", "\(pair.0.count) values", "\(pair.1.count) values, changed")
+            add(0, "Scenes", "Scene \(index + 1)", "\(pair.0.count) Werte", "\(pair.1.count) Werte, geändert")
         }
         for (index, pair) in zip(macros(old.performances.map(\.entries)), macros(new.performances.map(\.entries))).enumerated() where pair.0 != pair.1 {
-            add(0, "Performances", "Perf \(index + 1)", "\(pair.0.count) values", "\(pair.1.count) values, changed")
+            add(0, "Performances", "Perf \(index + 1)", "\(pair.0.count) Werte", "\(pair.1.count) Werte, geändert")
         }
         return out
     }
@@ -67,8 +67,8 @@ public enum KitDiff {
         if old.bpm != new.bpm { out.append(Change(track: 0, area: "Pattern", name: "Tempo", before: "\(old.bpm)", after: "\(new.bpm)")) }
         for (a, b) in zip(old.tracks, new.tracks) where a != b {
             func trigs(_ track: RytmTrackSequence) -> Int { track.steps.prefix(track.length).filter(\.isEnabled).count }
-            out.append(Change(track: b.trackNumber, area: "Steps", name: "Track \(b.trackNumber)",
-                              before: "\(trigs(a)) trigs / \(a.length)", after: "\(trigs(b)) trigs / \(b.length)"))
+            out.append(Change(track: b.trackNumber, area: "Steps", name: "Spur \(b.trackNumber)",
+                              before: "\(trigs(a)) Trigs / \(a.length)", after: "\(trigs(b)) Trigs / \(b.length)"))
         }
         return out
     }

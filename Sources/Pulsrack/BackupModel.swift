@@ -43,7 +43,7 @@ extension AppModel {
 
     var libraryBackupFolder: URL {
         Store.url.deletingLastPathComponent()
-            .appending(path: Store.isOverridden ? "Pulsrack-test-library-backups" : "Library Backups", directoryHint: .isDirectory)
+            .appending(path: Store.isOverridden ? "Pulsrack-test-library-backups" : "Bibliotheks-Sicherungen", directoryHint: .isDirectory)
     }
 
     func makeBackup() throws -> LibraryBackup {
@@ -92,7 +92,7 @@ extension AppModel {
             if let last = backupFiles().first, let before = try? Self.readBackup(last.url), now.holdsTheSame(as: before) { return }
             try writeBackup()
         } catch {
-            statusMessage = "Automatic backup failed: \(error.localizedDescription)"
+            statusMessage = "Automatische Sicherung fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 
@@ -100,7 +100,7 @@ extension AppModel {
     func restoreBackup(_ url: URL) {
         let backup: LibraryBackup
         do { backup = try Self.readBackup(url) } catch {
-            statusMessage = "This backup cannot be read. Nothing changed."
+            statusMessage = "Diese Sicherung ist nicht lesbar. Nichts geändert."
             return
         }
         let context = container.mainContext
@@ -153,7 +153,7 @@ extension AppModel {
             context.insert(doc); added += 1
         }
         saveLibrary()
-        statusMessage = added == 0 ? "Everything in this backup is already in the library." : "Restored \(added) items from the backup"
+        statusMessage = added == 0 ? "Alles aus dieser Sicherung ist schon in der Bibliothek." : "\(added) Einträge aus der Sicherung wiederhergestellt"
     }
 }
 
@@ -164,36 +164,36 @@ struct BackupSettings: View {
 
     var body: some View {
         Section {
-            Text("Pulsrack backs up the library and the session when it starts and when you quit, if something changed. The last \(AppModel.backupsKept) are kept.")
+            Text("Pulsrack sichert Bibliothek und Sitzung beim Start und beim Beenden, wenn sich etwas geändert hat. Die letzten \(AppModel.backupsKept) bleiben erhalten.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Picker("Backup", selection: $chosen) {
-                if files.isEmpty { Text("None yet").tag(URL?.none) }
+            Picker("Sicherung", selection: $chosen) {
+                if files.isEmpty { Text("Noch keine").tag(URL?.none) }
                 ForEach(files) { file in
                     Text("\(file.date.formatted(date: .abbreviated, time: .shortened)) · \(file.size.formatted(.byteCount(style: .file)))")
                         .tag(URL?.some(file.url))
                 }
             }
             HStack {
-                Button("Back Up Now") {
-                    do { try model.writeBackup(); model.statusMessage = "Library backed up" } catch { model.statusMessage = "Backup failed: \(error.localizedDescription)" }
+                Button("Jetzt sichern") {
+                    do { try model.writeBackup(); model.statusMessage = "Bibliothek gesichert" } catch { model.statusMessage = "Sicherung fehlgeschlagen: \(error.localizedDescription)" }
                     reload()
                 }
-                Button("Restore") { if let chosen { model.restoreBackup(chosen) } }
+                Button("Wiederherstellen") { if let chosen { model.restoreBackup(chosen) } }
                     .disabled(chosen == nil)
-                    .help("Adds what is missing. Nothing in the library is removed or overwritten.")
-                Button("Show in Finder") {
+                    .help("Ergänzt, was fehlt. Nichts in der Bibliothek wird entfernt oder überschrieben.")
+                Button("Im Finder zeigen") {
                     try? FileManager.default.createDirectory(at: model.libraryBackupFolder, withIntermediateDirectories: true)
                     NSWorkspace.shared.activateFileViewerSelecting([chosen ?? model.libraryBackupFolder])
                 }
-                Button("Restore from File…") {
+                Button("Aus Datei wiederherstellen…") {
                     let panel = NSOpenPanel()
-                    panel.title = "Restore a Pulsrack Backup"
+                    panel.title = "Pulsrack-Sicherung wiederherstellen"
                     if panel.runModal() == .OK, let url = panel.url { model.restoreBackup(url) }
                 }
             }
         } header: {
-            Text("Library Backups")
+            Text("Bibliotheks-Sicherungen")
         } footer: {
             Text(model.statusMessage)
         }

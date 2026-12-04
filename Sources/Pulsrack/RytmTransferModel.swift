@@ -19,7 +19,7 @@ extension AppModel {
 
     var canTransfer: Bool {
         guard midiProfile.selectedOutputID != nil, midiProfile.selectedInputID != nil else {
-            statusMessage = "Choose the Rytm as MIDI input and output in Settings (⌘,)"
+            statusMessage = "Wähle den Rytm in den Einstellungen als MIDI-Eingang und -Ausgang (⌘,)"
             return false
         }
         return !isSysExBusy
@@ -28,11 +28,11 @@ extension AppModel {
     private func receive(_ object: ElektronSysEx.Object) {
         guard canTransfer else { return }
         isSysExBusy = true
-        statusMessage = "Getting the \(object.title) from the Rytm…"
+        statusMessage = "\(object.title) wird vom Rytm geholt…"
         Task {
             defer { isSysExBusy = false }
             guard let dump = await fetchWorking(object) else {
-                statusMessage = "No answer from the Rytm. \(object.title) unchanged."
+                statusMessage = "Keine Antwort vom Rytm. \(object.title) unverändert."
                 return
             }
             load(dump)
@@ -43,13 +43,13 @@ extension AppModel {
     private func send(_ object: ElektronSysEx.Object) {
         guard canTransfer else { return }
         isSysExBusy = true
-        statusMessage = "Reading the \(object.title) on the Rytm first…"
-        keepVersions(reason: "Before sending")
+        statusMessage = "\(object.title) wird zuerst am Rytm gelesen…"
+        keepVersions(reason: "Vor dem Senden")
         let kit = liveKit, pattern = livePattern
         Task {
             defer { isSysExBusy = false }
             guard let current = await fetchWorking(object) else {
-                statusMessage = "No answer from the Rytm. Nothing sent."
+                statusMessage = "Keine Antwort vom Rytm. Nichts gesendet."
                 return
             }
             do {
@@ -67,24 +67,24 @@ extension AppModel {
                     return
                 }
                 guard next.raw != current.raw else {
-                    statusMessage = "The Rytm already has this \(object.title)."
+                    statusMessage = "Der Rytm hat \(object.title) schon in diesem Stand."
                     return
                 }
                 let sent = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(next), to: midiProfile.selectedOutputID,
                                                                   pacingMs: midiProfile.sysexPacingMs)
                 statusMessage = sent
-                    ? "Sent the \(object.title) to the Rytm's working memory. The previous one is in Backups."
-                    : "The \(object.title) could not be sent."
+                    ? "\(object.title) in den Arbeitsspeicher des Rytm gesendet. Der vorherige Stand liegt in „Backups“."
+                    : "\(object.title) konnte nicht gesendet werden."
             } catch RytmDevicePattern.Refusal.tooManyLocks(let needed) {
-                statusMessage = "This Pattern needs \(needed) P-lock lanes; the Rytm has 72. Nothing sent."
+                statusMessage = "Dieses Pattern braucht \(needed) P-Lock-Spuren; der Rytm hat 72. Nichts gesendet."
             } catch {
-                statusMessage = "Could not save the backup (\(error.localizedDescription)). Nothing sent."
+                statusMessage = "Sicherung fehlgeschlagen (\(error.localizedDescription)). Nichts gesendet."
             }
         }
     }
 
     func refuseFormat(_ object: ElektronSysEx.Object) {
-        statusMessage = "Pulsrack does not know this \(object.title) format (OS 1.50 to 1.72 work). Nothing sent."
+        statusMessage = "Pulsrack kennt dieses Format von \(object.title) nicht (OS 1.50 bis 1.72 gehen). Nichts gesendet."
     }
 
     func fetchWorking(_ object: ElektronSysEx.Object, number: UInt8 = 0) async -> ElektronSysEx.Dump? {
@@ -114,7 +114,7 @@ extension AppModel {
     /// The answer to a request, or a dump sent from the device's own menu.
     func handleReceivedSysEx(_ data: Data) {
         guard let dump = ElektronSysEx.parse(data) else {
-            statusMessage = "Received SysEx Pulsrack cannot read. Nothing changed."
+            statusMessage = "SysEx empfangen, das Pulsrack nicht lesen kann. Nichts geändert."
             return
         }
         if let pending = pendingDump {
@@ -131,27 +131,27 @@ extension AppModel {
         case .kit:
             guard let device = RytmDeviceKit(raw: dump.raw) else { return unreadable(dump.object) }
             deviceKit = dump
-            guard !liveKit.isLocked else { statusMessage = "The Kit is locked. Nothing changed."; return }
-            keepVersion(kit: liveKit, reason: "Before a Kit from the Rytm")
+            guard !liveKit.isLocked else { statusMessage = "Das Kit ist gesperrt. Nichts geändert."; return }
+            keepVersion(kit: liveKit, reason: "Vor einem Kit vom Rytm")
             pushUndoSnapshot()
             // A received Kit is new; it must not overwrite the library Kit that was open.
             selectedKitDocID = nil
             liveKit = device.kit()
-            statusMessage = "Received Kit '\(liveKit.name)' (\(device.formatName))"
+            statusMessage = "Kit „\(liveKit.name)“ empfangen (\(device.formatName))"
         case .pattern:
             guard let device = RytmDevicePattern(raw: dump.raw) else { return unreadable(dump.object) }
-            keepVersion(pattern: livePattern, reason: "Before a Pattern from the Rytm")
+            keepVersion(pattern: livePattern, reason: "Vor einem Pattern vom Rytm")
             pushUndoSnapshot()
-            livePattern = device.pattern(name: dump.isWorking ? "Rytm Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
-            statusMessage = "Received Pattern (\(device.formatName))"
+            livePattern = device.pattern(name: dump.isWorking ? "Rytm-Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
+            statusMessage = "Pattern empfangen (\(device.formatName))"
         case .sound:
             guard let sound = RytmDeviceSound(raw: dump.raw)?.poolSound(origin: "Rytm") else { return unreadable(dump.object) }
-            statusMessage = addSounds([sound]) == 1 ? "Received Sound '\(sound.name)' into the Sound Pool" : "The Sound Pool already has '\(sound.name)'"
+            statusMessage = addSounds([sound]) == 1 ? "Sound „\(sound.name)“ in den Sound-Pool übernommen" : "Der Sound-Pool hat „\(sound.name)“ schon"
         }
     }
 
     private func unreadable(_ object: ElektronSysEx.Object) {
-        statusMessage = "Pulsrack does not know this \(object.title) format. Nothing changed."
+        statusMessage = "Pulsrack kennt dieses Format von \(object.title) nicht. Nichts geändert."
     }
 
     private var backupFolder: URL {

@@ -245,7 +245,7 @@ struct RotaryEncoderView: View {
                 if lockDialsOnClick || NSEvent.modifierFlags.contains(.option) { onToggleLock() } else { onSelect() }
             }
         )
-        .help("\(parameter.name) (\(parameter.minValue)…\(parameter.maxValue)) — Drag, Shift-drag fine, Double-click reset, Option-click Lock")
+        .help("\(parameter.name) (\(parameter.minValue)…\(parameter.maxValue)) — Ziehen, mit Shift fein, Doppelklick setzt zurück, Option-Klick sperrt")
     }
 }
 

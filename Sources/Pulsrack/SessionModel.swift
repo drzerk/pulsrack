@@ -39,7 +39,7 @@ extension AppModel {
         do {
             try JSONEncoder().encode(sessionState).write(to: sessionURL, options: .atomic)
         } catch {
-            statusMessage = "Could not save the session: \(error.localizedDescription)"
+            statusMessage = "Sitzung konnte nicht gespeichert werden: \(error.localizedDescription)"
         }
     }
 
@@ -50,10 +50,10 @@ extension AppModel {
         guard let state = try? JSONDecoder().decode(SessionState.self, from: data) else {
             let aside = sessionURL.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
             try? FileManager.default.moveItem(at: sessionURL, to: aside)
-            statusMessage = "The last session could not be read. It was kept as \(aside.lastPathComponent)."
+            statusMessage = "Die letzte Sitzung war nicht lesbar. Sie liegt als \(aside.lastPathComponent) bereit."
             return false
         }
-        liveKit = state.kit
+        liveKit = state.kit.withoutPlaceholderMacros()
         livePattern = state.pattern
         liveA4Kit = state.a4Kit
         liveA4Pattern = state.a4Pattern
@@ -78,7 +78,7 @@ extension AppModel {
         restoreSession()
         backUpLibraryIfChanged()
         AppDelegate.onQuit = { [weak self] in
-            self?.keepVersions(reason: "Quit")
+            self?.keepVersions(reason: "Beenden")
             self?.saveSession()
             self?.rack.save()
             self?.backUpLibraryIfChanged()
@@ -86,7 +86,7 @@ extension AppModel {
         autosave = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                self?.keepVersions(reason: "Automatic")
+                self?.keepVersions(reason: "Automatisch")
                 self?.saveSession()
             }
         }

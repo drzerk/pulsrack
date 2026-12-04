@@ -108,7 +108,7 @@ final class PluginRack {
             if let unit = await load(ref) {
                 units[slot] = unit
                 store(ref, in: slot)
-                message = "\(component.name) on track \(slot.channel + 1)"
+                message = "\(component.name) auf Spur \(slot.channel + 1)"
             } else {
                 worked = false
             }
@@ -134,7 +134,7 @@ final class PluginRack {
             }
             return unit
         } catch {
-            message = "\(ref.name) cannot run here: \(error.localizedDescription)"
+            message = "\(ref.name) läuft hier nicht: \(error.localizedDescription)"
             return nil
         }
     }
@@ -233,15 +233,15 @@ final class PluginRack {
             posts[index] = post
         }
         guard !posts.isEmpty else {
-            message = "Give at least one track an instrument or an audio input."
+            message = "Gib mindestens einer Spur ein Instrument oder einen Audio-Eingang."
             return
         }
         do {
             try engine.start()
             isRunning = true
-            message = "Rack running: \(posts.count) tracks at \(Int(outputRate)) Hz"
+            message = "Rack läuft: \(posts.count) Spuren bei \(Int(outputRate)) Hz"
         } catch {
-            message = "Could not start audio output: \(error.localizedDescription)"
+            message = "Audio-Ausgabe startet nicht: \(error.localizedDescription)"
         }
     }
 
@@ -266,7 +266,7 @@ final class PluginRack {
 
     func stop() {
         pause()
-        message = "Rack stopped"
+        message = "Rack gestoppt"
         save()
     }
 
@@ -286,7 +286,7 @@ final class PluginRack {
                                     rytmChannel: channel.playsOnRytm ? midi.channel(forTrack: index + 1) : nil)
         }
         guard !voices.isEmpty else {
-            message = "Nothing to play: a track needs notes and an instrument, or “Play on Rytm”."
+            message = "Nichts zu spielen: Eine Spur braucht Noten und ein Instrument, oder „Auf dem Rytm spielen“."
             return
         }
         player.start(voices, bpm: pattern.bpm, destination: midi.selectedOutputID)
@@ -326,7 +326,7 @@ final class PluginRack {
             store(saved, in: slot)
         }
         do { try JSONEncoder().encode(channels).write(to: fileURL, options: .atomic) } catch {
-            message = "Could not save the rack: \(error.localizedDescription)"
+            message = "Rack konnte nicht gespeichert werden: \(error.localizedDescription)"
         }
     }
 

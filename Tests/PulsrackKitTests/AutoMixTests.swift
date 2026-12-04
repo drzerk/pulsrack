@@ -10,10 +10,10 @@ import Testing
     let result = AutoMix.balance(kit, measured: [1: -12, 2: -8, 3: -21, 4: -2, 9: -26], profile: .club)
     #expect(result[0].newLevel == 100)
     #expect(result[1].newLevel < 100)
-    #expect(result[2].newLevel == 100 && result[2].note == "fits")
-    #expect(result[3].newLevel == 100 && result[3].note == "locked or muted")
+    #expect(result[2].newLevel == 100 && result[2].note == "passt")
+    #expect(result[3].newLevel == 100 && result[3].note == "gesperrt oder stumm")
     #expect(result[8].newLevel > 100)
-    #expect(result[4].note == "silent")
+    #expect(result[4].note == "still")
 }
 
 @Test func theMixStaysBelowTheEndOfTheFader() {

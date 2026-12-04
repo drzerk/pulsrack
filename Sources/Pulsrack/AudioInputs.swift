@@ -21,7 +21,7 @@ nonisolated enum AudioInputs {
             guard count > 0, let name = string(id, kAudioObjectPropertyName), !name.hasPrefix("CADefaultDevice") else { return nil }
             let names = (0..<count).map { channel in
                 string(id, kAudioObjectPropertyElementName, scope: kAudioDevicePropertyScopeInput, element: UInt32(channel + 1))
-                    .flatMap { $0.isEmpty ? nil : $0 } ?? "Input \(channel + 1)"
+                    .flatMap { $0.isEmpty ? nil : $0 } ?? "Eingang \(channel + 1)"
             }
             return AudioInputDevice(id: id, name: name, channelNames: names)
         }

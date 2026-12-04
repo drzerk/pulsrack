@@ -63,7 +63,7 @@ private struct MacroColumn: View {
         HStack {
             Text(isScenes ? "SCENES" : "PERFORMANCES").font(.studio.weight(.heavy)).foregroundStyle(tint)
             Spacer()
-            Text("\(MacroTools.total(of: side, in: model.liveKit)) of \(MacroTools.maxEntries) entries")
+            Text("\(MacroTools.total(of: side, in: model.liveKit)) von \(MacroTools.maxEntries) Einträgen")
                 .font(.studioSmall.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -84,7 +84,7 @@ private struct MacroColumn: View {
                         model.selectMacroPad(side, pad)
                     }
                 }
-                .help("Click to select, Option-click to lock")
+                .help("Klick wählt, Option-Klick sperrt")
             }
         }
         .frame(height: 24)
@@ -94,7 +94,7 @@ private struct MacroColumn: View {
         @Bindable var model = model
         let pad = selectedPad
         return HStack(spacing: Space.sm) {
-            Text("P\(pad + 1) Depth").font(.studioSmall.weight(.bold))
+            Text("P\(pad + 1) Tiefe").font(.studioSmall.weight(.bold))
             Slider(
                 value: Binding(
                     get: { Double(model.liveKit.performances[pad].depth) },
@@ -104,7 +104,7 @@ private struct MacroColumn: View {
             )
             .controlSize(.small)
             Text("\(model.liveKit.performances[pad].depth)").font(.studioSmall.monospacedDigit()).frame(width: 28, alignment: .trailing)
-            Button("Zero All") {
+            Button("Alle auf 0") {
                 for i in model.liveKit.performances.indices { model.liveKit.performances[i].depth = 0 }
             }
             .controlSize(.small)
@@ -117,9 +117,9 @@ private struct MacroColumn: View {
         Group {
             if rows.isEmpty {
                 ContentUnavailableView(
-                    isScenes ? "No Scene Entries" : "No Performance Entries",
+                    isScenes ? "Keine Scene-Einträge" : "Keine Performance-Einträge",
                     systemImage: "square.stack.3d.up.slash",
-                    description: Text("Create fills all unlocked pads. Add puts one entry on \(prefix)\(selectedPad + 1).")
+                    description: Text("Erzeugen füllt alle offenen Pads. Hinzufügen setzt einen Eintrag auf \(prefix)\(selectedPad + 1).")
                 )
             } else {
                 ScrollView {
@@ -158,8 +158,8 @@ private struct MacroColumn: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(row.entry.isLocked ? "Unlock Entry" : "Lock Entry") { model.toggleMacroEntryLock(side, row.pad, row.id) }
-            Button("Delete Entry", role: .destructive) { model.replaceKit(MacroTools.remove(row.id, from: side, pad: row.pad, in: model.liveKit), "Delete Entry") }
+            Button(row.entry.isLocked ? "Eintrag entsperren" : "Eintrag sperren") { model.toggleMacroEntryLock(side, row.pad, row.id) }
+            Button("Eintrag löschen", role: .destructive) { model.replaceKit(MacroTools.remove(row.id, from: side, pad: row.pad, in: model.liveKit), "Eintrag löschen") }
         }
     }
 
@@ -171,35 +171,35 @@ private struct MacroColumn: View {
     private var actions: some View {
         VStack(spacing: 2) {
             HStack(spacing: 2) {
-                StudioTile(label: "Create", tint: StudioSurface.amber, filled: true) {
+                StudioTile(label: "Erzeugen", tint: StudioSurface.amber, filled: true) {
                     if isScenes { model.randomizeScenes() } else { model.randomizePerformances() }
                 }
-                StudioTile(label: "Randomize", tint: StudioSurface.red, filled: true) { run(.randomize, "Randomize") }
+                StudioTile(label: "Würfeln", tint: StudioSurface.red, filled: true) { run(.randomize, "Würfeln") }
                 StudioTile(label: "Morph", tint: StudioSurface.blue, filled: true) { run(.morph, "Morph") }
                 if isScenes {
-                    StudioTile(label: "Commit S\(selectedPad + 1)", tint: StudioSurface.green, filled: true) {
-                        model.replaceKit(MacroTools.commitScene(selectedPad, in: model.liveKit), "Commit Scene \(selectedPad + 1)")
+                    StudioTile(label: "S\(selectedPad + 1) übernehmen", tint: StudioSurface.green, filled: true) {
+                        model.replaceKit(MacroTools.commitScene(selectedPad, in: model.liveKit), "Scene \(selectedPad + 1) übernehmen")
                     }
                 } else {
-                    StudioTile(label: "Invert", tint: StudioSurface.green, filled: true) { run(.invert, "Invert") }
-                    StudioTile(label: "Commit", tint: StudioSurface.green, filled: true) { model.commitPerformancesToKit() }
+                    StudioTile(label: "Umkehren", tint: StudioSurface.green, filled: true) { run(.invert, "Umkehren") }
+                    StudioTile(label: "Übernehmen", tint: StudioSurface.green, filled: true) { model.commitPerformancesToKit() }
                 }
-                StudioTile(label: "Clear", tint: StudioSurface.clay, filled: true) { run(.clear, "Clear") }
+                StudioTile(label: "Leeren", tint: StudioSurface.clay, filled: true) { run(.clear, "Leeren") }
             }
             HStack(spacing: 2) {
-                StudioTile(label: "Less") { run(.less, "Less") }
-                StudioTile(label: "More") { run(.more, "More") }
-                StudioTile(label: "Collapse", tint: StudioSurface.red) { run(.collapse, "Collapse") }
-                StudioTile(label: "COPY") {
+                StudioTile(label: "Weniger") { run(.less, "Weniger") }
+                StudioTile(label: "Mehr") { run(.more, "Mehr") }
+                StudioTile(label: "Stauchen", tint: StudioSurface.red) { run(.collapse, "Stauchen") }
+                StudioTile(label: "Kopieren") {
                     model.macroClipboard = MacroTools.entries(of: side, pad: selectedPad, in: model.liveKit)
-                    model.statusMessage = "Copied \(model.macroClipboard.count) entries from \(prefix)\(selectedPad + 1)"
+                    model.statusMessage = "\(model.macroClipboard.count) Einträge von \(prefix)\(selectedPad + 1) kopiert"
                 }
-                StudioTile(label: "PASTE") {
-                    model.replaceKit(MacroTools.paste(model.macroClipboard, to: side, pad: selectedPad, in: model.liveKit), "Paste to \(prefix)\(selectedPad + 1)")
+                StudioTile(label: "Einsetzen") {
+                    model.replaceKit(MacroTools.paste(model.macroClipboard, to: side, pad: selectedPad, in: model.liveKit), "In \(prefix)\(selectedPad + 1) einsetzen")
                 }
                 .disabled(model.macroClipboard.isEmpty)
                 .opacity(model.macroClipboard.isEmpty ? 0.4 : 1)
-                StudioTile(label: padLocked ? "Unlock \(prefix)\(selectedPad + 1)" : "Lock \(prefix)\(selectedPad + 1)", tint: StudioSurface.lockGold, isActive: padLocked) {
+                StudioTile(label: padLocked ? "\(prefix)\(selectedPad + 1) entsperren" : "\(prefix)\(selectedPad + 1) sperren", tint: StudioSurface.lockGold, isActive: padLocked) {
                     model.toggleMacroPadLock(side, selectedPad)
                 }
             }
@@ -211,17 +211,17 @@ private struct MacroColumn: View {
     private var assignments: some View {
         HStack(alignment: .top, spacing: Space.xs) {
             VStack(spacing: 2) {
-                StudioTile(label: "Add") {
-                    model.replaceKit(MacroTools.add(1, to: side, pad: selectedPad, track: model.selectedTrackNumber - 1, in: model.liveKit), "Add Entry")
+                StudioTile(label: "Neu") {
+                    model.replaceKit(MacroTools.add(1, to: side, pad: selectedPad, track: model.selectedTrackNumber - 1, in: model.liveKit), "Eintrag hinzufügen")
                 }
-                StudioTile(label: "Del", tint: StudioSurface.clay) {
-                    if let row = selectedRow { model.replaceKit(MacroTools.remove(row.id, from: side, pad: row.pad, in: model.liveKit), "Delete Entry") }
+                StudioTile(label: "Weg", tint: StudioSurface.clay) {
+                    if let row = selectedRow { model.replaceKit(MacroTools.remove(row.id, from: side, pad: row.pad, in: model.liveKit), "Eintrag löschen") }
                 }
                 StudioTile(label: "Rnd", tint: StudioSurface.red) {
-                    change("Random Target") { $0.destinationCode = MacroTools.randomDestination().rawValue }
+                    change("Zufallsziel") { $0.destinationCode = MacroTools.randomDestination().rawValue }
                 }
-                StudioTile(label: "Less") { change("Less") { $0.value -= 8 } }
-                StudioTile(label: "More") { change("More") { $0.value += 8 } }
+                StudioTile(label: "Weniger") { change("Weniger") { $0.value -= 8 } }
+                StudioTile(label: "Mehr") { change("Mehr") { $0.value += 8 } }
             }
             .frame(width: 48)
 
@@ -229,7 +229,7 @@ private struct MacroColumn: View {
                 if let row = selectedRow {
                     editor(row)
                 } else {
-                    Text("Select an entry to change its pad, Track, target and value.")
+                    Text("Wähle einen Eintrag, um Pad, Spur, Ziel und Wert zu ändern.")
                         .font(.studio)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -247,12 +247,12 @@ private struct MacroColumn: View {
                 ForEach(0..<12, id: \.self) { Text("\(isScenes ? "Scene" : "Perf") \($0 + 1)").tag($0) }
             }
             Picker("Track", selection: Binding(get: { row.entry.trackIndex }, set: { v in change("Track") { $0.trackIndex = v } })) {
-                ForEach(0..<12, id: \.self) { Text("Track \($0 + 1)").tag($0) }
+                ForEach(0..<12, id: \.self) { Text("Spur \($0 + 1)").tag($0) }
             }
-            Picker("Target", selection: Binding(get: { row.entry.destination }, set: { v in change("Target") { $0.destinationCode = v.rawValue } })) {
+            Picker("Ziel", selection: Binding(get: { row.entry.destination }, set: { v in change("Ziel") { $0.destinationCode = v.rawValue } })) {
                 ForEach(RytmDestination.allCases.filter { $0 != .none }) { Text($0.label).tag($0) }
             }
-            Stepper("Value \(row.entry.value)", value: Binding(get: { row.entry.value }, set: { v in change("Value") { $0.value = v } }), in: side.valueRange)
+            Stepper("Wert \(row.entry.value)", value: Binding(get: { row.entry.value }, set: { v in change("Wert") { $0.value = v } }), in: side.valueRange)
         }
         .controlSize(.small)
         .padding(Space.sm)
@@ -265,7 +265,7 @@ private struct MacroColumn: View {
 
     private func change(_ name: String, _ body: (inout RytmMacroEntry) -> Void) {
         guard let row = selectedRow else {
-            model.statusMessage = "Select an entry first"
+            model.statusMessage = "Wähle zuerst einen Eintrag"
             return
         }
         model.replaceKit(MacroTools.change(row.id, in: side, pad: row.pad, kit: model.liveKit, body), name)

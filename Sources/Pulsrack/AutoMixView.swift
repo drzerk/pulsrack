@@ -7,24 +7,24 @@ struct AutoMixView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var profile = MixProfile.club
     @State private var suggestions: [MixSuggestion] = []
-    @State private var message = "Let the Rytm play a pattern that uses every track, then measure."
+    @State private var message = "Lass den Rytm ein Pattern spielen, das alle Spuren nutzt, und miss dann."
     @State private var measuring: Task<Void, Never>?
     @State private var assignments: [Int: [Int]] = [:]
 
     var body: some View {
         @Bindable var recorder = model.recorder
         VStack(alignment: .leading, spacing: Space.md) {
-            Text("Auto Mix for Live").font(.title3.weight(.semibold))
+            Text("Auto-Mix für Live").font(.title3.weight(.semibold))
             HStack(spacing: Space.md) {
-                Picker("Target", selection: $profile) {
+                Picker("Ziel", selection: $profile) {
                     ForEach(MixProfile.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .frame(maxWidth: 280)
-                Picker("Input", selection: Binding(get: { recorder.deviceID ?? 0 }, set: { recorder.select($0); assign() })) {
+                Picker("Eingang", selection: Binding(get: { recorder.deviceID ?? 0 }, set: { recorder.select($0); assign() })) {
                     ForEach(recorder.devices) { Text("\($0.name) (\($0.channelNames.count) ch)").tag($0.id) }
                 }
             }
-            DisclosureGroup("Which input carries which track (\(assignments.values.filter { !$0.isEmpty }.count) assigned)") {
+            DisclosureGroup("Welcher Eingang trägt welche Spur (\(assignments.values.filter { !$0.isEmpty }.count) zugeordnet)") {
                 ScrollView {
                     VStack(spacing: Space.xs) {
                         ForEach(Array(recorder.lanes.enumerated()), id: \.element.id) { index, lane in
@@ -48,36 +48,36 @@ struct AutoMixView: View {
                 }
                 .frame(height: 120)
             }
-            Toggle("Start and stop the Rytm while measuring", isOn: $recorder.drivesSequencer)
+            Toggle("Rytm beim Messen starten und stoppen", isOn: $recorder.drivesSequencer)
             HStack {
                 if measuring == nil {
-                    Button("Measure 20 Seconds") { measure() }
+                    Button("20 Sekunden messen") { measure() }
                         .buttonStyle(.borderedProminent)
                         .disabled(recorder.lanes.isEmpty || recorder.isRecording)
-                    Button("Without Measuring: Balance by Role") {
+                    Button("Ohne Messen: nach Rolle abgleichen") {
                         suggestions = AutoMix.byRole(model.liveKit, profile: profile)
-                        message = "A starting point from the track roles only. Nothing was heard."
+                        message = "Nur ein Startwert aus den Spurrollen. Es wurde nichts gehört."
                     }
                 } else {
-                    Button("Stop Measuring") { measuring?.cancel() }
+                    Button("Messen stoppen") { measuring?.cancel() }
                 }
             }
             Text(message).font(.studio).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Table(suggestions) {
                 TableColumn("Track") { Text("\($0.track) \(model.liveKit.tracks[$0.track - 1].role.code)") }
-                TableColumn("Heard") { Text($0.measured.map { String(format: "%.1f dB", $0) } ?? "–").monospacedDigit() }
-                TableColumn("Level") { Text("\($0.oldLevel) → \($0.newLevel)").monospacedDigit().fontWeight($0.oldLevel == $0.newLevel ? .regular : .bold) }
+                TableColumn("Gehört") { Text($0.measured.map { String(format: "%.1f dB", $0) } ?? "–").monospacedDigit() }
+                TableColumn("Pegel") { Text("\($0.oldLevel) → \($0.newLevel)").monospacedDigit().fontWeight($0.oldLevel == $0.newLevel ? .regular : .bold) }
                 TableColumn("") { Text($0.note).foregroundStyle(.secondary) }
             }
             .frame(minHeight: 232)
             HStack {
-                Text("Apply, then measure again to refine. ⌘Z restores the old mix.").font(.studioSmall).foregroundStyle(.secondary)
+                Text("Übernehmen und erneut messen verfeinert. ⌘Z holt den alten Mix zurück.").font(.studioSmall).foregroundStyle(.secondary)
                 Spacer()
-                Button("Close", role: .cancel) { measuring?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Apply Levels") {
+                Button("Schließen", role: .cancel) { measuring?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Pegel übernehmen") {
                     model.applyMix(suggestions)
                     suggestions = []
-                    message = "Applied. Measure again to check the result."
+                    message = "Übernommen. Miss erneut, um das Ergebnis zu prüfen."
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!suggestions.contains { $0.oldLevel != $0.newLevel } || measuring != nil)
@@ -98,7 +98,7 @@ struct AutoMixView: View {
     }
 
     private func label(_ tracks: [Int]) -> String {
-        tracks.isEmpty ? "No track" : tracks.map { model.liveKit.tracks[$0 - 1].role.code }.joined(separator: " + ")
+        tracks.isEmpty ? "Keine Spur" : tracks.map { model.liveKit.tracks[$0 - 1].role.code }.joined(separator: " + ")
     }
 
     private func assign() {
@@ -107,16 +107,16 @@ struct AutoMixView: View {
 
     private func measure() {
         guard assignments.values.contains(where: { !$0.isEmpty }) else {
-            message = "No input is assigned to a track. Open the assignment list. Single tracks need Overbridge."
+            message = "Kein Eingang ist einer Spur zugeordnet. Öffne die Zuordnung. Einzelspuren brauchen Overbridge."
             return
         }
         measuring = Task {
             defer { measuring = nil }
             let result = await model.recorder.measure(seconds: 20, midiOutput: model.midiProfile.selectedOutputID) {
-                message = "Listening… \($0) s"
+                message = "Höre zu… \($0) s"
             }
             guard let result else {
-                message = Task.isCancelled ? "Stopped." : model.recorder.message
+                message = Task.isCancelled ? "Gestoppt." : model.recorder.message
                 return
             }
             var heard: [Int: Double] = [:]
@@ -125,8 +125,8 @@ struct AutoMixView: View {
                 for track in assignments[index] ?? [] { heard[track] = max(value, heard[track] ?? -200) }
             }
             suggestions = AutoMix.balance(model.liveKit, measured: heard, profile: profile)
-            message = heard.isEmpty ? "Heard nothing. Is the pattern playing and the right input chosen?"
-                : "Heard \(heard.count) tracks. Tracks sharing one output are measured together."
+            message = heard.isEmpty ? "Nichts gehört. Läuft das Pattern und ist der richtige Eingang gewählt?"
+                : "\(heard.count) Spuren gehört. Spuren auf demselben Ausgang werden zusammen gemessen."
         }
     }
 }
@@ -150,7 +150,7 @@ extension AppModel {
             setTrackLevel(suggestion.track, suggestion.newLevel)
         }
         persistActiveKitIfBound()
-        statusMessage = "Auto Mix set \(suggestions.filter { $0.oldLevel != $0.newLevel }.count) track levels"
+        statusMessage = "Auto-Mix hat \(suggestions.filter { $0.oldLevel != $0.newLevel }.count) Spurpegel gesetzt"
     }
 }
 
@@ -175,15 +175,15 @@ extension AppModel {
     func toggleMeters() {
         if recorder.isMonitoring {
             recorder.stopMonitoring()
-            statusMessage = "VU meters off"
+            statusMessage = "VU-Meter aus"
         } else {
             Task {
                 recorder.refresh()
                 await recorder.startMonitoring()
                 let fed = recorder.lanes.contains { !AutoMix.tracks(inLane: $0.name).isEmpty }
                 statusMessage = !recorder.isMonitoring ? recorder.message
-                    : fed ? "VU meters on: \(recorder.device?.name ?? "")"
-                    : "VU meters show the main signal only. Single tracks need an input per track (Overbridge)."
+                    : fed ? "VU-Meter an: \(recorder.device?.name ?? "")"
+                    : "VU-Meter zeigen nur die Summe. Einzelspuren brauchen je einen Eingang (Overbridge)."
             }
         }
     }

@@ -32,17 +32,17 @@ struct Theme: Identifiable, Hashable {
 
     static let all: [Theme] = [
         Theme(id: "system", name: "System", shades: nil),
-        Theme(id: "elektron", name: "Elektron Amber", shades: .init(light: 0xFF9F4A, base: 0xFF6A00, deep: 0xC44A00)),
-        Theme(id: "blue", name: "Blue", shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
+        Theme(id: "elektron", name: "Elektron-Bernstein", shades: .init(light: 0xFF9F4A, base: 0xFF6A00, deep: 0xC44A00)),
+        Theme(id: "blue", name: "Blau", shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
         Theme(id: "indigo", name: "Indigo", shades: .init(light: 0xA5ADFF, base: 0x5E6AD2, deep: 0x4650B8)),
-        Theme(id: "violet", name: "Violet", shades: .init(light: 0xB9A6FF, base: 0x7B5CFF, deep: 0x6342E6)),
+        Theme(id: "violet", name: "Violett", shades: .init(light: 0xB9A6FF, base: 0x7B5CFF, deep: 0x6342E6)),
         Theme(id: "pink", name: "Pink", shades: .init(light: 0xFF9CCB, base: 0xE84A93, deep: 0xC0306F)),
-        Theme(id: "red", name: "Red", shades: .init(light: 0xFF8A9A, base: 0xE11D48, deep: 0xBE123C)),
+        Theme(id: "red", name: "Rot", shades: .init(light: 0xFF8A9A, base: 0xE11D48, deep: 0xBE123C)),
         Theme(id: "orange", name: "Orange", shades: .init(light: 0xFFB87A, base: 0xF97316, deep: 0xC2410C)),
-        Theme(id: "yellow", name: "Yellow", shades: .init(light: 0xFFE17A, base: 0xF5B800, deep: 0x946800), darkText: true),
-        Theme(id: "mint", name: "Mint", shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true),
-        Theme(id: "teal", name: "Teal", shades: .init(light: 0x8BE9F5, base: 0x06B6D4, deep: 0x0E7490), darkText: true),
-        Theme(id: "graphite", name: "Graphite", shades: .init(light: 0xC7C7CC, base: 0x7C7C84, deep: 0x55555C)),
+        Theme(id: "yellow", name: "Gelb", shades: .init(light: 0xFFE17A, base: 0xF5B800, deep: 0x946800), darkText: true),
+        Theme(id: "mint", name: "Minze", shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true),
+        Theme(id: "teal", name: "Petrol", shades: .init(light: 0x8BE9F5, base: 0x06B6D4, deep: 0x0E7490), darkText: true),
+        Theme(id: "graphite", name: "Graphit", shades: .init(light: 0xC7C7CC, base: 0x7C7C84, deep: 0x55555C)),
     ]
 }
 
@@ -57,8 +57,8 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system: "System"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .light: "Hell"
+        case .dark: "Dunkel"
         }
     }
 
@@ -88,7 +88,7 @@ final class ThemeStore {
     /// Theme(id: "brand", name: "Brand", shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true)
     static let brand: Theme? = Theme(
         id: "elektron",
-        name: "Elektron Amber",
+        name: "Elektron-Bernstein",
         shades: .init(light: 0xFF9F4A, base: 0xFF6A00, deep: 0xC44A00)
     )
 

@@ -13,6 +13,8 @@
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Pulsrack records the audio inputs you choose, for example the tracks of your Analog Rytm.</string>
+<key>CFBundleDevelopmentRegion</key><string>de</string>
+<key>CFBundleLocalizations</key><array><string>de</string></array>
+<key>NSMicrophoneUsageDescription</key><string>Pulsrack nimmt die Audio-Eingänge auf, die du wählst, zum Beispiel die Spuren deines Analog Rytm.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

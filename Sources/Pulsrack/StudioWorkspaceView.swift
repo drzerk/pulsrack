@@ -39,7 +39,7 @@ extension AppModel {
     private func readClip(_ url: URL) -> MIDIClip? {
         guard let data = try? Data(contentsOf: url), data.count < 4_000_000,
               let clip = MIDIImport.clip(from: data, name: url.deletingPathExtension().lastPathComponent) else {
-            statusMessage = "\(url.lastPathComponent) is not a MIDI file with notes."
+            statusMessage = "\(url.lastPathComponent) ist keine MIDI-Datei mit Noten."
             return nil
         }
         return clip
@@ -55,21 +55,21 @@ extension AppModel {
     func writeClip(_ clip: MIDIClip, track: Int?) {
         let result = MIDIImport.place(clip, into: livePattern, track: track)
         guard result.placed > 0 else {
-            statusMessage = "No note of '\(clip.name)' fits. Is the track locked?"
+            statusMessage = "Keine Note aus „\(clip.name)“ passt. Ist die Spur gesperrt?"
             return
         }
-        keepVersion(pattern: livePattern, reason: "Before a MIDI import")
+        keepVersion(pattern: livePattern, reason: "Vor einem MIDI-Import")
         pushUndoSnapshot()
         livePattern = result.pattern
-        statusMessage = "'\(clip.name)': \(result.placed) notes on track \(result.tracks.map(String.init).joined(separator: ", "))"
-            + (result.left > 0 ? ", \(result.left) did not fit" : "")
+        statusMessage = "„\(clip.name)“: \(result.placed) Noten auf Spur \(result.tracks.map(String.init).joined(separator: ", "))"
+            + (result.left > 0 ? ", \(result.left) passten nicht" : "")
     }
 
     /// A MIDI file onto a track of the studio page: the track plays it, and it can be written into the Pattern.
     func assignClip(_ url: URL, channel: Int) {
         guard let clip = readClip(url) else { return }
         rack.change(channel) { $0.clip = clip }
-        statusMessage = "'\(clip.name)' is on track \(channel + 1)"
+        statusMessage = "„\(clip.name)“ liegt auf Spur \(channel + 1)"
     }
 }
 
@@ -113,22 +113,22 @@ struct StudioWorkspaceView: View {
     private var header: some View {
         let rack = model.rack
         return HStack(spacing: Space.md) {
-            Button(rack.isRunning ? "Stop Rack" : "Start Rack", systemImage: rack.isRunning ? "power.circle.fill" : "power.circle") {
+            Button(rack.isRunning ? "Rack stoppen" : "Rack starten", systemImage: rack.isRunning ? "power.circle.fill" : "power.circle") {
                 if rack.isRunning { model.stopRack() } else { model.startRack() }
             }
             .buttonStyle(.borderedProminent)
-            Button(rack.isPlaying ? "Stop" : "Play Loop", systemImage: rack.isPlaying ? "stop.fill" : "play.fill") {
+            Button(rack.isPlaying ? "Stopp" : "Loop spielen", systemImage: rack.isPlaying ? "stop.fill" : "play.fill") {
                 if rack.isPlaying { rack.stopPlaying() } else { rack.play(pattern: model.livePattern, midi: model.midiProfile) }
             }
             .disabled(!rack.isRunning)
             Text("\(Int(model.livePattern.bpm.rounded())) BPM").monospacedDigit().foregroundStyle(.secondary)
-            Text(rack.message.isEmpty ? "Audio Units: \(instruments.count) instruments, \(effects.count) effects. Drop a .mid file on a track." : rack.message)
+            Text(rack.message.isEmpty ? "Audio Units: \(instruments.count) Instrumente, \(effects.count) Effekte. Zieh eine .mid-Datei auf eine Spur." : rack.message)
                 .font(.studio)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Import Drum MIDI into Pattern…") {
-                if let url = FilePanels.openMIDI("Import a drum part into the Pattern") { model.importMIDI(url) }
+            Button("Drum-MIDI ins Pattern importieren…") {
+                if let url = FilePanels.openMIDI("Drum-Part ins Pattern importieren") { model.importMIDI(url) }
             }
         }
         .padding(Space.sm)
@@ -145,8 +145,8 @@ struct StudioWorkspaceView: View {
             }
             .frame(width: 96, alignment: .leading)
 
-            Picker("Audio input", selection: Binding(get: { channel.input ?? "" }, set: { name in model.rack.change(index) { $0.input = name.isEmpty ? nil : name }; if model.rack.isRunning { model.startRack() } })) {
-                Text("No input").tag("")
+            Picker("Audio-Eingang", selection: Binding(get: { channel.input ?? "" }, set: { name in model.rack.change(index) { $0.input = name.isEmpty ? nil : name }; if model.rack.isRunning { model.startRack() } })) {
+                Text("Kein Eingang").tag("")
                 ForEach(model.recorder.lanes) { Text($0.name).tag($0.name) }
                 if let input = channel.input, !model.recorder.lanes.contains(where: { $0.name == input }) { Text("\(input) (missing)").tag(input) }
             }
@@ -154,12 +154,12 @@ struct StudioWorkspaceView: View {
             .frame(width: 128)
 
             slot(RackSlot(channel: index, slot: 0), title: "Instrument", ref: channel.instrument, choices: instruments)
-            slot(RackSlot(channel: index, slot: 1), title: "Effect 1", ref: channel.effects[0], choices: effects)
-            slot(RackSlot(channel: index, slot: 2), title: "Effect 2", ref: channel.effects[1], choices: effects)
+            slot(RackSlot(channel: index, slot: 1), title: "Effekt 1", ref: channel.effects[0], choices: effects)
+            slot(RackSlot(channel: index, slot: 2), title: "Effekt 2", ref: channel.effects[1], choices: effects)
 
             clipArea(index, channel)
 
-            Slider(value: Binding(get: { Double(channel.gain) }, set: { v in model.rack.change(index) { $0.gain = Float(v) } }), in: 0...1.5) { Text("Volume") }
+            Slider(value: Binding(get: { Double(channel.gain) }, set: { v in model.rack.change(index) { $0.gain = Float(v) } }), in: 0...1.5) { Text("Lautstärke") }
                 .labelsHidden()
                 .frame(width: 80)
             Toggle("M", isOn: Binding(get: { channel.isMuted }, set: { v in model.rack.change(index) { $0.isMuted = v } }))
@@ -176,8 +176,8 @@ struct StudioWorkspaceView: View {
         HStack(spacing: 2) {
             Menu(ref?.name ?? title) {
                 if ref != nil {
-                    Button("Open Plugin Window") { Task { await model.rack.openEditor(place) } }
-                    Button("Remove") { model.setRackPlugin(nil, in: place) }
+                    Button("Plugin-Fenster öffnen") { Task { await model.rack.openEditor(place) } }
+                    Button("Entfernen") { model.setRackPlugin(nil, in: place) }
                     Divider()
                 }
                 ForEach(Array(Set(choices.map(\.manufacturerName))).sorted(), id: \.self) { maker in
@@ -189,9 +189,9 @@ struct StudioWorkspaceView: View {
                 }
             }
             if ref != nil {
-                Button("Open \(title)", systemImage: "slider.horizontal.3") { Task { await model.rack.openEditor(place) } }
+                Button("\(title) öffnen", systemImage: "slider.horizontal.3") { Task { await model.rack.openEditor(place) } }
                     .labelStyle(.iconOnly)
-                    .help("Open the plugin window")
+                    .help("Plugin-Fenster öffnen")
             }
         }
         .frame(width: 144)
@@ -224,16 +224,16 @@ struct StudioWorkspaceView: View {
                 model.assignClip(url, channel: index)
                 return true
             }
-            .help("Drop a .mid file here. Without one, the track plays the Pattern.")
+            .help("Zieh eine .mid-Datei hierher. Ohne sie spielt die Spur das Pattern.")
             Menu("MIDI") {
-                Button("Load MIDI File…") {
-                    if let url = FilePanels.openMIDI("MIDI file for track \(index + 1)") { model.assignClip(url, channel: index) }
+                Button("MIDI-Datei laden…") {
+                    if let url = FilePanels.openMIDI("MIDI-Datei für Spur \(index + 1)") { model.assignClip(url, channel: index) }
                 }
-                Button("Write into Pattern") { if let clip = channel.clip { model.writeClip(clip, track: index + 1) } }
+                Button("Ins Pattern schreiben") { if let clip = channel.clip { model.writeClip(clip, track: index + 1) } }
                     .disabled(channel.clip == nil)
-                Button("Remove File") { model.rack.change(index) { $0.clip = nil } }
+                Button("Datei entfernen") { model.rack.change(index) { $0.clip = nil } }
                     .disabled(channel.clip == nil)
-                Toggle("Play on Rytm", isOn: Binding(get: { channel.playsOnRytm }, set: { v in model.rack.change(index) { $0.playsOnRytm = v } }))
+                Toggle("Auf dem Rytm spielen", isOn: Binding(get: { channel.playsOnRytm }, set: { v in model.rack.change(index) { $0.playsOnRytm = v } }))
             }
             .fixedSize()
         }

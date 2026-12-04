@@ -32,7 +32,7 @@ struct A4WorkspaceView: View {
     private var modeRail: some View {
         VStack(spacing: 2) {
             ForEach(A4PadMode.allCases) { mode in
-                StudioTile(label: mode.rawValue, isActive: model.a4PadMode == mode) { model.a4PadMode = mode }
+                StudioTile(label: mode.title, isActive: model.a4PadMode == mode) { model.a4PadMode = mode }
             }
         }
         .frame(width: 48)
@@ -47,10 +47,10 @@ struct A4WorkspaceView: View {
 
     private var scopeRail: some View {
         VStack(spacing: 2) {
-            StudioTile(label: "Rand", tint: StudioSurface.red) { model.generateA4Kit() }
+            StudioTile(label: "Zufall", tint: StudioSurface.red) { model.generateA4Kit() }
             StudioTile(label: "Morph", tint: StudioSurface.cyan) { model.morphA4(to: 0.5) }
             StudioTile(label: "Reset", tint: StudioSurface.amber) { model.runA4Tool(.reset) }
-            StudioTile(label: "All", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
+            StudioTile(label: "Alle", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
         }
         .frame(width: 48)
     }
@@ -66,12 +66,12 @@ struct A4WorkspaceView: View {
                 ) {
                     if NSEvent.modifierFlags.contains(.option) { model.captureA4Snapshot(slot) } else { model.recallA4Snapshot(slot) }
                 }
-                .help("Click to recall (an empty slot stores), Option-click to store")
+                .help("Klick ruft ab (ein leerer Platz speichert), Option-Klick speichert")
             }
             Slider(value: Binding(get: { model.a4Morph }, set: { model.morphA4(to: $0) }), in: 0...1)
                 .frame(width: 168)
                 .padding(.horizontal, Space.sm)
-                .accessibilityLabel("Snapshot morph")
+                .accessibilityLabel("Snapshot-Morph")
         }
         .frame(height: 28)
     }
@@ -137,11 +137,11 @@ private struct A4TrackColumn: View {
                 .font(.studioSmall.weight(.bold))
                 .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24)
                 .background(StudioSurface.tileDark)
-                .help(id == "osc1.wav" ? "Oscillator 1 waveform" : "Oscillator 2 waveform")
+                .help(id == "osc1.wav" ? "Wellenform Oszillator 1" : "Wellenform Oszillator 2")
             }
 
             HStack(spacing: 2) {
-                A4Fader(value: voice.level, label: "Track \(index + 1) level") { v in
+                A4Fader(value: voice.level, label: "Pegel Spur \(index + 1)") { v in
                     model.changeA4 { if !$0.tracks[index].isLocked { $0.tracks[index].level = v } }
                 }
                 VStack(spacing: 2) {
@@ -151,7 +151,7 @@ private struct A4TrackColumn: View {
                             let standard = A4Map.parameter(id)?.standard ?? 0
                             model.changeA4 { $0.tracks[index].set(id, active ? standard : on) }
                         }
-                        .help("Switch between the standard value and \(on)")
+                        .help("Zwischen Standardwert und \(on) umschalten")
                     }
                 }
             }
@@ -214,7 +214,7 @@ private struct A4ActionMatrix: View {
             HStack(spacing: 2) {
                 StudioTile(label: "COPY", tint: StudioSurface.violet, filled: true) {
                     model.a4Clipboard = model.liveA4Kit.tracks[model.a4TrackIndex]
-                    model.statusMessage = "Copied T\(model.a4TrackIndex + 1)"
+                    model.statusMessage = "T\(model.a4TrackIndex + 1) kopiert"
                 }
                 StudioTile(label: "PASTE") { model.pasteA4Track() }
                     .disabled(model.a4Clipboard == nil)
@@ -293,9 +293,9 @@ private struct A4LowerPanel: View {
             .padding(.vertical, Space.sm)
             VStack(spacing: 2) {
                 StudioTile(label: "ALL", isActive: model.a4AllTracks) { model.a4AllTracks.toggle() }
-                StudioTile(label: "LOCK", tint: StudioSurface.red, isActive: model.a4LockBars) { model.a4LockBars.toggle() }
-                    .help("Click a bar to lock or unlock it")
-                StudioTile(label: "UNLOCK", tint: StudioSurface.clay) {
+                StudioTile(label: "SPERREN", tint: StudioSurface.red, isActive: model.a4LockBars) { model.a4LockBars.toggle() }
+                    .help("Klick auf einen Balken sperrt oder entsperrt ihn")
+                StudioTile(label: "ENTSPERREN", tint: StudioSurface.clay) {
                     model.liveA4Kit.tracks[track].lockedParameters = []
                     model.liveA4Kit.tracks[track].isLocked = false
                 }
@@ -325,7 +325,7 @@ private struct A4LowerPanel: View {
                     Color.clear.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Lock \(p.name)")
+                .accessibilityLabel("\(p.name) sperren")
             }
         }
         .frame(height: 32)
@@ -356,14 +356,14 @@ private struct A4LowerPanel: View {
             }
             .frame(width: 112)
             VStack(spacing: Space.sm) {
-                Text("T\(track + 1) · \(source.rawValue) · kept in the app, not sent to the device")
+                Text("T\(track + 1) · \(source.rawValue) · bleibt in der App, wird nicht ans Gerät gesendet")
                     .font(.studio)
                     .foregroundStyle(.secondary)
                 HStack(spacing: Space.sm) {
                     ForEach(0..<A4ModSource.slots, id: \.self) { slot in
                         VStack(spacing: Space.sm) {
-                            Picker("Destination \(slot + 1)", selection: Binding(get: { routes[slot].destination }, set: { v in change(slot) { $0.destination = v } })) {
-                                Text("Unused").tag("")
+                            Picker("Ziel \(slot + 1)", selection: Binding(get: { routes[slot].destination }, set: { v in change(slot) { $0.destination = v } })) {
+                                Text("Frei").tag("")
                                 ForEach(targets) { Text($0.name).tag($0.id) }
                             }
                             .labelsHidden()
@@ -380,10 +380,10 @@ private struct A4LowerPanel: View {
             .padding(.vertical, Space.sm)
             VStack(spacing: 2) {
                 StudioTile(label: "Reset") { model.liveA4Kit.tracks[track].modulation[source.rawValue] = nil }
-                StudioTile(label: "Rand Dest", tint: StudioSurface.red) { model.runA4Tool(.randomDestination) }
-                StudioTile(label: "Less Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = $0.depth * 3 / 4 } } }
-                StudioTile(label: "More Depth") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(max($0.depth * 5 / 4, -128), 127) } } }
-                StudioTile(label: "Invert") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(-$0.depth, 127) } } }
+                StudioTile(label: "Ziel würfeln", tint: StudioSurface.red) { model.runA4Tool(.randomDestination) }
+                StudioTile(label: "Weniger Stärke") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = $0.depth * 3 / 4 } } }
+                StudioTile(label: "Mehr Stärke") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(max($0.depth * 5 / 4, -128), 127) } } }
+                StudioTile(label: "Umkehren") { for s in 0..<A4ModSource.slots { change(s) { $0.depth = min(-$0.depth, 127) } } }
             }
             .frame(width: 96)
         }
@@ -420,8 +420,8 @@ private struct A4LowerPanel: View {
             slots(title: "A4 PATTERNS", tint: StudioSurface.violet, patternOnly: true)
             slots(title: "A4 KITS", tint: StudioSurface.clay, patternOnly: false)
             VStack(spacing: 2) {
-                StudioTile(label: "Random Song", tint: StudioSurface.red) { model.playRandomSlot() }
-                    .help("Jump to another filled slot of Project A")
+                StudioTile(label: "Zufalls-Song", tint: StudioSurface.red) { model.playRandomSlot() }
+                    .help("Zu einem anderen belegten Platz in Projekt A springen")
             }
             .frame(width: 112)
         }
@@ -467,7 +467,7 @@ private struct A4Keyboard: View {
         @Bindable var model = model
         HStack(spacing: Space.sm) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                Text("\(model.musicalRoot.label) \(model.musicalScale.rawValue)")
+                Text("\(model.musicalRoot.label) \(model.musicalScale.title)")
                     .font(.studio.weight(.heavy))
                     .foregroundStyle(StudioSurface.red)
                 Stepper("Oct \(model.a4Octave)", value: $model.a4Octave, in: 0...7)

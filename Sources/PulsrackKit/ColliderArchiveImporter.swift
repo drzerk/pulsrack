@@ -14,10 +14,10 @@ public struct ColliderImportResult: Sendable {
     public var summary: String {
         var parts: [String] = []
         if !kits.isEmpty { parts.append("\(kits.count) Kits") }
-        if !snapshotBanks.isEmpty { parts.append("\(snapshotBanks.count) Snapshot Banks") }
-        if !standaloneTracks.isEmpty { parts.append("\(standaloneTracks.count) Tracks") }
+        if !snapshotBanks.isEmpty { parts.append("\(snapshotBanks.count) Snapshot-Bänke") }
+        if !standaloneTracks.isEmpty { parts.append("\(standaloneTracks.count) Spuren") }
         if !standaloneMFX.isEmpty { parts.append("\(standaloneMFX.count) MFX") }
-        return parts.isEmpty ? "No presets found" : "Imported " + parts.joined(separator: ", ")
+        return parts.isEmpty ? "Keine Presets gefunden" : "Importiert: " + parts.joined(separator: ", ")
     }
 }
 
@@ -27,8 +27,8 @@ public enum ColliderImportError: LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidArchive(let reason): "Unable to read Collider archive: \(reason)"
-        case .unsupportedFormat: "File is not a valid Pulsrack preset or .imazingapp archive."
+        case .invalidArchive(let reason): "Das Collider-Archiv ist nicht lesbar: \(reason)"
+        case .unsupportedFormat: "Die Datei ist weder ein Preset noch ein .imazingapp-Archiv."
         }
     }
 }
@@ -39,7 +39,7 @@ public enum ColliderArchiveImporter {
     public static func importFromURL(_ url: URL) throws -> ColliderImportResult {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
-            throw ColliderImportError.invalidArchive("File does not exist at \(url.lastPathComponent)")
+            throw ColliderImportError.invalidArchive("Die Datei \(url.lastPathComponent) gibt es nicht.")
         }
 
         if isDir.boolValue {
@@ -211,6 +211,7 @@ public enum ColliderArchiveImporter {
                 }
             }
         }
+        kit = kit.withoutPlaceholderMacros()
         return kit
     }
 
@@ -462,7 +463,7 @@ enum BinaryPlistReader {
     static func parse(_ rawData: Data) throws -> BPlistNode {
         let data = [UInt8](rawData)
         guard data.count >= 40, rawData.starts(with: Data("bplist00".utf8)) else {
-            throw ColliderImportError.invalidArchive("Invalid binary plist header")
+            throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.")
         }
         let trailerStart = data.count - 32
         let offsetIntSize = Int(data[trailerStart + 6])
@@ -473,7 +474,7 @@ enum BinaryPlistReader {
 
         guard offsetIntSize > 0, objectRefSize > 0, numObjects > 0,
               offsetTableOffset + numObjects * offsetIntSize <= trailerStart else {
-            throw ColliderImportError.invalidArchive("Corrupt bplist trailer")
+            throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.")
         }
 
         var offsets = [Int](repeating: 0, count: numObjects)
@@ -483,11 +484,11 @@ enum BinaryPlistReader {
 
         func readCount(at pos: inout Int, lowNibble: UInt8) throws -> Int {
             if lowNibble != 0x0F { return Int(lowNibble) }
-            guard pos < data.count else { throw ColliderImportError.invalidArchive("Truncated count") }
+            guard pos < data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             let intMarker = data[pos]
             pos += 1
             let byteCount = 1 << Int(intMarker & 0x0F)
-            guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Truncated count int") }
+            guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             let value = Int(readBEUInt(data, offset: pos, length: byteCount))
             pos += byteCount
             return value
@@ -495,10 +496,10 @@ enum BinaryPlistReader {
 
         var cache = [BPlistNode?](repeating: nil, count: numObjects)
         func decodeObject(at index: Int) throws -> BPlistNode {
-            guard offsets.indices.contains(index) else { throw ColliderImportError.invalidArchive("Object index out of bounds") }
+            guard offsets.indices.contains(index) else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             if let cached = cache[index] { return cached }
             var pos = offsets[index]
-            guard pos < data.count else { throw ColliderImportError.invalidArchive("Object offset out of bounds") }
+            guard pos < data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
             let marker = data[pos]
             pos += 1
             let kind = marker >> 4
@@ -514,7 +515,7 @@ enum BinaryPlistReader {
                 }
             case 0x1:
                 let byteCount = 1 << Int(info)
-                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Truncated int") }
+                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 if byteCount == 8 {
                     let bits = readBEUInt(data, offset: pos, length: 8)
                     result = .int(Int(bitPattern: UInt(truncatingIfNeeded: bits)))
@@ -523,7 +524,7 @@ enum BinaryPlistReader {
                 }
             case 0x2:
                 let byteCount = 1 << Int(info)
-                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Truncated real") }
+                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 if byteCount == 4 {
                     let bits = UInt32(readBEUInt(data, offset: pos, length: 4))
                     result = .real(Double(Float(bitPattern: bits)))
@@ -535,25 +536,25 @@ enum BinaryPlistReader {
                 result = .real(0)
             case 0x4:
                 let len = try readCount(at: &pos, lowNibble: info)
-                guard pos + len <= data.count else { throw ColliderImportError.invalidArchive("Truncated data") }
+                guard pos + len <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 result = .data(rawData.subdata(in: pos ..< (pos + len)))
             case 0x5:
                 let len = try readCount(at: &pos, lowNibble: info)
-                guard pos + len <= data.count else { throw ColliderImportError.invalidArchive("Truncated ASCII") }
+                guard pos + len <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 result = .string(String(decoding: data[pos ..< (pos + len)], as: UTF8.self))
             case 0x6:
                 let charCount = try readCount(at: &pos, lowNibble: info)
                 let byteLen = charCount * 2
-                guard pos + byteLen <= data.count else { throw ColliderImportError.invalidArchive("Truncated UTF16") }
+                guard pos + byteLen <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 let slice = rawData.subdata(in: pos ..< (pos + byteLen))
                 result = .string(String(data: slice, encoding: .utf16BigEndian) ?? "")
             case 0x8:
                 let byteCount = Int(info) + 1
-                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Truncated UID") }
+                guard pos + byteCount <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 result = .uid(Int(readBEUInt(data, offset: pos, length: byteCount)))
             case 0xA, 0xC:
                 let count = try readCount(at: &pos, lowNibble: info)
-                guard pos + count * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Truncated array") }
+                guard pos + count * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 var arr = [BPlistNode]()
                 arr.reserveCapacity(count)
                 for i in 0 ..< count {
@@ -563,7 +564,7 @@ enum BinaryPlistReader {
                 result = .array(arr)
             case 0xD:
                 let count = try readCount(at: &pos, lowNibble: info)
-                guard pos + count * 2 * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Truncated dict") }
+                guard pos + count * 2 * objectRefSize <= data.count else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
                 var dict = [String: BPlistNode](minimumCapacity: count)
                 for i in 0 ..< count {
                     let kRef = Int(readBEUInt(data, offset: pos + i * objectRefSize, length: objectRefSize))
@@ -601,7 +602,7 @@ struct ZipEntryData {
 
 enum SimpleZipReader {
     static func extractEntries(from data: Data) throws -> [ZipEntryData] {
-        guard data.count >= 22 else { throw ColliderImportError.invalidArchive("ZIP too short") }
+        guard data.count >= 22 else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
         let searchStart = max(0, data.count - 65_557)
         var eocdOffset: Int?
         for idx in stride(from: data.count - 22, through: searchStart, by: -1) {
@@ -610,7 +611,7 @@ enum SimpleZipReader {
                 break
             }
         }
-        guard let eocd = eocdOffset else { throw ColliderImportError.invalidArchive("Missing ZIP directory") }
+        guard let eocd = eocdOffset else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
         let totalEntries = Int(readLEUInt16(data, eocd + 10))
         let cdOffset = Int(readLEUInt32(data, eocd + 16))
 

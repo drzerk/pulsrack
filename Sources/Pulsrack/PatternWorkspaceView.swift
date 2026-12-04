@@ -33,12 +33,12 @@ struct PatternWorkspaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("ptn-page", inset: Space.sm)
         .confirmationDialog(
-            "Overwrite \(model.occupiedSlots(inBank: model.patternSnapshotBank)) Patterns in Bank \(Self.banks[model.patternSnapshotBank])?",
+            "\(model.occupiedSlots(inBank: model.patternSnapshotBank)) Patterns in Bank \(Self.banks[model.patternSnapshotBank]) überschreiben?",
             isPresented: $confirmStore
         ) {
-            Button("Overwrite", role: .destructive) { model.storePatternSnapshots(inBank: model.patternSnapshotBank) }
+            Button("Überschreiben", role: .destructive) { model.storePatternSnapshots(inBank: model.patternSnapshotBank) }
         } message: {
-            Text("This cannot be undone.")
+            Text("Das lässt sich nicht widerrufen.")
         }
     }
 
@@ -58,7 +58,7 @@ struct PatternWorkspaceView: View {
 
     private var mfxRow: some View {
         HStack(spacing: Space.xs) {
-            Text("MFX Track")
+            Text("MFX-Spur")
                 .font(.studioSmall.weight(.bold))
                 .foregroundStyle(StudioSurface.cyan)
                 .frame(width: 144, alignment: .trailing)
@@ -66,12 +66,12 @@ struct PatternWorkspaceView: View {
                 ForEach(0..<stepCount, id: \.self) { offset in
                     let index = firstStep + offset
                     let on = model.livePattern.mfxSteps?[index] ?? false
-                    dot(on: on, color: StudioSurface.cyan, strong: offset % 4 == 0, marked: false, label: "MFX step \(index + 1)") {
+                    dot(on: on, color: StudioSurface.cyan, strong: offset % 4 == 0, marked: false, label: "MFX-Step \(index + 1)") {
                         var next = model.livePattern
                         var steps = next.mfxSteps ?? Array(repeating: false, count: 64)
                         steps[index].toggle()
                         next.mfxSteps = steps
-                        model.replacePattern(next, "MFX Step")
+                        model.replacePattern(next, "MFX-Step")
                     }
                 }
             }
@@ -117,8 +117,8 @@ struct PatternWorkspaceView: View {
                 letter("L", on: seq.isLocked, color: StudioSurface.lockGold, off: .secondary, help: "Lock") {
                     model.livePattern.tracks[idx].isLocked.toggle()
                 }
-                letter("C", on: false, color: .secondary, off: .secondary, help: "Clear Track") {
-                    model.replacePattern(PatternTools.apply(.clearAll, to: model.livePattern, tracks: [idx]), "Clear T\(seq.trackNumber)")
+                letter("C", on: false, color: .secondary, off: .secondary, help: "Spur leeren") {
+                    model.replacePattern(PatternTools.apply(.clearAll, to: model.livePattern, tracks: [idx]), "T\(seq.trackNumber) leeren")
                 }
             }
             .frame(width: 144, alignment: .trailing)
@@ -198,8 +198,8 @@ struct PatternWorkspaceView: View {
             }
             StudioTile(label: "1", isActive: model.patternStepsShown != 64 && firstStep == 0) { model.activeSequencerBar = 0 }
             StudioTile(label: "2", isActive: model.patternStepsShown != 64 && firstStep == 32) { model.activeSequencerBar = 2 }
-            StudioTile(label: "UNDO") { model.undo() }
-            StudioTile(label: "REDO") { model.redo() }
+            StudioTile(label: "↶") { model.undo() }
+            StudioTile(label: "↷") { model.redo() }
         }
         .frame(width: 48)
     }
@@ -218,24 +218,24 @@ struct PatternWorkspaceView: View {
                 Toggle("Trig", isOn: $model.livePattern.tracks[t].steps[s].isEnabled)
                 Stepper("Note \(step.noteOffset)", value: $model.livePattern.tracks[t].steps[s].noteOffset, in: -24...24)
                 Stepper("Velocity \(step.velocity)", value: $model.livePattern.tracks[t].steps[s].velocity, in: 1...127)
-                Stepper("Length \(step.length)", value: $model.livePattern.tracks[t].steps[s].length, in: 1...127)
+                Stepper("Länge \(step.length)", value: $model.livePattern.tracks[t].steps[s].length, in: 1...127)
                 Stepper("Micro \(step.microtiming)", value: $model.livePattern.tracks[t].steps[s].microtiming, in: -23...23)
                 Toggle("Retrig", isOn: $model.livePattern.tracks[t].steps[s].retrigEnabled)
-                Picker("Condition", selection: $model.livePattern.tracks[t].steps[s].condition) {
+                Picker("Bedingung", selection: $model.livePattern.tracks[t].steps[s].condition) {
                     ForEach(TrigCondition.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .frame(width: 168)
             } else {
                 let locked = model.livePattern.tracks[t].steps.filter { !$0.pLocks.isEmpty }
-                Text("T\(t + 1) · \(locked.count) steps with P-Locks").font(.studio.weight(.heavy))
+                Text("T\(t + 1) · \(locked.count) Steps mit P-Locks").font(.studio.weight(.heavy))
                 Text(locked.prefix(4).map { s in
                     "\(s.stepIndex + 1): " + s.pLocks.map { "\($0.destination) \($0.value)" }.joined(separator: ", ")
                 }.joined(separator: "   "))
                     .font(.studio.monospaced())
                     .lineLimit(1)
                 Spacer()
-                Button("Random") { model.editPattern(.randomPLocks, "Random P-Locks") }
-                Button("Clear") { model.editPattern(.clearPLocks, "Clear P-Locks") }
+                Button("Zufall") { model.editPattern(.randomPLocks, "P-Locks würfeln") }
+                Button("Leeren") { model.editPattern(.clearPLocks, "P-Locks leeren") }
             }
             Spacer(minLength: 0)
         }
@@ -251,48 +251,48 @@ struct PatternWorkspaceView: View {
     private var controls: some View {
         HStack(spacing: 2) {
             column {
-                menu("Random Genre") {
-                    Button("Surprise Me") { genre(GroovePreset.allCases.randomElement() ?? .techno) }
+                menu("Zufalls-Genre") {
+                    Button("Überrasch mich") { genre(GroovePreset.allCases.randomElement() ?? .techno) }
                     ForEach(GroovePreset.allCases) { g in Button(g.displayName) { genre(g) } }
                 }
-                menu("Drum Patterns") {
+                menu("Drum-Patterns") {
                     edit("Four on the Floor", .every(4))
                     edit("Off-Beats", .cross(8))
-                    edit("Sixteenths", .every(1))
-                    edit("Three over Sixteen", .cross(3))
-                    edit("Five over Sixteen", .cross(5))
+                    edit("Sechzehntel", .every(1))
+                    edit("Drei über Sechzehn", .cross(3))
+                    edit("Fünf über Sechzehn", .cross(5))
                 }
-                menu("Rand TRC") {
-                    edit("Probability", .randomProbability)
-                    edit("Ratios", .randomRatios)
-                    edit("Clear Conditions", .clearConditions)
+                menu("TRC würfeln") {
+                    edit("Wahrscheinlichkeit", .randomProbability)
+                    edit("Verhältnisse", .randomRatios)
+                    edit("Bedingungen leeren", .clearConditions)
                 }
                 menu("TRC / Fills") {
-                    edit("Add Fill at End", .addFill)
-                    edit("Clear Conditions", .clearConditions)
+                    edit("Fill ans Ende", .addFill)
+                    edit("Bedingungen leeren", .clearConditions)
                 }
                 value("QNT \(model.livePattern.quantize ?? 0)", [0, 32, 64, 96, 127]) { model.livePattern.quantize = $0 }
                 value("SWNG \(model.livePattern.swing)", [50, 54, 58, 62, 66, 72, 80]) { model.livePattern.swing = $0 }
             }
             column {
-                menu("Cross Rhythms") {
+                menu("Kreuzrhythmen") {
                     ForEach([3, 5, 7, 9, 11, 13], id: \.self) { hits in edit("\(hits) over \(track.length)", .cross(hits)) }
                 }
-                menu("Algorithms") {
-                    edit("Random Trigs", .randomTrigs)
-                    edit("Mirror", .mirror)
-                    edit("Invert", .invert)
+                menu("Algorithmen") {
+                    edit("Zufalls-Trigs", .randomTrigs)
+                    edit("Spiegeln", .mirror)
+                    edit("Umkehren", .invert)
                     edit("Fibonacci", .fibonacci)
-                    edit("Every 3rd Step", .every(3))
+                    edit("Jeder 3. Step", .every(3))
                 }
-                menu("Create New") {
+                menu("Neu erzeugen") {
                     ForEach(GroovePreset.allCases) { g in Button(g.displayName) { genre(g) } }
                     Divider()
-                    Button("Empty Pattern") { model.replacePattern(RytmPattern(name: model.livePattern.name, bpm: model.livePattern.bpm), "Empty Pattern") }
+                    Button("Leeres Pattern") { model.replacePattern(RytmPattern(name: model.livePattern.name, bpm: model.livePattern.bpm), "Leeres Pattern") }
                 }
                 menu("P-Locks") {
-                    edit("Random P-Locks", .randomPLocks)
-                    edit("Clear P-Locks", .clearPLocks)
+                    edit("P-Locks würfeln", .randomPLocks)
+                    edit("P-Locks leeren", .clearPLocks)
                 }
                 value("LEN \(track.length)", [12, 16, 24, 32, 48, 64]) { length in
                     for i in model.patternTargets where !model.livePattern.tracks[i].isLocked { model.livePattern.tracks[i].length = length }
@@ -302,19 +302,19 @@ struct PatternWorkspaceView: View {
             column {
                 StudioTile(label: "Euclid", tint: StudioSurface.amber, isActive: showEuclid) { showEuclid.toggle() }
                     .popover(isPresented: $showEuclid, arrowEdge: .top) { euclidPopover }
-                StudioTile(label: "Length =") {
-                    model.replacePattern(PatternTools.setLength(track.length, in: model.livePattern), "All Lengths \(track.length)")
+                StudioTile(label: "Länge =") {
+                    model.replacePattern(PatternTools.setLength(track.length, in: model.livePattern), "Alle Längen \(track.length)")
                 }
-                menu("Rand Retrigs") {
-                    edit("Random Retrigs", .randomRetrigs)
-                    edit("Clear Retrigs", .clearRetrigs)
+                menu("Retrigs würfeln") {
+                    edit("Zufalls-Retrigs", .randomRetrigs)
+                    edit("Retrigs leeren", .clearRetrigs)
                 }
-                menu("Retrig & Tools") {
-                    edit("Slower Retrigs", .halveRetrigs)
-                    edit("Faster Retrigs", .doubleRetrigs)
-                    edit("Random Trig Lengths", .randomLength)
+                menu("Retrig & Werkzeuge") {
+                    edit("Langsamere Retrigs", .halveRetrigs)
+                    edit("Schnellere Retrigs", .doubleRetrigs)
+                    edit("Zufällige Trig-Längen", .randomLength)
                     Button("Dilla Humanize") { model.humanizePattern() }
-                    Button("A4 Scale Sequence") { model.rollA4Flavor() }
+                    Button("A4-Tonleiter-Sequenz") { model.rollA4Flavor() }
                 }
                 value("SPD \(track.speed?.rawValue ?? TrackSpeed.normal.rawValue)", TrackSpeed.allCases, title: \.rawValue) { speed in
                     for i in model.patternTargets { model.livePattern.tracks[i].speed = speed }
@@ -322,42 +322,42 @@ struct PatternWorkspaceView: View {
                 value("BPM \(Int(model.livePattern.bpm))", [90, 110, 122, 128, 132, 136, 142, 160]) { model.livePattern.bpm = Double($0) }
             }
             column {
-                pair("Micro", "arrow.left", "Micro Earlier", .microEarlier, "arrow.right", "Micro Later", .microLater, .microClear)
-                pair("Velocity", "arrow.down", "Velocity Down", .velocityDown, "arrow.up", "Velocity Up", .velocityUp, .velocityReset)
-                menu("Random") {
+                pair("Micro", "arrow.left", "Micro früher", .microEarlier, "arrow.right", "Micro später", .microLater, .microClear)
+                pair("VEL", "arrow.down", "Velocity runter", .velocityDown, "arrow.up", "Velocity hoch", .velocityUp, .velocityReset)
+                menu("Zufall") {
                     edit("Velocity", .randomVelocity)
-                    edit("Micro Timing", .randomMicro)
-                    edit("Trig Length", .randomLength)
-                    edit("Notes", .randomNotes)
+                    edit("Micro-Timing", .randomMicro)
+                    edit("Trig-Länge", .randomLength)
+                    edit("Noten", .randomNotes)
                 }
-                StudioTile(label: "Linear") { model.editPattern(.velocityRamp, "Velocity Ramp") }
-                slotGrid(title: "Load", tint: StudioSurface.red, bank: model.patternBankView,
+                StudioTile(label: "Linear") { model.editPattern(.velocityRamp, "Velocity-Rampe") }
+                slotGrid(title: "Laden", tint: StudioSurface.red, bank: model.patternBankView,
                          selectBank: { model.patternBankView = $0 }) { model.loadPattern(fromSlot: model.patternBankView * 16 + $0) }
                     .frame(minHeight: 48)
             }
             column {
-                StudioTile(label: "Swap") { model.editPattern(.swapHalves, "Swap Halves") }
-                StudioTile(label: "Nudge") { model.editPattern(.nudge, "Nudge") }
-                StudioTile(label: "Collapse") { model.editPattern(.collapse, "Collapse") }
-                StudioTile(label: "Double") { model.editPattern(.double, "Double") }
-                StudioTile(label: "RND Notes") { model.editPattern(.randomNotes, "Random Notes") }
-                StudioTile(label: "CLR Notes") { model.editPattern(.clearNotes, "Clear Notes") }
+                StudioTile(label: "Tauschen") { model.editPattern(.swapHalves, "Hälften tauschen") }
+                StudioTile(label: "Schieben") { model.editPattern(.nudge, "Schieben") }
+                StudioTile(label: "Stauchen") { model.editPattern(.collapse, "Stauchen") }
+                StudioTile(label: "Verdoppeln") { model.editPattern(.double, "Verdoppeln") }
+                StudioTile(label: "RND Noten") { model.editPattern(.randomNotes, "Zufallsnoten") }
+                StudioTile(label: "Noten leer") { model.editPattern(.clearNotes, "Noten leeren") }
             }
             column {
-                arrow("arrow.up", "Move Track Up") { model.moveSelectedTrack(by: 1) }
+                arrow("arrow.up", "Spur nach oben") { model.moveSelectedTrack(by: 1) }
                 HStack(spacing: 2) {
-                    arrow("arrow.left", "Shift Left") { model.editPattern(.shiftLeft, "Shift Left") }
-                    arrow("arrow.right", "Shift Right") { model.editPattern(.shiftRight, "Shift Right") }
+                    arrow("arrow.left", "Nach links") { model.editPattern(.shiftLeft, "Nach links") }
+                    arrow("arrow.right", "Nach rechts") { model.editPattern(.shiftRight, "Nach rechts") }
                 }
-                arrow("arrow.down", "Move Track Down") { model.moveSelectedTrack(by: -1) }
-                StudioTile(label: "Spread") { model.editPattern(.spread, "Spread") }
-                StudioTile(label: "+ Ghost") { model.editPattern(.ghosts, "Ghost Trigs") }
-                StudioTile(label: "CLR Page", tint: StudioSurface.red, filled: true) {
-                    model.editPattern(.clearPage(firstStep), "Clear Page")
+                arrow("arrow.down", "Spur nach unten") { model.moveSelectedTrack(by: -1) }
+                StudioTile(label: "Verteilen") { model.editPattern(.spread, "Verteilen") }
+                StudioTile(label: "+ Ghost") { model.editPattern(.ghosts, "Ghost-Trigs") }
+                StudioTile(label: "Seite leer", tint: StudioSurface.red, filled: true) {
+                    model.editPattern(.clearPage(firstStep), "Seite leeren")
                 }
             }
             column {
-                StudioTile(label: "Fill Snaps", tint: StudioSurface.amber, filled: true) { model.fillPatternSnapshots() }
+                StudioTile(label: "Snaps füllen", tint: StudioSurface.amber, filled: true) { model.fillPatternSnapshots() }
                 StudioTile(label: "PTN GEN", tint: StudioSurface.blue, filled: true) { model.applySelectedGroove() }
                 StudioTile(label: "Snaps → Bank \(Self.banks[model.patternSnapshotBank])", tint: StudioSurface.amber, filled: true) {
                     if model.occupiedSlots(inBank: model.patternSnapshotBank) > 0 {
@@ -366,10 +366,10 @@ struct PatternWorkspaceView: View {
                         model.storePatternSnapshots(inBank: model.patternSnapshotBank)
                     }
                 }
-                slotGrid(title: "Target", tint: StudioSurface.muteGreen, bank: model.patternSnapshotBank,
+                slotGrid(title: "Ziel", tint: StudioSurface.muteGreen, bank: model.patternSnapshotBank,
                          selectBank: { model.patternSnapshotBank = $0 }, selectSlot: nil)
                     .frame(minHeight: 24)
-                StudioTile(label: "CLR All", tint: StudioSurface.red, filled: true) { model.editPattern(.clearAll, "Clear") }
+                StudioTile(label: "Alles leer", tint: StudioSurface.red, filled: true) { model.editPattern(.clearAll, "Leeren") }
             }
         }
     }
@@ -378,10 +378,10 @@ struct PatternWorkspaceView: View {
         @Bindable var model = model
         let t = trackIndex
         return Form {
-            Stepper("Pulses: \(track.euclideanPulses)", value: $model.livePattern.tracks[t].euclideanPulses, in: 0...64)
+            Stepper("Pulse: \(track.euclideanPulses)", value: $model.livePattern.tracks[t].euclideanPulses, in: 0...64)
             Stepper("Steps: \(track.euclideanSteps)", value: $model.livePattern.tracks[t].euclideanSteps, in: 1...64)
-            Stepper("Rotate: \(track.euclideanOffset)", value: $model.livePattern.tracks[t].euclideanOffset, in: 0...63)
-            Button("Apply to T\(t + 1)") { model.applyEuclideanToSelectedTrack() }
+            Stepper("Drehen: \(track.euclideanOffset)", value: $model.livePattern.tracks[t].euclideanOffset, in: 0...63)
+            Button("Auf T\(t + 1) anwenden") { model.applyEuclideanToSelectedTrack() }
         }
         .padding(Space.lg)
         .frame(width: 224)
@@ -443,7 +443,7 @@ struct PatternWorkspaceView: View {
             Text(title).font(.studio.weight(.bold)).frame(maxWidth: .infinity)
             arrow(downSymbol, downTitle) { model.editPattern(down, downTitle) }
             arrow(upSymbol, upTitle) { model.editPattern(up, upTitle) }
-            arrow("xmark", "Reset \(title)") { model.editPattern(reset, "Reset \(title)") }
+            arrow("xmark", "\(title) zurücksetzen") { model.editPattern(reset, "\(title) zurücksetzen") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(StudioSurface.tileDark)

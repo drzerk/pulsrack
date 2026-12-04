@@ -11,10 +11,10 @@ struct NavigationRail: View {
                       help: "\(item.title) (⌘\(String(item.shortcutKey.character).uppercased()))") { model.sidebar = item }
             }
             Spacer(minLength: Space.xs)
-            entry("AI", symbol: "sparkles", isOn: model.showAICoPilot, help: "AI Co-Pilot (⌘K)") {
+            entry("KI", symbol: "sparkles", isOn: model.showAICoPilot, help: "KI-Co-Pilot (⌘K)") {
                 withAnimation(Motion.quick) { model.showAICoPilot.toggle() }
             }
-            entry("Light/Dark", symbol: "circle.lefthalf.filled", isOn: false, help: "Toggle Dark Mode (⇧⌘D)") {
+            entry("Hell/Dunkel", symbol: "circle.lefthalf.filled", isOn: false, help: "Dunkelmodus umschalten (⇧⌘D)") {
                 ThemeStore.shared.toggleDarkMode()
             }
         }

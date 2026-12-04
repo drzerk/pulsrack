@@ -21,9 +21,9 @@ struct PulsrackApp: App {
         .commands {
 
             CommandGroup(before: .toolbar) {
-                Button("Toggle Dark Mode") { ThemeStore.shared.toggleDarkMode() }
+                Button("Dunkelmodus umschalten") { ThemeStore.shared.toggleDarkMode() }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
-                Picker("Appearance", selection: Bindable(ThemeStore.shared).mode) {
+                Picker("Erscheinungsbild", selection: Bindable(ThemeStore.shared).mode) {
                     ForEach(AppearanceMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -32,74 +32,74 @@ struct PulsrackApp: App {
             }
 
             CommandGroup(replacing: .newItem) {
-                Button("New Kit") { model.createNewKit() }
+                Button("Neues Kit") { model.createNewKit() }
                     .keyboardShortcut("n")
-                Button("Duplicate Active Kit") { model.duplicateActiveKit() }
+                Button("Aktives Kit duplizieren") { model.duplicateActiveKit() }
                     .keyboardShortcut("d")
                 Divider()
-                Button("Import MIDI into Pattern…") {
-                    if let url = FilePanels.openMIDI("Import MIDI into the Pattern") { model.importMIDI(url) }
+                Button("MIDI ins Pattern importieren…") {
+                    if let url = FilePanels.openMIDI("MIDI ins Pattern importieren") { model.importMIDI(url) }
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
-                Button("Import Collider Archive…") { FilePanels.openImportPanel(into: model) }
+                Button("Collider-Archiv importieren…") { FilePanels.openImportPanel(into: model) }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
-                Button("Export Kit SysEx (.syx)…") { FilePanels.exportActiveKitSyx(from: model) }
+                Button("Kit als SysEx exportieren (.syx)…") { FilePanels.exportActiveKitSyx(from: model) }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
             }
 
             CommandGroup(replacing: .undoRedo) {
-                Button("Undo") { model.undo() }
+                Button("Widerrufen") { model.undo() }
                     .keyboardShortcut("z")
                     .disabled(!model.canUndo)
-                Button("Redo") { model.redo() }
+                Button("Wiederholen") { model.redo() }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(!model.canRedo)
             }
 
             CommandGroup(replacing: .help) {
-                Button("Pulsrack Help") { model.showHelp = true }
+                Button("Pulsrack-Hilfe") { model.showHelp = true }
                     .keyboardShortcut("?")
-                Button("Setup Assistant…") { model.showSetupAssistant = true }
+                Button("Einrichtungs-Assistent…") { model.showSetupAssistant = true }
             }
 
-            CommandMenu("Set") {
-                Button("Add Current Kit and Pattern to Set") { model.addCurrentToSetlist() }
+            CommandMenu("Setlist") {
+                Button("Aktuelles Kit und Pattern zur Setlist") { model.addCurrentToSetlist() }
                     .keyboardShortcut("a", modifiers: [.command, .option])
-                Button("Stage View") { model.startPerforming() }
+                Button("Bühnenansicht") { model.startPerforming() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
-                Button("Keep Version Now") { model.keepVersions(reason: "Kept by hand") }
+                Button("Version jetzt sichern") { model.keepVersions(reason: "Von Hand gesichert") }
                     .keyboardShortcut("s")
-                Button("Save Current Pattern to Library") { model.saveCurrentPatternToLibrary() }
+                Button("Aktuelles Pattern in die Bibliothek") { model.saveCurrentPatternToLibrary() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
             }
 
-            CommandMenu("Record") {
-                Button("Start or Stop Recording") { model.toggleRecording() }
+            CommandMenu("Aufnahme") {
+                Button("Aufnahme starten oder stoppen") { model.toggleRecording() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
-                Button("Show Recordings") { model.recorder.revealTakes() }
+                Button("Aufnahmen zeigen") { model.recorder.revealTakes() }
                 Divider()
-                Button("Auto Mix for Live…") { model.showAutoMix = true }
+                Button("Auto-Mix für Live…") { model.showAutoMix = true }
                     .keyboardShortcut("m", modifiers: [.command, .option])
                     .disabled(model.levelsLocked)
             }
 
             CommandMenu("Sounds") {
-                Button("Import Sounds…") { FilePanels.openSoundImport(into: model) }
+                Button("Sounds importieren…") { FilePanels.openSoundImport(into: model) }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button("Save Selected Track as Sound") { model.saveTrackAsSound() }
+                Button("Sound der gewählten Spur speichern") { model.saveTrackAsSound() }
                     .keyboardShortcut("s", modifiers: [.command, .option])
-                Button("Load Sound onto Selected Track") { model.loadSelectedSound() }
+                Button("Sound auf gewählte Spur laden") { model.loadSelectedSound() }
                     .keyboardShortcut("l", modifiers: [.command, .option])
                     .disabled(model.selectedSoundID == nil)
                 Divider()
-                Button("Send Sound to Selected Track on Rytm") { model.sendSelectedSoundToRytm() }
+                Button("Sound an die gewählte Spur am Rytm senden") { model.sendSelectedSoundToRytm() }
                     .keyboardShortcut("p", modifiers: [.command, .option])
                     .disabled(model.selectedSoundID == nil)
-                Button("Get Selected Track's Sound from Rytm") { model.getTrackSoundFromRytm() }
+                Button("Sound der gewählten Spur vom Rytm holen") { model.getTrackSoundFromRytm() }
                     .keyboardShortcut("g", modifiers: [.command, .option])
-                Button("Get Sound Pool from Rytm") { model.getSoundPoolFromRytm() }
+                Button("Sound-Pool vom Rytm holen") { model.getSoundPoolFromRytm() }
                 Divider()
-                Button("Export Shown Sounds (.syx)…") { FilePanels.exportSounds(from: model) }
+                Button("Gezeigte Sounds exportieren (.syx)…") { FilePanels.exportSounds(from: model) }
             }
 
             CommandMenu("Studio") {
@@ -108,28 +108,28 @@ struct PulsrackApp: App {
                         .keyboardShortcut(item.shortcutKey, modifiers: [.command])
                 }
                 Divider()
-                Button("Toggle Integrated AI Co-Pilot") { model.showAICoPilot.toggle() }
+                Button("KI-Co-Pilot ein- und ausblenden") { model.showAICoPilot.toggle() }
                     .keyboardShortcut("k")
-                Button("Switch Rig: Rytm / Analog Four / Dual") {
+                Button("Gerät wechseln: Rytm / Analog Four / Beide") {
                     let all = RigMode.allCases
                     let idx = all.firstIndex(of: model.rigMode) ?? 0
                     model.rigMode = all[(idx + 1) % all.count]
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 Divider()
-                Button("Roll Active Flavor") { model.rollSelectedFlavor() }
+                Button("Aktiven Flavor würfeln") { model.rollSelectedFlavor() }
                     .keyboardShortcut("r")
-                Button("Apply Dilla Humanize") { model.humanizePattern() }
+                Button("Dilla-Humanize anwenden") { model.humanizePattern() }
                     .keyboardShortcut("h", modifiers: [.command, .shift])
-                Button("Commit Performances to Kit") { model.commitPerformancesToKit() }
+                Button("Performances ins Kit übernehmen") { model.commitPerformancesToKit() }
                     .keyboardShortcut(.return, modifiers: [.command])
                 Divider()
-                Button("Toggle Selected Track Lock") { model.toggleTrackLock(model.selectedTrackNumber) }
+                Button("Sperre der gewählten Spur umschalten") { model.toggleTrackLock(model.selectedTrackNumber) }
                     .keyboardShortcut("l")
                 Divider()
-                Button("Push Kit to Rytm Workbuffer") { model.pushKitToRytmWorkbuffer() }
+                Button("Kit an den Rytm senden") { model.pushKitToRytmWorkbuffer() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
-                Button("Pull Kit from Rytm Workbuffer") { model.requestKitFromRytmWorkbuffer() }
+                Button("Kit vom Rytm holen") { model.requestKitFromRytmWorkbuffer() }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
             }
         }
@@ -176,7 +176,7 @@ enum Store {
         do {
             try LegacyData.migrate(from: old, to: dir)
         } catch {
-            NSLog("Pulsrack could not copy the old data: %@", error.localizedDescription)
+            NSLog("Pulsrack konnte die alten Daten nicht kopieren: %@", error.localizedDescription)
             return old.appending(path: "\(LegacyData.oldName).store")
         }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -198,7 +198,7 @@ enum Store {
                 configurations: ModelConfiguration(url: url)
             )
         } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
+            fatalError("Die Datenbank unter \(url.path) lässt sich nicht öffnen: \(error)")
         }
     }
 }

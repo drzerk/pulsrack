@@ -19,14 +19,14 @@ struct SoundPoolWorkspaceView: View {
         .padding(Space.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gridArea("sounds-page", inset: Space.sm)
-        .confirmationDialog("Delete “\(pendingDelete?.title ?? "")” from the Sound Pool?",
+        .confirmationDialog("„\(pendingDelete?.title ?? "")“ aus dem Sound-Pool löschen?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
-            Button("Delete", role: .destructive) {
+            Button("Löschen", role: .destructive) {
                 if let doc = pendingDelete { model.deleteSound(doc) }
                 pendingDelete = nil
             }
         } message: {
-            Text("This cannot be undone. Files and the Rytm are not changed.")
+            Text("Das lässt sich nicht widerrufen. Dateien und Rytm bleiben unverändert.")
         }
     }
 
@@ -37,50 +37,50 @@ struct SoundPoolWorkspaceView: View {
         let rows = shown
         return VStack(spacing: 0) {
             HStack(spacing: Space.sm) {
-                Text("SOUND POOL · \(rows.count) OF \(sounds.count)")
+                Text("SOUND-POOL · \(rows.count) VON \(sounds.count)")
                     .font(.studio.weight(.heavy).monospacedDigit())
                 Spacer(minLength: Space.sm)
-                Toggle("Only for T\(model.selectedDrumTrack.trackNumber) \(model.selectedDrumTrack.role.code)", isOn: $model.soundsFitTrackOnly)
+                Toggle("Nur für T\(model.selectedDrumTrack.trackNumber) \(model.selectedDrumTrack.role.code)", isOn: $model.soundsFitTrackOnly)
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
-                TextField("Search name, machine, source", text: $model.soundSearch)
+                TextField("Name, Maschine, Herkunft suchen", text: $model.soundSearch)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .frame(width: 220)
-                Button("Import…") { FilePanels.openSoundImport(into: model) }
+                Button("Importieren…") { FilePanels.openSoundImport(into: model) }
                     .controlSize(.small)
-                    .help("Import .arsnd presets, .syx dumps or whole folders (⇧⌘O)")
+                    .help(".arsnd-Presets, .syx-Dumps oder ganze Ordner importieren (⇧⌘O)")
             }
             .padding(Space.sm)
             .background(StudioSurface.cardHeader)
 
             if sounds.isEmpty {
                 ContentUnavailableView {
-                    Label("No Sounds Yet", systemImage: "waveform.circle")
+                    Label("Noch keine Sounds", systemImage: "waveform.circle")
                 } description: {
-                    Text("Import .arsnd presets or a project .syx, save a track's sound, or read the pool from the Rytm.")
+                    Text("Importiere .arsnd-Presets oder eine Projekt-.syx, speichere den Sound einer Spur oder lies den Pool vom Rytm.")
                 } actions: {
-                    Button("Import Sounds…") { FilePanels.openSoundImport(into: model) }
+                    Button("Sounds importieren…") { FilePanels.openSoundImport(into: model) }
                         .buttonStyle(.borderedProminent)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if rows.isEmpty {
                 ContentUnavailableView("No Matching Sounds", systemImage: "magnifyingglass",
-                                       description: Text("Change the search or show sounds for every track."))
+                                       description: Text("Ändere die Suche oder zeige Sounds für alle Spuren."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Table(rows, selection: $model.selectedSoundID) {
                     TableColumn("Name") { Text($0.title).fontWeight(.semibold) }
-                    TableColumn("Machine") { Text($0.machine.name) }
-                    TableColumn("Source") { Text($0.origin).foregroundStyle(.secondary) }
+                    TableColumn("Maschine") { Text($0.machine.name) }
+                    TableColumn("Herkunft") { Text($0.origin).foregroundStyle(.secondary) }
                 }
                 .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
                     if let doc = sounds.first(where: { ids.contains($0.persistentModelID) }) {
-                        Button("Load onto Track \(model.selectedDrumTrack.trackNumber)") {
+                        Button("Auf Spur \(model.selectedDrumTrack.trackNumber) laden") {
                             model.selectedSoundID = doc.persistentModelID
                             model.loadSelectedSound()
                         }
-                        Button("Delete…", role: .destructive) { pendingDelete = doc }
+                        Button("Löschen…", role: .destructive) { pendingDelete = doc }
                     }
                 } primaryAction: { ids in
                     model.selectedSoundID = ids.first
@@ -105,7 +105,7 @@ struct SoundPoolWorkspaceView: View {
                 details(doc, sound)
             } else {
                 ContentUnavailableView("No Sound Selected", systemImage: "hand.point.up.left",
-                                       description: Text("Pick a sound to see its values. Double-click loads it."))
+                                       description: Text("Wähle einen Sound, um seine Werte zu sehen. Doppelklick lädt ihn."))
                     .frame(maxHeight: .infinity)
             }
         }
@@ -136,29 +136,29 @@ struct SoundPoolWorkspaceView: View {
         let fits = selected?.sound?.fits(track.role) ?? false
         return VStack(spacing: Space.xs) {
             Button { model.loadSelectedSound() } label: {
-                Text("Load onto T\(track.trackNumber) \(track.role.code)").frame(maxWidth: .infinity)
+                Text("Auf T\(track.trackNumber) \(track.role.code) laden").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!fits)
             Button { model.saveTrackAsSound() } label: {
-                Text("Save T\(track.trackNumber) “\(track.sound.name)” to Pool").lineLimit(1).frame(maxWidth: .infinity)
+                Text("T\(track.trackNumber) „\(track.sound.name)“ in den Pool").lineLimit(1).frame(maxWidth: .infinity)
             }
             HStack(spacing: Space.xs) {
-                Button { model.sendSelectedSoundToRytm() } label: { Text("Send to Rytm").frame(maxWidth: .infinity) }
+                Button { model.sendSelectedSoundToRytm() } label: { Text("An den Rytm senden").frame(maxWidth: .infinity) }
                     .disabled(!fits || model.isSysExBusy)
-                    .help("Plays the selected sound on this track of the Rytm. Its current sound is backed up first.")
-                Button { model.getTrackSoundFromRytm() } label: { Text("Get Track").frame(maxWidth: .infinity) }
+                    .help("Spielt den gewählten Sound auf dieser Spur des Rytm. Der jetzige Sound wird vorher gesichert.")
+                Button { model.getTrackSoundFromRytm() } label: { Text("Spur holen").frame(maxWidth: .infinity) }
                     .disabled(model.isSysExBusy)
-                    .help("Adds the sound this track plays on the Rytm to the pool")
+                    .help("Nimmt den Sound, den diese Spur am Rytm spielt, in den Pool auf")
             }
             if model.isReadingPool {
-                Button { model.poolRead?.cancel() } label: { Text("Stop Reading").frame(maxWidth: .infinity) }
+                Button { model.poolRead?.cancel() } label: { Text("Lesen stoppen").frame(maxWidth: .infinity) }
             } else {
-                Button { model.getSoundPoolFromRytm() } label: { Text("Get Sound Pool from Rytm").frame(maxWidth: .infinity) }
+                Button { model.getSoundPoolFromRytm() } label: { Text("Sound-Pool vom Rytm holen").frame(maxWidth: .infinity) }
                     .disabled(model.isSysExBusy)
             }
             if let doc = selected, !fits {
-                Text("\(doc.machine.name) does not run on \(track.role.code).")
+                Text("\(doc.machine.name) läuft nicht auf \(track.role.code).")
                     .font(.studio)
                     .foregroundStyle(.secondary)
             }
@@ -178,7 +178,7 @@ struct SoundPoolWorkspaceView: View {
                     Text("\(doc.machine.name) · \(doc.origin)").font(.studio).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                Button("Delete…", role: .destructive) { pendingDelete = doc }
+                Button("Löschen…", role: .destructive) { pendingDelete = doc }
                     .controlSize(.small)
             }
             ScrollView {

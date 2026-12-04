@@ -89,7 +89,7 @@ struct ContentView: View {
 enum FilePanels {
     static func openImportPanel(into model: AppModel) {
         let panel = NSOpenPanel()
-        panel.title = "Import Elektron Project (.syx / .pulsrackproj) or Collider Archive"
+        panel.title = "Elektron-Projekt (.syx / .pulsrackproj) oder Collider-Archiv importieren"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -106,7 +106,7 @@ enum FilePanels {
             model.projectA = proj
             if let k = proj.rytmKits.first { model.liveKit = k }
             if let ak = proj.a4Kits.first { model.liveA4Kit = ak }
-            model.statusMessage = "Imported Project '\(proj.name)'"
+            model.statusMessage = "Projekt „\(proj.name)“ importiert"
             return
         }
         if ext == "mid" || ext == "midi" {
@@ -124,7 +124,7 @@ enum FilePanels {
             let added = model.addSounds(sounds)
             if !sounds.isEmpty, !ProjectOrganizer.splitSysExFrames(data).contains(where: { ElektronSysEx.parse($0).map { $0.object != .sound } ?? true }) {
                 model.sidebar = .sounds
-                model.statusMessage = "Added \(added) of \(sounds.count) Sounds to the Sound Pool"
+                model.statusMessage = "\(added) von \(sounds.count) Sounds in den Sound-Pool aufgenommen"
                 return
             }
             let frames = ProjectOrganizer.splitSysExFrames(data)
@@ -142,7 +142,7 @@ enum FilePanels {
             let importedProj = ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
             model.projectB = importedProj
             model.sidebar = .projects
-            model.statusMessage = "Imported SysEx Bundle into Project B (\(importedProj.populatedSlotCount) patterns, \(importedProj.rytmKits.count) kits, \(added) new Sounds)"
+            model.statusMessage = "SysEx-Paket in Projekt B importiert (\(importedProj.populatedSlotCount) Patterns, \(importedProj.rytmKits.count) Kits, \(added) neue Sounds)"
             return
         }
         model.importColliderArchive(from: url)
@@ -150,7 +150,7 @@ enum FilePanels {
 
     static func importProjectFile(into model: AppModel, targetIsA: Bool) {
         let panel = NSOpenPanel()
-        panel.title = "Import Project into \(targetIsA ? "Project A" : "Project B")"
+        panel.title = "Projekt in \(targetIsA ? "Projekt A" : "Projekt B") importieren"
         panel.canChooseFiles = true
         if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
             let proj: ElektronProject
@@ -164,14 +164,14 @@ enum FilePanels {
                 return
             }
             if targetIsA { model.projectA = proj } else { model.projectB = proj }
-            model.statusMessage = "Loaded '\(proj.name)' into \(targetIsA ? "Project A" : "Project B")"
+            model.statusMessage = "„\(proj.name)“ in \(targetIsA ? "Projekt A" : "Projekt B") geladen"
         }
     }
 
     static func exportProjectFile(_ project: ElektronProject, asSysEx: Bool, model: AppModel) {
         let panel = NSSavePanel()
         let ext = asSysEx ? "syx" : "pulsrackproj"
-        panel.title = asSysEx ? "Export Pulsrack Project Bundle (.syx, for Pulsrack only)" : "Export Pulsrack Dual-Rig Project (.pulsrackproj)"
+        panel.title = asSysEx ? "Pulsrack-Projektpaket exportieren (.syx, nur für Pulsrack)" : "Pulsrack-Projekt exportieren (.pulsrackproj)"
         panel.nameFieldStringValue = "\(project.name).\(ext)"
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         if panel.runModal() == .OK, let url = panel.url {
@@ -180,14 +180,14 @@ enum FilePanels {
                 : (try? ProjectOrganizer.exportProjectJSON(project))
             if let outData {
                 try? outData.write(to: url)
-                model.statusMessage = "Exported \(url.lastPathComponent) (\(outData.count) bytes)"
+                model.statusMessage = "\(url.lastPathComponent) exportiert (\(outData.count) Bytes)"
             }
         }
     }
 
     static func openSoundImport(into model: AppModel) {
         let panel = NSOpenPanel()
-        panel.title = "Import Sounds (.arsnd, .syx or folders)"
+        panel.title = "Sounds importieren (.arsnd, .syx oder Ordner)"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
@@ -201,36 +201,36 @@ enum FilePanels {
         let sounds = model.shownSounds().compactMap(\.sound)
         let exportable = sounds.filter { $0.deviceRaw != nil }.prefix(128)
         guard !exportable.isEmpty else {
-            model.statusMessage = "None of the shown Sounds has device data to export."
+            model.statusMessage = "Keiner der gezeigten Sounds hat Gerätedaten zum Exportieren."
             return
         }
         let panel = NSSavePanel()
-        panel.title = "Export Sounds as Pool Slots 1–\(exportable.count) (.syx)"
-        panel.message = "Sending this file to the Rytm overwrites those slots of the project's Sound Pool."
+        panel.title = "Sounds als Pool-Plätze 1–\(exportable.count) exportieren (.syx)"
+        panel.message = "Wird diese Datei an den Rytm gesendet, überschreibt sie diese Plätze im Sound-Pool des Projekts."
         panel.nameFieldStringValue = "Sounds.syx"
         panel.allowedContentTypes = [UTType(filenameExtension: "syx") ?? .data]
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 try SoundFiles.sysEx(Array(exportable)).write(to: url)
-                model.statusMessage = "Exported \(exportable.count) of \(sounds.count) shown Sounds"
+                model.statusMessage = "\(exportable.count) von \(sounds.count) gezeigten Sounds exportiert"
             } catch {
-                model.statusMessage = "Could not export: \(error.localizedDescription)"
+                model.statusMessage = "Export fehlgeschlagen: \(error.localizedDescription)"
             }
         }
     }
 
     static func exportActiveKitSyx(from model: AppModel) {
         let panel = NSSavePanel()
-        panel.title = "Export Kit as SysEx (.syx)"
+        panel.title = "Kit als SysEx exportieren (.syx)"
         panel.nameFieldStringValue = "\(model.liveKit.name).syx"
         panel.allowedContentTypes = [UTType(filenameExtension: "syx") ?? .data]
         guard let syx = model.liveKitSysEx() else {
-            model.statusMessage = "Get a Kit from the Rytm or open its .syx first; the export builds on it."
+            model.statusMessage = "Hole zuerst ein Kit vom Rytm oder öffne seine .syx; der Export baut darauf auf."
             return
         }
         if panel.runModal() == .OK, let url = panel.url {
             try? syx.write(to: url)
-            model.statusMessage = "Exported \(url.lastPathComponent)"
+            model.statusMessage = "\(url.lastPathComponent) exportiert"
         }
     }
 }

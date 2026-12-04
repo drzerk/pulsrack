@@ -73,14 +73,14 @@ extension AppModel {
     /// A button edit: one undo step.
     func replaceA4(_ next: A4Kit, _ name: String) {
         guard next != liveA4Kit else {
-            statusMessage = "\(name): nothing to change (locked or already so)"
+            statusMessage = "\(name): nichts zu ändern (gesperrt oder schon so)"
             return
         }
         pushUndoSnapshot()
         let old = liveA4Kit
         liveA4Kit = next
         sendA4(from: old, to: next)
-        statusMessage = a4MIDIOutputID == nil ? "\(name) (no Analog Four output chosen)" : name
+        statusMessage = a4MIDIOutputID == nil ? "\(name) (kein Analog-Four-Ausgang gewählt)" : name
     }
 
     /// Sends differences to the Analog Four, and only to the output chosen for it.
@@ -127,7 +127,7 @@ extension AppModel {
             next.tracks[i].modulation = source.modulation
             next.tracks[i].level = source.level
         }
-        replaceA4(next, "Paste Track")
+        replaceA4(next, "Spur einsetzen")
     }
 
     func arpeggiateA4Pattern() {
@@ -135,18 +135,18 @@ extension AppModel {
         for i in a4Targets {
             A4Generator.generateScaleSequence(for: &liveA4Pattern.tracks[i], root: musicalRoot, scale: musicalScale, density: 8)
         }
-        statusMessage = "Arpeggio in \(musicalRoot.label) \(musicalScale.rawValue) (Pattern stays in the app)"
+        statusMessage = "Arpeggio in \(musicalRoot.label) \(musicalScale.rawValue) (Pattern bleibt in der App)"
     }
 
     func captureA4Snapshot(_ slot: Int) {
         a4Snapshots[slot] = liveA4Kit
-        statusMessage = "Saved Snapshot K\(slot + 1)"
+        statusMessage = "Snapshot K\(slot + 1) gespeichert"
     }
 
     func recallA4Snapshot(_ slot: Int) {
         guard let kit = a4Snapshots[slot] else { return captureA4Snapshot(slot) }
         a4SnapshotSlot = slot
-        replaceA4(A4Tools.morph(from: kit, to: kit, amount: 0, base: liveA4Kit), "Loaded Snapshot K\(slot + 1)")
+        replaceA4(A4Tools.morph(from: kit, to: kit, amount: 0, base: liveA4Kit), "Snapshot K\(slot + 1) geladen")
     }
 
     /// Morphs from the selected snapshot to the next stored one.
@@ -154,7 +154,7 @@ extension AppModel {
         a4Morph = min(max(amount, 0), 1)
         guard let from = a4Snapshots[a4SnapshotSlot],
               let to = (1..<12).lazy.compactMap({ self.a4Snapshots[(self.a4SnapshotSlot + $0) % 12] }).first else {
-            statusMessage = "Morph needs two stored snapshots"
+            statusMessage = "Morph braucht zwei gespeicherte Snapshots"
             return
         }
         changeA4 { $0 = A4Tools.morph(from: from, to: to, amount: a4Morph, base: $0) }
@@ -167,12 +167,12 @@ extension AppModel {
             kit = A4Tools.apply([.randomMotion, .filterSweep, .pitchDrift, .slowEnvelope, .fxUp][slot % 5], to: kit, tracks: [slot % 4])
         }
         a4SnapshotSlot = 0
-        statusMessage = "Filled K1–K12 with variations"
+        statusMessage = "K1–K12 mit Variationen gefüllt"
     }
 
     func playA4Key(note: Int, track: Int) {
         guard let destination = a4MIDIOutputID else {
-            statusMessage = "Choose the Analog Four output in Settings (⌘,)"
+            statusMessage = "Analog-Four-Ausgang in den Einstellungen wählen (⌘,)"
             return
         }
         let channel = UInt8(track)
@@ -191,11 +191,11 @@ extension AppModel {
         if patternOnly, let pattern = slot.a4Pattern {
             pushUndoSnapshot()
             liveA4Pattern = pattern
-            statusMessage = "Loaded A4 Pattern \(slot.code)"
+            statusMessage = "A4-Pattern \(slot.code) geladen"
         } else if !patternOnly, let kit = projectA.a4Kit(for: slot) {
-            replaceA4(kit, "Loaded A4 Kit \(kit.name)")
+            replaceA4(kit, "A4-Kit \(kit.name) geladen")
         } else {
-            statusMessage = "Slot \(slot.code) is empty"
+            statusMessage = "Platz \(slot.code) ist leer"
         }
     }
 }

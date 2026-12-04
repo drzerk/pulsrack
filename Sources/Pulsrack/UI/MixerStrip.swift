@@ -43,8 +43,8 @@ struct MixerStrip: View {
                 .padding(.vertical, 2)
                 .background(StudioSurface.encoderWell, in: RoundedRectangle(cornerRadius: Radius.xs))
 
-            key("S", lit: isSoloed, color: StudioSurface.amber, help: "Solo track \(indexLabel)", action: onToggleSolo)
-            key("M", lit: isMuted, color: StudioSurface.red, help: "Mute track \(indexLabel)", action: onToggleMute)
+            key("S", lit: isSoloed, color: StudioSurface.amber, help: "Solo Spur \(indexLabel)", action: onToggleSolo)
+            key("M", lit: isMuted, color: StudioSurface.red, help: "Mute Spur \(indexLabel)", action: onToggleMute)
         }
         .padding(Space.xs)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -106,7 +106,7 @@ struct VUMeter: View {
         .frame(width: 12)
         .accessibilityElement()
         .accessibilityLabel(name)
-        .accessibilityValue(signal.map { $0.peak > 0 ? "\(Int(20 * log10(Double($0.peak)))) decibels" : "silent" } ?? "no input")
+        .accessibilityValue(signal.map { $0.peak > 0 ? "\(Int(20 * log10(Double($0.peak)))) Dezibel" : "silent" } ?? "kein Eingang")
     }
 }
 
@@ -150,7 +150,7 @@ private struct Fader: View {
             )
             .simultaneousGesture(TapGesture(count: 2).onEnded { onChange(Self.resting) })
         }
-        .help("Drag the cap, Shift-drag for fine steps, double-click for 100")
+        .help("Kappe ziehen, mit Shift fein, Doppelklick setzt 100")
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityValue("\(level)")
@@ -268,7 +268,7 @@ private struct Knob: View {
                 .onEnded { _ in dragStart = nil }
         )
         .simultaneousGesture(TapGesture(count: 2).onEnded { onChange(parameter.defaultValue) })
-        .help("\(parameter.name): drag up or down, double-click to reset")
+        .help("\(parameter.name): hoch oder runter ziehen, Doppelklick setzt zurück")
         .accessibilityElement()
         .accessibilityLabel(parameter.name)
         .accessibilityValue(text)

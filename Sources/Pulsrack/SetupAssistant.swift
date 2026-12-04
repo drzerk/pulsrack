@@ -11,59 +11,59 @@ struct SetupAssistant: View {
     @State private var testResult = ""
     @State private var testing = false
 
-    private let titles = ["Welcome", "Connect the Rytm", "Test the Connection", "Ready"]
+    private let titles = ["Willkommen", "Rytm verbinden", "Verbindung testen", "Fertig"]
 
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: Space.lg) {
-            Text("Step \(step + 1) of \(titles.count)").font(.studio).foregroundStyle(.secondary)
+            Text("Schritt \(step + 1) von \(titles.count)").font(.studio).foregroundStyle(.secondary)
             Text(titles[step]).font(.title2.weight(.semibold))
             Group {
                 switch step {
                 case 0:
                     VStack(alignment: .leading, spacing: Space.md) {
-                        Label("Edit Kits, Patterns and Sounds on a large screen", systemImage: "dial.medium")
-                        Label("Mix, record and run a live set", systemImage: "slider.vertical.3")
-                        Label("Pulsrack never writes a saved slot on the Rytm. It sends to working memory and saves a backup first.", systemImage: "checkmark.shield")
+                        Label("Kits, Patterns und Sounds auf großem Bildschirm bearbeiten", systemImage: "dial.medium")
+                        Label("Mischen, aufnehmen und ein Live-Set fahren", systemImage: "slider.vertical.3")
+                        Label("Pulsrack schreibt nie in einen gespeicherten Platz am Rytm. Es sendet in den Arbeitsspeicher und sichert vorher.", systemImage: "checkmark.shield")
                     }
                 case 1:
                     Form {
-                        Picker("MIDI to the Rytm", selection: $model.midiProfile.selectedOutputID) {
-                            Text("None").tag(Int32?.none)
+                        Picker("MIDI zum Rytm", selection: $model.midiProfile.selectedOutputID) {
+                            Text("Keine").tag(Int32?.none)
                             ForEach(model.midiOutputs) { Text($0.name).tag(Int32?.some($0.id)) }
                         }
-                        Picker("MIDI from the Rytm", selection: $model.midiProfile.selectedInputID) {
-                            Text("None").tag(Int32?.none)
+                        Picker("MIDI vom Rytm", selection: $model.midiProfile.selectedInputID) {
+                            Text("Keine").tag(Int32?.none)
                             ForEach(model.midiInputs) { Text($0.name).tag(Int32?.some($0.id)) }
                         }
-                        Button("Search Again") { model.refreshMIDIPorts() }
+                        Button("Erneut suchen") { model.refreshMIDIPorts() }
                     }
                     .formStyle(.grouped)
                     .scrollContentBackground(.hidden)
                 case 2:
                     VStack(alignment: .leading, spacing: Space.md) {
-                        Text("Pulsrack asks the Rytm for the Kit in its working memory. This only reads; nothing changes.")
-                        Button("Ask the Rytm") { test() }
+                        Text("Pulsrack fragt den Rytm nach dem Kit im Arbeitsspeicher. Das liest nur; nichts ändert sich.")
+                        Button("Rytm fragen") { test() }
                             .buttonStyle(.borderedProminent)
                             .disabled(testing || model.midiProfile.selectedInputID == nil || model.midiProfile.selectedOutputID == nil)
-                        Text(testResult.isEmpty ? "No test yet. You can also skip this and connect later." : testResult)
+                        Text(testResult.isEmpty ? "Noch kein Test. Du kannst ihn auch überspringen und später verbinden." : testResult)
                             .foregroundStyle(.secondary)
                     }
                 default:
                     VStack(alignment: .leading, spacing: Space.md) {
-                        Label("Save your Rytm project before you send anything for the first time.", systemImage: "externaldrive")
-                        Label("⌘Z undoes. History keeps earlier versions. Settings > Backup restores the library.", systemImage: "clock.arrow.circlepath")
-                        Label("Help > Pulsrack Help lists the shortcuts.", systemImage: "questionmark.circle")
+                        Label("Speichere dein Rytm-Projekt, bevor du zum ersten Mal etwas sendest.", systemImage: "externaldrive")
+                        Label("⌘Z macht rückgängig. Der Verlauf behält frühere Versionen. Einstellungen > Sicherung stellt die Bibliothek wieder her.", systemImage: "clock.arrow.circlepath")
+                        Label("Hilfe > Pulsrack-Hilfe zeigt die Tastenkürzel.", systemImage: "questionmark.circle")
                     }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 216, alignment: .topLeading)
             HStack {
-                Button("Skip Setup") { finish() }.keyboardShortcut(.cancelAction)
+                Button("Überspringen") { finish() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if step > 0 { Button("Back") { step -= 1 } }
-                Button(step == titles.count - 1 ? "Done" : "Continue") {
+                if step > 0 { Button("Zurück") { step -= 1 } }
+                Button(step == titles.count - 1 ? "Fertig" : "Weiter") {
                     if step == titles.count - 1 { finish() } else { step += 1 }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -76,17 +76,17 @@ struct SetupAssistant: View {
 
     private func test() {
         testing = true
-        testResult = "Waiting for the Rytm…"
+        testResult = "Warte auf den Rytm…"
         Task {
             defer { testing = false }
             guard let dump = await model.fetchWorking(.kit) else {
-                testResult = "No answer. Check the USB cable, the two MIDI ports above, and that no other program holds them."
+                testResult = "Keine Antwort. Prüfe USB-Kabel, die beiden MIDI-Anschlüsse oben und ob ein anderes Programm sie belegt."
                 return
             }
             if let kit = RytmDeviceKit(raw: dump.raw) {
-                testResult = "The Rytm answered: Kit “\(kit.kit().name)”, format \(kit.formatName)."
+                testResult = "Der Rytm hat geantwortet: Kit „\(kit.kit().name)“, Format \(kit.formatName)."
             } else {
-                testResult = "The Rytm answered, but with a Kit format Pulsrack does not know."
+                testResult = "Der Rytm hat geantwortet, aber mit einem Kit-Format, das Pulsrack nicht kennt."
             }
         }
     }
@@ -102,21 +102,21 @@ struct HelpSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let rows: [(String, String)] = [
-        ("⌘1 … ⌘9, ⌘B, ⌘0, ⌘Y", "Pages, in the order of the rail"),
-        ("⇧⌘G / ⇧⌘P", "Get / send the Kit"),
-        ("⌘Z / ⇧⌘Z", "Undo / redo"),
-        ("⌥⌘R", "Start or stop recording"),
-        ("⌥⌘M", "Auto Mix for live"),
-        ("⇧⌘F", "Stage view; arrows change the entry, Esc leaves"),
-        ("⇧⌘O", "Import sounds"),
-        ("⌥⌘I", "Import a MIDI file into the Pattern; or drop it on the window"),
-        ("⌘U", "Plugins: Audio Units and MIDI files per track"),
-        ("⌘K", "AI Co-Pilot"),
+        ("⌘1 … ⌘9, ⌘B, ⌘0, ⌘Y", "Seiten in der Reihenfolge der Leiste"),
+        ("⇧⌘G / ⇧⌘P", "Kit holen / senden"),
+        ("⌘Z / ⇧⌘Z", "Widerrufen / wiederholen"),
+        ("⌥⌘R", "Aufnahme starten oder stoppen"),
+        ("⌥⌘M", "Auto-Mix für Live"),
+        ("⇧⌘F", "Bühnenansicht; Pfeile wechseln den Eintrag, Esc verlässt sie"),
+        ("⇧⌘O", "Sounds importieren"),
+        ("⌥⌘I", "MIDI-Datei ins Pattern importieren; oder aufs Fenster ziehen"),
+        ("⌘U", "Plugins: Audio Units und MIDI-Dateien pro Spur"),
+        ("⌘K", "KI-Co-Pilot"),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            Text("Pulsrack Help").font(.title2.weight(.semibold))
+            Text("Pulsrack-Hilfe").font(.title2.weight(.semibold))
             Grid(alignment: .leading, horizontalSpacing: Space.lg, verticalSpacing: Space.sm) {
                 ForEach(rows, id: \.0) { key, text in
                     GridRow {
@@ -126,11 +126,11 @@ struct HelpSheet: View {
                 }
             }
             Divider()
-            Text("Sending changes only the Rytm's working memory; save on the device to keep it. Before each send, the previous state is written to the Backups folder. VU meters, Auto Mix and recording of single tracks need an audio input per track, which the Rytm offers with Overbridge.")
+            Text("Senden ändert nur den Arbeitsspeicher des Rytm; zum Behalten am Gerät speichern. Vor jedem Senden landet der vorherige Stand im Ordner „Backups“. VU-Meter, Auto-Mix und Einzelspur-Aufnahme brauchen je Spur einen Audio-Eingang, den der Rytm mit Overbridge bietet.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Schließen") { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(Space.xxl)

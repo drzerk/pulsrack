@@ -3,9 +3,9 @@ import Foundation
 
 /// How loud the voices should sit against the kick on a loud system.
 public enum MixProfile: String, CaseIterable, Sendable, Identifiable {
-    case club = "Club (kick in front)"
-    case even = "Even"
-    case soft = "Soft top end"
+    case club = "Club (Kick vorn)"
+    case even = "Ausgeglichen"
+    case soft = "Weiche Höhen"
     public var id: String { rawValue }
 
     /// Decibels below the bass drum.
@@ -51,10 +51,10 @@ public enum AutoMix {
     /// A starting balance when nothing can be measured.
     public static func byRole(_ kit: RytmKit, profile: MixProfile, kickLevel: Int = 120) -> [MixSuggestion] {
         kit.tracks.map { track in
-            guard !skips(track, kit) else { return kept(track, nil, "locked or muted") }
+            guard !skips(track, kit) else { return kept(track, nil, "gesperrt oder stumm") }
             // Half the target spread: the sounds themselves already differ in loudness.
             let new = min(127, max(1, level(gain: gain(kickLevel) + profile.trim(for: track.role) / 2)))
-            return MixSuggestion(track: track.trackNumber, measured: nil, oldLevel: track.level, newLevel: new, note: "by role")
+            return MixSuggestion(track: track.trackNumber, measured: nil, oldLevel: track.level, newLevel: new, note: "nach Rolle")
         }
     }
 
@@ -63,7 +63,7 @@ public enum AutoMix {
         let heard = kit.tracks.filter { measured[$0.trackNumber] != nil && !skips($0, kit) }
         // Each voice says where the kick would have to be for the mix to be right as it stands; the kick decides if it played.
         let implied = heard.map { measured[$0.trackNumber]! - profile.trim(for: $0.role) }.sorted()
-        guard !implied.isEmpty else { return kit.tracks.map { kept($0, measured[$0.trackNumber], "nothing measured") } }
+        guard !implied.isEmpty else { return kit.tracks.map { kept($0, measured[$0.trackNumber], "nichts gemessen") } }
         let reference = heard.first { $0.role == .bd }.map { measured[$0.trackNumber]! } ?? implied[implied.count / 2]
 
         var wanted: [Int: Double] = [:]
@@ -74,11 +74,11 @@ public enum AutoMix {
         // Faders end at 127: if one needs more, the whole mix comes down and keeps its balance.
         let over = max(0, wanted.values.max() ?? 0)
         return kit.tracks.map { track in
-            guard !skips(track, kit) else { return kept(track, measured[track.trackNumber], "locked or muted") }
-            guard let target = wanted[track.trackNumber] else { return kept(track, nil, "silent") }
+            guard !skips(track, kit) else { return kept(track, measured[track.trackNumber], "gesperrt oder stumm") }
+            guard let target = wanted[track.trackNumber] else { return kept(track, nil, "still") }
             let new = min(127, max(1, level(gain: target - over)))
             return MixSuggestion(track: track.trackNumber, measured: measured[track.trackNumber], oldLevel: track.level, newLevel: new,
-                                 note: new == track.level ? "fits" : new > track.level ? "up" : "down")
+                                 note: new == track.level ? "passt" : new > track.level ? "lauter" : "leiser")
         }
     }
 

@@ -77,7 +77,7 @@ struct KitWorkspaceView: View {
             VStack(spacing: 2) {
                 ForEach(HardwarePadMode.allCases) { mode in
                     StudioTile(
-                        label: mode.rawValue,
+                        label: mode.title,
                         tint: StudioSurface.slate,
                         isActive: model.hardwarePadMode == mode
                     ) {
@@ -142,7 +142,7 @@ struct KitWorkspaceView: View {
     }
 
     private var moreMenu: some View {
-        Menu("More…") {
+        Menu("Mehr…") {
             Button("Sparkle") { rollFlavor(.sparkle) }
             Button("Dirty") { rollFlavor(.dirty) }
             Divider()
@@ -150,15 +150,15 @@ struct KitWorkspaceView: View {
             Button("SY Chip") { quickMachine(.syChip) }
             Button("SY Dual VCO") { quickMachine(.syDualVCO) }
             Button("BD Acoustic") { quickMachine(.bdAcoustic) }
-            Button("HH Lab on Track 9") { model.setMachine(.hhLab, forTrack: 9) }
+            Button("HH Lab auf Spur 9") { model.setMachine(.hhLab, forTrack: 9) }
             Divider()
             Button("Analog Four: Acid 303") { model.rollA4Flavor(.acid303) }
             Button("Analog Four: Dub Chords") { model.rollA4Flavor(.dubChord) }
-            Button("Dilla Humanize Pattern") { model.humanizePattern() }
+            Button("Dilla-Humanize fürs Pattern") { model.humanizePattern() }
             Divider()
-            Button("Randomize Scenes") { model.randomizeScenes() }
-            Button("Randomize Performances") { model.randomizePerformances() }
-            Button("Commit Performances") { model.commitPerformancesToKit() }
+            Button("Scenes würfeln") { model.randomizeScenes() }
+            Button("Performances würfeln") { model.randomizePerformances() }
+            Button("Performances übernehmen") { model.commitPerformancesToKit() }
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -172,20 +172,20 @@ struct KitWorkspaceView: View {
         @Bindable var model = model
         let focus = model.selectedParam
         return VStack(spacing: 2) {
-            StudioTile(label: "All", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
-                .help("A dial change moves the same dial on every unlocked Track")
+            StudioTile(label: "Alle", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
+                .help("Ein Regler bewegt denselben auf allen offenen Spuren")
             StudioTile(label: "PL", tint: StudioSurface.lockGold, isActive: model.lockDialsOnClick) { model.lockDialsOnClick.toggle() }
-                .help("Click a dial to lock or unlock it")
-            StudioTile(label: "Fine", tint: StudioSurface.red, isActive: model.fineDials) { model.fineDials.toggle() }
-                .help("Dials move in small steps")
-            StudioTile(label: "Page") {
+                .help("Klick auf einen Regler sperrt oder entsperrt ihn")
+            StudioTile(label: "Fein", tint: StudioSurface.red, isActive: model.fineDials) { model.fineDials.toggle() }
+                .help("Regler bewegen sich in kleinen Schritten")
+            StudioTile(label: "Seite") {
                 if let focus { model.togglePageLock(trackNumber: focus.trackNumber, pageKind: focus.pageKind) }
             }
-            .help("Lock or unlock the page of the selected dial")
+            .help("Seite des gewählten Reglers sperren oder entsperren")
             StudioTile(label: "UL", tint: StudioSurface.clay) {
-                model.replaceKit(KitTools.unlockAll(track: model.selectedTrackNumber - 1, in: model.liveKit), "Unlock T\(model.selectedTrackNumber)")
+                model.replaceKit(KitTools.unlockAll(track: model.selectedTrackNumber - 1, in: model.liveKit), "T\(model.selectedTrackNumber) entsperren")
             }
-            .help("Remove every lock on the selected Track")
+            .help("Alle Sperren der gewählten Spur entfernen")
         }
         .frame(width: 48)
     }
@@ -214,12 +214,12 @@ struct KitWorkspaceView: View {
 
                 // Five rows of sound-design actions, then a row for the rarer ones
                 HStack(spacing: 2) {
-                    StudioTile(label: "Classic") { quickMachine(.bdClassic) }
-                    StudioTile(label: "Hard") { quickMachine(.bdHard) }
+                    StudioTile(label: "Klassisch") { quickMachine(.bdClassic) }
+                    StudioTile(label: "Hart") { quickMachine(.bdHard) }
                     StudioTile(label: "FM") { quickMachine(.bdFM) }
                     StudioTile(label: "Tonal", isActive: model.selectedFlavor == .tonal) { rollFlavor(.tonal) }
-                    StudioTile(label: "Noise") { quickMachine(.utNoise) }
-                    StudioTile(label: "Pulse") { quickMachine(.utImpulse) }
+                    StudioTile(label: "Rauschen") { quickMachine(.utNoise) }
+                    StudioTile(label: "Puls") { quickMachine(.utImpulse) }
                     StudioTile(label: "Sample") { model.runTrackTool(.sample, "Sample") }
                 }
                 HStack(spacing: 2) {
@@ -228,35 +228,35 @@ struct KitWorkspaceView: View {
                     StudioTile(label: "808") { quickMachine(.bdSilky) }
                     StudioTile(label: "Subs", isActive: model.selectedFlavor == .subs) { rollFlavor(.subs) }
                     StudioTile(label: "Rings") { model.runKitTool(.rings, "Rings") }
-                    StudioTile(label: "Natural") { model.runKitTool(.natural, "Natural") }
+                    StudioTile(label: "Natürlich") { model.runKitTool(.natural, "Natural") }
                     StudioTile(label: "Kicks") { model.runKitTool(.kicks, "Kicks") }
                 }
                 HStack(spacing: 2) {
                     StudioTile(label: "Norm") { model.runKitTool(.normalize, "Normalize") }
-                    StudioTile(label: "Dark", isActive: model.selectedFlavor == .dark) { rollFlavor(.dark) }
+                    StudioTile(label: "Dunkel", isActive: model.selectedFlavor == .dark) { rollFlavor(.dark) }
                     StudioTile(label: "Ping") { model.runKitTool(.ping, "Ping") }
-                    StudioTile(label: "Cut Up") { model.runKitTool(.cutUp, "Cut Up") }
-                    StudioTile(label: "Tighten") { nudgeAllDecays(-14) }
-                    StudioTile(label: "Loosen") { nudgeAllDecays(14) }
-                    StudioTile(label: "Fluff") { model.runKitTool(.fluff, "Fluff") }
+                    StudioTile(label: "Zerhackt") { model.runKitTool(.cutUp, "Cut Up") }
+                    StudioTile(label: "Straffer") { nudgeAllDecays(-14) }
+                    StudioTile(label: "Lockerer") { nudgeAllDecays(14) }
+                    StudioTile(label: "Luftig") { model.runKitTool(.fluff, "Fluff") }
                 }
                 HStack(spacing: 2) {
-                    StudioTile(label: "Bias ↓") { model.runKitTool(.biasDown, "Bias Down") }
-                    StudioTile(label: "Bias ↑") { model.runKitTool(.biasUp, "Bias Up") }
+                    StudioTile(label: "Bias ↓") { model.runKitTool(.biasDown, "Bias runter") }
+                    StudioTile(label: "Bias ↑") { model.runKitTool(.biasUp, "Bias hoch") }
                     StudioTile(label: "FX ↓", tint: StudioSurface.cyan) { nudgeSends(-12) }
                     StudioTile(label: "FX ↑", tint: StudioSurface.cyan) { nudgeSends(12) }
                     StudioTile(label: "Pan LFO") { model.runKitTool(.panLFO, "Pan LFO") }
-                    StudioTile(label: "Vol LFO") { model.runKitTool(.volumeLFO, "Volume LFO") }
-                    StudioTile(label: "SYN LFO") { model.runKitTool(.synthLFO, "Synth LFO") }
+                    StudioTile(label: "Vol LFO") { model.runKitTool(.volumeLFO, "Lautstärke-LFO") }
+                    StudioTile(label: "SYN LFO") { model.runKitTool(.synthLFO, "Synth-LFO") }
                 }
                 HStack(spacing: 2) {
                     StudioTile(label: "Mono") { model.runKitTool(.mono, "Mono") }
-                    StudioTile(label: "Reverse") { model.runKitTool(.reverse, "Reverse Samples") }
-                    StudioTile(label: "Retune") {
-                        model.runKitTool(.retune(root: model.musicalRoot.rawValue, intervals: model.musicalScale.intervals), "Retune to \(model.musicalRoot.label) \(model.musicalScale.rawValue)")
+                    StudioTile(label: "Rückwärts") { model.runKitTool(.reverse, "Samples umkehren") }
+                    StudioTile(label: "Umstimmen") {
+                        model.runKitTool(.retune(root: model.musicalRoot.rawValue, intervals: model.musicalScale.intervals), "Auf \(model.musicalRoot.label) \(model.musicalScale.rawValue) stimmen")
                     }
-                    StudioTile(label: "No SCN") { model.runKitTool(.noScenes, "Clear Scenes") }
-                    StudioTile(label: "No PRF") { model.runKitTool(.noPerformances, "Clear Performances") }
+                    StudioTile(label: "SCN leer") { model.runKitTool(.noScenes, "Scenes leeren") }
+                    StudioTile(label: "PRF leer") { model.runKitTool(.noPerformances, "Performances leeren") }
                     StudioTile(label: "RND Eng", isActive: model.flavorChangesMachines) { model.flavorChangesMachines.toggle() }
                     moreMenu
                 }
@@ -266,10 +266,10 @@ struct KitWorkspaceView: View {
                     StudioTile(label: "MUTES", tint: StudioSurface.green, filled: true) {
                         for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].isMuted = false }
                     }
-                    StudioTile(label: "LOCK", tint: StudioSurface.red, filled: true) {
+                    StudioTile(label: "SPERREN", tint: StudioSurface.red, filled: true) {
                         model.liveKit.tracks[model.selectedTrackNumber - 1].isLocked = true
                     }
-                    StudioTile(label: "UNLOCK", tint: StudioSurface.red, filled: true) {
+                    StudioTile(label: "ENTSPERREN", tint: StudioSurface.red, filled: true) {
                         for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].isLocked = false }
                     }
                     StudioTile(label: "SNAPS", tint: StudioSurface.amber, filled: true) {
@@ -287,10 +287,10 @@ struct KitWorkspaceView: View {
 
             // Far-right vertical rail: Rand, Morph, Save, All
             VStack(spacing: 2) {
-                StudioTile(label: "Rand", tint: StudioSurface.red) { model.rollSelectedFlavor() }
+                StudioTile(label: "Zufall", tint: StudioSurface.red) { model.rollSelectedFlavor() }
                 StudioTile(label: "Morph", tint: StudioSurface.cyan) { model.scrubMorph(to: 0.5) }
                 StudioTile(label: "Reset", tint: StudioSurface.amber) { model.runTrackTool(.reset, "Reset") }
-                StudioTile(label: "All", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
+                StudioTile(label: "Alle", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
             }
             .frame(width: 48)
         }
@@ -436,7 +436,7 @@ struct MixerWorkspaceView: View {
     private var mainMeter: some View {
         VStack(spacing: Space.xs) {
             Text("SUM").font(.studioSmall.weight(.bold))
-            VUMeter(signal: model.mainSignal, name: "Main signal")
+            VUMeter(signal: model.mainSignal, name: "Summensignal")
                 .frame(maxHeight: .infinity)
         }
         .padding(.vertical, Space.sm)
@@ -524,21 +524,21 @@ struct MixerWorkspaceView: View {
 
                 VStack(spacing: 2) {
                     StudioTile(label: "ALL", isActive: model.allTracksLink) { model.allTracksLink.toggle() }
-                    StudioTile(label: "VU Meters", tint: StudioSurface.cyan, isActive: model.recorder.isMonitoring) { model.toggleMeters() }
-                    StudioTile(label: "Auto Mix…", tint: StudioSurface.green, filled: true) {
-                        if model.levelsLocked { model.statusMessage = "Levels are locked" } else { model.showAutoMix = true }
+                    StudioTile(label: "VU-Meter", tint: StudioSurface.cyan, isActive: model.recorder.isMonitoring) { model.toggleMeters() }
+                    StudioTile(label: "Auto-Mix…", tint: StudioSurface.green, filled: true) {
+                        if model.levelsLocked { model.statusMessage = "Pegel sind gesperrt" } else { model.showAutoMix = true }
                     }
-                    StudioTile(label: "Rand Mixers", tint: StudioSurface.red, filled: true) {
-                        guard !model.levelsLocked else { model.statusMessage = "Levels are locked"; return }
+                    StudioTile(label: "Mix würfeln", tint: StudioSurface.red, filled: true) {
+                        guard !model.levelsLocked else { model.statusMessage = "Pegel sind gesperrt"; return }
                         model.pushUndoSnapshot()
                         for i in model.liveKit.tracks.indices where !model.liveKit.tracks[i].isLocked {
                             model.liveKit.tracks[i].level = Int.random(in: 72...120)
                         }
                     }
-                    StudioTile(label: "Morph Mixers", tint: StudioSurface.blue, filled: true) {
+                    StudioTile(label: "Mix morphen", tint: StudioSurface.blue, filled: true) {
                         model.scrubMorph(to: 0.5)
                     }
-                    StudioTile(label: "Reset Mixers", tint: StudioSurface.clay, filled: true) {
+                    StudioTile(label: "Mix zurücksetzen", tint: StudioSurface.clay, filled: true) {
                         model.pushUndoSnapshot()
                         for i in model.liveKit.tracks.indices {
                             if !model.levelsLocked { model.liveKit.tracks[i].level = 110 }
@@ -546,16 +546,17 @@ struct MixerWorkspaceView: View {
                             model.liveKit.tracks[i].isSoloed = false
                         }
                     }
-                    StudioTile(label: "Levels Lock", tint: StudioSurface.lockGold, isActive: model.levelsLocked) {
+                    StudioTile(label: "Pegel sperren", tint: StudioSurface.lockGold, isActive: model.levelsLocked) {
                         model.levelsLocked.toggle()
                     }
-                    StudioTile(label: "UNMUTE ALL") {
+                    StudioTile(label: "ALLE AN") {
                         for i in model.liveKit.tracks.indices { model.liveKit.tracks[i].isMuted = false }
                     }
                 }
                 .frame(width: 108)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
+            .frame(height: 256)
             .gridProbe("mixer-xy-row", area: "mixer-page")
 
             // Bottom T1..T12 Selector Strip
@@ -576,8 +577,8 @@ struct MixerWorkspaceView: View {
                     }
                 }
 
-                Button("UNDO") { model.undo() }.font(.studioSmall.weight(.heavy)).frame(width: 52).buttonStyle(.plain)
-                Button("REDO") { model.redo() }.font(.studioSmall.weight(.heavy)).frame(width: 52).buttonStyle(.plain)
+                Button("Widerrufen", systemImage: "arrow.uturn.backward") { model.undo() }.labelStyle(.iconOnly).font(.studioSmall.weight(.heavy)).frame(width: 52).buttonStyle(.plain).help("Widerrufen (⌘Z)")
+                Button("Wiederholen", systemImage: "arrow.uturn.forward") { model.redo() }.labelStyle(.iconOnly).font(.studioSmall.weight(.heavy)).frame(width: 52).buttonStyle(.plain).help("Wiederholen (⇧⌘Z)")
             }
             .frame(height: 28)
         }
@@ -655,7 +656,7 @@ struct ChromaticWorkspaceView: View {
             .frame(height: 36)
             .gridProbe("chrom-tracks", area: "chrom-page")
 
-            Toggle("Filter Frequency Follows Note (\(model.musicalRoot.label) \(model.musicalScale.rawValue))", isOn: $model.filterFollowsNote)
+            Toggle("Filterfrequenz folgt der Note (\(model.musicalRoot.label) \(model.musicalScale.rawValue))", isOn: $model.filterFollowsNote)
                 .toggleStyle(.checkbox)
                 .font(.studio)
                 .foregroundStyle(.secondary)
@@ -690,12 +691,12 @@ struct ProjectsWorkspaceView: View {
 
             // CENTER: SMART TRANSFER BRIDGE (Copy / Move Pattern + Linked Rytm & A4 Kits!)
             VStack(spacing: Space.sm) {
-                Text("TRANSFER")
+                Text("ÜBERTRAGEN")
                     .font(.studio.weight(.heavy))
                     .foregroundStyle(StudioSurface.amber)
 
                 StudioTile(
-                    label: "Copy \(ProjectSlotItem.slotCode(for: model.selectedSlotA)) → \(ProjectSlotItem.slotCode(for: model.selectedSlotB))",
+                    label: "\(ProjectSlotItem.slotCode(for: model.selectedSlotA)) → \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) kopieren",
                     tint: StudioSurface.green,
                     filled: true
                 ) {
@@ -704,7 +705,7 @@ struct ProjectsWorkspaceView: View {
                 .frame(height: 40)
 
                 StudioTile(
-                    label: "Move \(ProjectSlotItem.slotCode(for: model.selectedSlotA)) → \(ProjectSlotItem.slotCode(for: model.selectedSlotB))",
+                    label: "\(ProjectSlotItem.slotCode(for: model.selectedSlotA)) → \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) verschieben",
                     tint: StudioSurface.clay,
                     filled: true
                 ) {
@@ -715,7 +716,7 @@ struct ProjectsWorkspaceView: View {
                 Divider()
 
                 StudioTile(
-                    label: "← Copy \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) to \(ProjectSlotItem.slotCode(for: model.selectedSlotA))",
+                    label: "← \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) nach \(ProjectSlotItem.slotCode(for: model.selectedSlotA)) kopieren",
                     tint: StudioSurface.blue,
                     filled: true
                 ) {
@@ -724,7 +725,7 @@ struct ProjectsWorkspaceView: View {
                 .frame(height: 40)
 
                 StudioTile(
-                    label: "← Move \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) to \(ProjectSlotItem.slotCode(for: model.selectedSlotA))",
+                    label: "← \(ProjectSlotItem.slotCode(for: model.selectedSlotB)) nach \(ProjectSlotItem.slotCode(for: model.selectedSlotA)) verschieben",
                     tint: StudioSurface.red,
                     filled: true
                 ) {
@@ -734,19 +735,19 @@ struct ProjectsWorkspaceView: View {
 
                 Divider()
 
-                StudioTile(label: "Save Live → A", tint: StudioSurface.amber) {
+                StudioTile(label: "Live → A speichern", tint: StudioSurface.amber) {
                     model.storeLiveIntoProjectSlot(isProjectA: true, slotIndex: model.selectedSlotA)
                 }
                 .frame(height: 32)
 
-                StudioTile(label: "Load A → Live", tint: StudioSurface.cyan) {
+                StudioTile(label: "A → Live laden", tint: StudioSurface.cyan) {
                     model.loadSlotFromProject(isProjectA: true, slotIndex: model.selectedSlotA)
                 }
                 .frame(height: 32)
 
                 Spacer()
 
-                Text("Auto-copies linked Rytm & A4 Kits without breaking shared slots.")
+                Text("Verknüpfte Rytm- und A4-Kits werden mitkopiert, ohne geteilte Plätze zu zerstören.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -782,24 +783,24 @@ struct ProjectsWorkspaceView: View {
 
         return VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
-                TextField("Project Name", text: project.name)
+                TextField("Projektname", text: project.name)
                     .textFieldStyle(.plain)
                     .font(.headline.weight(.heavy))
                     .foregroundStyle(accent)
 
                 Spacer()
 
-                Button("Import…") {
+                Button("Importieren…") {
                     FilePanels.importProjectFile(into: model, targetIsA: isProjectA)
                 }
                 .controlSize(.mini)
 
-                Button("Export Bundle") {
+                Button("Paket exportieren") {
                     FilePanels.exportProjectFile(proj, asSysEx: true, model: model)
                 }
                 .controlSize(.mini)
 
-                Button("Export .proj") {
+                Button(".proj exportieren") {
                     FilePanels.exportProjectFile(proj, asSysEx: false, model: model)
                 }
                 .controlSize(.mini)
@@ -832,7 +833,7 @@ struct ProjectsWorkspaceView: View {
                             let kitName = proj.rytmKit(for: slot)?.name ?? "—"
                             StudioPad(
                                 title: slot.code,
-                                subtitle: slot.isEmpty ? "Empty" : kitName,
+                                subtitle: slot.isEmpty ? "Leer" : kitName,
                                 topBadge: slot.a4Pattern != nil ? "RYTM+A4" : (slot.rytmPattern != nil ? "RYTM" : ""),
                                 glowColor: slot.isEmpty ? StudioSurface.slate : accent,
                                 isSelected: selectedSlot.wrappedValue == sIdx,

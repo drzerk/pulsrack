@@ -19,12 +19,12 @@ struct HistoryWorkspaceView: View {
         HStack(spacing: Space.xs) {
             VStack(spacing: 0) {
                 HStack {
-                    Text("VERSIONS · \(shown.count)").font(.studio.weight(.heavy).monospacedDigit())
+                    Text("VERSIONEN · \(shown.count)").font(.studio.weight(.heavy).monospacedDigit())
                     Spacer()
-                    Toggle("All Kits and Patterns", isOn: $model.historyAllSubjects).toggleStyle(.checkbox)
-                    Button("Keep Version Now") {
-                        model.keepVersions(reason: "Kept by hand")
-                        model.statusMessage = "Version kept"
+                    Toggle("Alle Kits und Patterns", isOn: $model.historyAllSubjects).toggleStyle(.checkbox)
+                    Button("Version jetzt sichern") {
+                        model.keepVersions(reason: "Von Hand gesichert")
+                        model.statusMessage = "Version gesichert"
                     }
                 }
                 .controlSize(.small)
@@ -32,14 +32,14 @@ struct HistoryWorkspaceView: View {
                 .background(StudioSurface.cardHeader)
                 if shown.isEmpty {
                     ContentUnavailableView("No Versions Yet", systemImage: "clock.arrow.circlepath",
-                                           description: Text("Pulsrack keeps one every minute while you work, before loading from the Rytm and when you quit."))
+                                           description: Text("Pulsrack sichert beim Arbeiten jede Minute eine, vor dem Laden vom Rytm und beim Beenden."))
                         .frame(maxHeight: .infinity)
                 } else {
                     Table(shown, selection: $model.historySelection) {
-                        TableColumn("When") { Text($0.createdAt.formatted(date: .abbreviated, time: .standard)).monospacedDigit() }
+                        TableColumn("Wann") { Text($0.createdAt.formatted(date: .abbreviated, time: .standard)).monospacedDigit() }
                         TableColumn("Name") { Text($0.title).fontWeight(.semibold) }
-                        TableColumn("Kind") { Text($0.isPattern ? "Pattern" : "Kit") }.width(64)
-                        TableColumn("Why") { Text($0.reason).foregroundStyle(.secondary) }
+                        TableColumn("Art") { Text($0.isPattern ? "Pattern" : "Kit") }.width(64)
+                        TableColumn("Anlass") { Text($0.reason).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -63,9 +63,9 @@ struct HistoryWorkspaceView: View {
             let changes = changes(since: version)
             VStack(alignment: .leading, spacing: Space.sm) {
                 Text(version.title).font(.headline)
-                Text(changes.isEmpty ? "Same as now." : "\(changes.count) differences. Left: this version. Right: now.")
+                Text(changes.isEmpty ? "Wie jetzt." : "\(changes.count) Unterschiede. Links: diese Version. Rechts: jetzt.")
                     .font(.studio).foregroundStyle(.secondary)
-                Button(version.isPattern ? "Restore This Pattern" : "Restore This Kit") { model.restore(version) }
+                Button(version.isPattern ? "Dieses Pattern zurückholen" : "Dieses Kit zurückholen") { model.restore(version) }
                     .buttonStyle(.borderedProminent)
                     .disabled(changes.isEmpty)
                 List {
@@ -84,7 +84,7 @@ struct HistoryWorkspaceView: View {
                                 Text(title(of: track))
                                 Spacer()
                                 if !version.isPattern && track > 0 {
-                                    Button("Restore Only This") { model.restore(version, track: track) }.controlSize(.mini)
+                                    Button("Nur dies zurückholen") { model.restore(version, track: track) }.controlSize(.mini)
                                 }
                             }
                         }
@@ -94,16 +94,16 @@ struct HistoryWorkspaceView: View {
             }
         } else {
             ContentUnavailableView("Pick a Version", systemImage: "arrow.uturn.backward",
-                                   description: Text("See what changed since, and bring back all of it or a single track."))
+                                   description: Text("Sieh, was sich seither geändert hat, und hole alles oder eine einzelne Spur zurück."))
                 .frame(maxHeight: .infinity)
         }
     }
 
     private func title(of track: Int) -> String {
         switch track {
-        case 0: "General"
-        case 13: "Effects"
-        default: "Track \(track) \(model.liveKit.tracks[track - 1].role.code)"
+        case 0: "Allgemein"
+        case 13: "Effekte"
+        default: "Spur \(track) \(model.liveKit.tracks[track - 1].role.code)"
         }
     }
 

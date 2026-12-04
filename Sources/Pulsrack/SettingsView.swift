@@ -44,11 +44,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .midi: "MIDI & Rig"
-        case .ai: "AI Co-Pilot"
-        case .backup: "Backup"
-        case .appearance: "Appearance"
+        case .general: "Allgemein"
+        case .midi: "MIDI & Gerät"
+        case .ai: "KI-Co-Pilot"
+        case .backup: "Sicherung"
+        case .appearance: "Erscheinungsbild"
         }
     }
 
@@ -69,15 +69,15 @@ struct GeneralSettings: View {
     var body: some View {
         @Bindable var model = model
 
-        Section("Live-Act Guardrails") {
-            Toggle("Limit Master & Track Filter Resonance (Speaker Protection)", isOn: $model.limitFilterResonance)
-            Toggle("Allow Flavors to Swap Synthesis Machines", isOn: $model.flavorChangesMachines)
-            Toggle("Chromatic Filter Frequency Follows Note", isOn: $model.filterFollowsNote)
+        Section("Schutz für den Live-Betrieb") {
+            Toggle("Filter-Resonanz begrenzen (Boxenschutz)", isOn: $model.limitFilterResonance)
+            Toggle("Flavors dürfen Synth-Maschinen tauschen", isOn: $model.flavorChangesMachines)
+            Toggle("Chromatische Filterfrequenz folgt der Note", isOn: $model.filterFollowsNote)
         }
 
-        Section("Archive & Elektron Project Compatibility") {
-            LabeledContent("Supported Formats", value: ".pulsrackproj, .syx (Rytm & A4), .imazingapp")
-            Button("Import Archive or Elektron .syx…") {
+        Section("Archive und Elektron-Projekte") {
+            LabeledContent("Unterstützte Formate", value: ".pulsrackproj, .syx (Rytm & A4), .imazingapp")
+            Button("Archiv oder Elektron-.syx importieren…") {
                 FilePanels.openImportPanel(into: model)
             }
         }
@@ -90,49 +90,49 @@ struct MIDISettings: View {
     var body: some View {
         @Bindable var model = model
 
-        Section("Dual Hardware Rig (Analog Rytm + Analog Four)") {
-            Picker("Rytm Generation", selection: $model.midiProfile.hardwareModel) {
+        Section("Zwei Geräte (Analog Rytm + Analog Four)") {
+            Picker("Rytm-Generation", selection: $model.midiProfile.hardwareModel) {
                 ForEach(RytmHardwareModel.allCases) { hw in
                     Text(hw.rawValue).tag(hw)
                 }
             }
-            Toggle("Prefer 14-Bit NRPN Over 7-Bit CC", isOn: $model.midiProfile.useNRPN)
+            Toggle("14-Bit-NRPN statt 7-Bit-CC bevorzugen", isOn: $model.midiProfile.useNRPN)
         }
 
-        Section("CoreMIDI Endpoints") {
-            Picker("Analog Rytm MIDI Out", selection: $model.midiProfile.selectedOutputID) {
+        Section("MIDI-Anschlüsse") {
+            Picker("Analog Rytm MIDI-Ausgang", selection: $model.midiProfile.selectedOutputID) {
                 Text("Offline").tag(Int32?.none)
                 ForEach(model.midiOutputs) { ep in
                     Text(ep.isOverbridgePort ? "\(ep.name) (Overbridge)" : ep.name).tag(Int32?.some(ep.id))
                 }
             }
-            Picker("Analog Rytm MIDI In", selection: $model.midiProfile.selectedInputID) {
-                Text("None").tag(Int32?.none)
+            Picker("Analog Rytm MIDI-Eingang", selection: $model.midiProfile.selectedInputID) {
+                Text("Keine").tag(Int32?.none)
                 ForEach(model.midiInputs) { ep in
                     Text(ep.name).tag(Int32?.some(ep.id))
                 }
             }
-            Picker("Analog Four MIDI Out", selection: $model.a4MIDIOutputID) {
-                Text("Offline / Same Interface").tag(Int32?.none)
+            Picker("Analog Four MIDI-Ausgang", selection: $model.a4MIDIOutputID) {
+                Text("Offline / gleiches Interface").tag(Int32?.none)
                 ForEach(model.midiOutputs) { ep in
                     Text(ep.name).tag(Int32?.some(ep.id))
                 }
             }
             HStack {
-                Text("Supports USB-MIDI or DIN MIDI alongside Overbridge multitrack audio.")
+                Text("USB-MIDI oder DIN-MIDI neben Overbridge-Mehrspur-Audio.")
                     .font(.studio)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Rescan Ports") { model.refreshMIDIPorts() }
+                Button("Anschlüsse neu suchen") { model.refreshMIDIPorts() }
                     .controlSize(.small)
             }
         }
 
-        Section("Channels & SysEx Pacing") {
-            Stepper("Rytm FX Channel: \(Int(model.midiProfile.fxChannel) + 1)", value: $model.midiProfile.fxChannel, in: 0...15).monospacedDigit()
-            Stepper("Rytm Auto Channel: \(Int(model.midiProfile.autoChannel) + 1)", value: $model.midiProfile.autoChannel, in: 0...15).monospacedDigit()
-            Stepper("Rytm Perf Channel: \(Int(model.midiProfile.perfChannel) + 1)", value: $model.midiProfile.perfChannel, in: 0...15).monospacedDigit()
-            Stepper("SysEx Pacing Delay: \(model.midiProfile.sysexPacingMs) ms", value: $model.midiProfile.sysexPacingMs, in: 0...250, step: 10).monospacedDigit()
+        Section("Kanäle und SysEx-Tempo") {
+            Stepper("Rytm FX-Kanal: \(Int(model.midiProfile.fxChannel) + 1)", value: $model.midiProfile.fxChannel, in: 0...15).monospacedDigit()
+            Stepper("Rytm Auto-Kanal: \(Int(model.midiProfile.autoChannel) + 1)", value: $model.midiProfile.autoChannel, in: 0...15).monospacedDigit()
+            Stepper("Rytm Perf-Kanal: \(Int(model.midiProfile.perfChannel) + 1)", value: $model.midiProfile.perfChannel, in: 0...15).monospacedDigit()
+            Stepper("SysEx-Pause: \(model.midiProfile.sysexPacingMs) ms", value: $model.midiProfile.sysexPacingMs, in: 0...250, step: 10).monospacedDigit()
         }
     }
 }
@@ -143,8 +143,8 @@ struct AISettingsView: View {
     var body: some View {
         @Bindable var ai = ai
 
-        Section("Integrated AI Live-Act Co-Pilot") {
-            Picker("Provider", selection: Binding(
+        Section("KI-Co-Pilot für Live") {
+            Picker("Anbieter", selection: Binding(
                 get: { ai.provider },
                 set: { ai.switchProvider($0) }
             )) {
@@ -153,13 +153,13 @@ struct AISettingsView: View {
                 }
             }
 
-            TextField("Model Name", text: $ai.modelName)
-            TextField("Endpoint URL", text: $ai.endpointURL)
+            TextField("Modellname", text: $ai.modelName)
+            TextField("Adresse des Endpunkts", text: $ai.endpointURL)
 
             if ai.provider != .ollama {
-                SecureField("API Key (\(ai.provider.envKeyName))", text: $ai.apiKey)
+                SecureField("API-Key (\(ai.provider.envKeyName))", text: $ai.apiKey)
             } else {
-                Text("Local Ollama / LM Studio needs no API key (e.g. http://127.0.0.1:11434/v1/chat/completions).")
+                Text("Lokales Ollama / LM Studio braucht keinen API-Key (z. B. http://127.0.0.1:11434/v1/chat/completions).")
                     .font(.studio)
                     .foregroundStyle(.secondary)
             }

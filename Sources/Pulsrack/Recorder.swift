@@ -180,12 +180,12 @@ final class Recorder {
     func startMonitoring() async -> Bool {
         if isMonitoring { return true }
         guard let deviceID else {
-            message = "No audio input found."
+            message = "Kein Audio-Eingang gefunden."
             return false
         }
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
             permissionDenied = true
-            message = "Pulsrack may not use audio inputs. Allow it in System Settings > Privacy & Security > Microphone."
+            message = "Pulsrack darf keine Audio-Eingänge nutzen. Erlaube es unter Systemeinstellungen > Datenschutz & Sicherheit > Mikrofon."
             return false
         }
         permissionDenied = false
@@ -193,12 +193,12 @@ final class Recorder {
         do {
             input = try DeviceInput(deviceID: deviceID, into: box)
         } catch {
-            message = "Could not open \(device?.name ?? "the input")."
+            message = "\(device?.name ?? "Der Eingang") lässt sich nicht öffnen."
             return false
         }
         self.input = input
         isMonitoring = true
-        message = "\(device?.name ?? "") · \(input.channelCount) channels · \(Int(input.sampleRate)) Hz"
+        message = "\(device?.name ?? "") · \(input.channelCount) Kanäle · \(Int(input.sampleRate)) Hz"
         startPolling()
         return true
     }
@@ -230,14 +230,14 @@ final class Recorder {
         if isRecording {
             history = state.history
             midi = state.midi
-            if let failure = state.failure { message = "Recording stopped: \(failure)" }
+            if let failure = state.failure { message = "Aufnahme abgebrochen: \(failure)" }
         }
     }
 
     func start(midiInput: Int32?, midiOutput: Int32?) async {
         guard !isRecording, await startMonitoring(), let input else { return }
         guard lanes.contains(where: \.isArmed) || includeMIDI else {
-            message = "Arm at least one track."
+            message = "Mach mindestens eine Spur scharf."
             return
         }
         let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
@@ -246,12 +246,12 @@ final class Recorder {
             let writer = try MultitrackWriter(folder: folder, lanes: lanes, sampleRate: input.sampleRate)
             box.begin(writer)
         } catch {
-            message = "Could not create the files: \(error.localizedDescription)"
+            message = "Dateien konnten nicht angelegt werden: \(error.localizedDescription)"
             return
         }
         lastTake = folder
         recordingSince = .now
-        message = "Recording…"
+        message = "Aufnahme läuft…"
         if includeMIDI {
             await RytmMIDIService.shared.connectInput(uniqueID: midiInput)
             let box = box
@@ -269,16 +269,16 @@ final class Recorder {
         recordingSince = nil
         midi = events
         let files = lanes.filter(\.isArmed).count
-        var text = "Saved \(files) audio files"
+        var text = "\(files) Audiodateien gespeichert"
         if includeMIDI {
             if events.isEmpty {
-                text += ". No MIDI arrived"
+                text += ". Es kam kein MIDI an"
             } else {
                 do {
                     try MIDIFile.data(events: events, bpm: bpm, trackName: trackName).write(to: folder.appending(path: "MIDI.mid"))
-                    text += " and \(events.filter(\.isNoteOn).count) notes as MIDI.mid"
+                    text += " und \(events.filter(\.isNoteOn).count) Noten als MIDI.mid"
                 } catch {
-                    text += ". MIDI could not be saved: \(error.localizedDescription)"
+                    text += ". MIDI konnte nicht gespeichert werden: \(error.localizedDescription)"
                 }
             }
         }

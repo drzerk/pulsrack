@@ -31,7 +31,7 @@ extension AppModel {
         let entry = SetEntry(title: livePattern.name, kit: liveKit, pattern: livePattern)
         changeSetlist { $0.append(entry) }
         setEntrySelection = entry.id
-        statusMessage = "Added '\(entry.title)' to the set"
+        statusMessage = "„\(entry.title)“ zur Setlist hinzugefügt"
     }
 
     /// Puts an entry's Kit and Pattern on screen. The Rytm only gets them when you send.
@@ -53,7 +53,7 @@ extension AppModel {
 
     func startPerforming() {
         guard let entries = activeSetlist?.entries, !entries.isEmpty else {
-            statusMessage = "The set is empty. Add the current Kit and Pattern first."
+            statusMessage = "Die Setlist ist leer. Füge zuerst das aktuelle Kit und Pattern hinzu."
             return
         }
         loadSetEntry(entries.first { $0.id == setEntrySelection }?.id ?? entries[0].id)
@@ -79,14 +79,14 @@ struct SetlistWorkspaceView: View {
                     }
                     .labelsHidden()
                     .frame(maxWidth: 280)
-                    Button("New Set") { model.createSetlist() }
-                    Button("Delete Set…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
+                    Button("Neue Setlist") { model.createSetlist() }
+                    Button("Setlist löschen…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
                     Spacer()
-                    Button("Add Current Kit and Pattern") { model.addCurrentToSetlist() }
-                    Button("Perform", systemImage: "play.fill") { model.startPerforming() }
+                    Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
+                    Button("Auftreten", systemImage: "play.fill") { model.startPerforming() }
                         .buttonStyle(.borderedProminent)
                         .disabled(entries.isEmpty)
-                        .help("Full-window stage view (⇧⌘F)")
+                        .help("Bühnenansicht im ganzen Fenster (⇧⌘F)")
                 }
                 .controlSize(.small)
                 .padding(Space.sm)
@@ -94,11 +94,11 @@ struct SetlistWorkspaceView: View {
 
                 if entries.isEmpty {
                     ContentUnavailableView {
-                        Label("Empty Set", systemImage: "list.number")
+                        Label("Leere Setlist", systemImage: "list.number")
                     } description: {
-                        Text("Build a Kit and Pattern, then add them here. Each entry keeps its own copy.")
+                        Text("Baue Kit und Pattern und füge sie hier hinzu. Jeder Eintrag behält seine eigene Kopie.")
                     } actions: {
-                        Button("Add Current Kit and Pattern") { model.addCurrentToSetlist() }.buttonStyle(.borderedProminent)
+                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }.buttonStyle(.borderedProminent)
                     }
                     .frame(maxHeight: .infinity)
                 } else {
@@ -132,8 +132,8 @@ struct SetlistWorkspaceView: View {
         }
         .padding(Space.sm)
         .gridArea("setlist-page", inset: Space.sm)
-        .confirmationDialog("Delete the set “\(list?.title ?? "")”?", isPresented: $confirmingDelete) {
-            Button("Delete Set", role: .destructive) {
+        .confirmationDialog("Setlist „\(list?.title ?? "")“ löschen?", isPresented: $confirmingDelete) {
+            Button("Setlist löschen", role: .destructive) {
                 if let list {
                     model.container.mainContext.delete(list)
                     model.saveLibrary()
@@ -151,20 +151,20 @@ struct SetlistWorkspaceView: View {
                     TextField("Name", text: Binding(get: { list.title }, set: { list.title = $0; model.saveLibrary() }))
                 }
                 if let entry = entries.first(where: { $0.id == model.setEntrySelection }) {
-                    Section("Entry") {
-                        TextField("Title", text: binding(entry.id, \.title))
-                        TextField("Stage notes", text: binding(entry.id, \.note), axis: .vertical).lineLimit(3...8)
+                    Section("Eintrag") {
+                        TextField("Titel", text: binding(entry.id, \.title))
+                        TextField("Bühnennotizen", text: binding(entry.id, \.note), axis: .vertical).lineLimit(3...8)
                     }
                     Section {
-                        Button("Load") { model.loadSetEntry(entry.id) }
-                        Button("Replace with Current Kit and Pattern") {
+                        Button("Laden") { model.loadSetEntry(entry.id) }
+                        Button("Durch aktuelles Kit und Pattern ersetzen") {
                             model.changeSetlist { all in
                                 guard let i = all.firstIndex(where: { $0.id == entry.id }) else { return }
                                 all[i].kit = model.liveKit
                                 all[i].pattern = model.livePattern
                             }
                         }
-                        Button("Remove from Set", role: .destructive) {
+                        Button("Aus der Setlist entfernen", role: .destructive) {
                             model.changeSetlist { $0.removeAll { $0.id == entry.id } }
                             model.setEntrySelection = nil
                         }
@@ -197,11 +197,11 @@ struct PerformView: View {
         let index = entries.firstIndex { $0.id == model.setEntrySelection } ?? 0
         VStack(spacing: Space.xxl) {
             HStack {
-                Text("\(model.activeSetlist?.title ?? "") · \(min(index + 1, entries.count)) of \(entries.count)")
+                Text("\(model.activeSetlist?.title ?? "") · \(min(index + 1, entries.count)) von \(entries.count)")
                     .font(.title3).foregroundStyle(.secondary)
                 Spacer()
                 TimelineView(.everyMinute) { Text($0.date.formatted(date: .omitted, time: .shortened)).font(.title.monospacedDigit()) }
-                Button("Leave Stage View") { model.isPerforming = false }
+                Button("Bühnenansicht verlassen") { model.isPerforming = false }
                     .keyboardShortcut(.cancelAction)
             }
             Spacer()
@@ -212,17 +212,17 @@ struct PerformView: View {
                 Text(entry.note).font(.system(size: 24)).multilineTextAlignment(.center).lineLimit(6)
             }
             Spacer()
-            Text(entries.indices.contains(index + 1) ? "Next: \(entries[index + 1].title)" : "Last entry")
+            Text(entries.indices.contains(index + 1) ? "Als Nächstes: \(entries[index + 1].title)" : "Letzter Eintrag")
                 .font(.title).foregroundStyle(.secondary)
             HStack(spacing: Space.lg) {
-                Button { model.stepSetlist(-1) } label: { Label("Back", systemImage: "chevron.left").frame(width: 120) }
+                Button { model.stepSetlist(-1) } label: { Label("Zurück", systemImage: "chevron.left").frame(width: 120) }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled(index == 0)
-                Button { model.pushKitToRytmWorkbuffer() } label: { Text("Send Kit").frame(width: 120) }
+                Button { model.pushKitToRytmWorkbuffer() } label: { Text("Kit senden").frame(width: 120) }
                     .disabled(model.isSysExBusy)
-                Button { model.pushPatternToRytmWorkbuffer() } label: { Text("Send Pattern").frame(width: 120) }
+                Button { model.pushPatternToRytmWorkbuffer() } label: { Text("Pattern senden").frame(width: 120) }
                     .disabled(model.isSysExBusy)
-                Button { model.stepSetlist(1) } label: { Label("Next", systemImage: "chevron.right").frame(width: 120) }
+                Button { model.stepSetlist(1) } label: { Label("Weiter", systemImage: "chevron.right").frame(width: 120) }
                     .keyboardShortcut(.rightArrow, modifiers: [])
                     .buttonStyle(.borderedProminent)
                     .disabled(index >= entries.count - 1)
