@@ -33,7 +33,7 @@ struct KitWorkspaceView: View {
                 bottomSixBlockMatrix
                     .environment(\.fineDials, model.fineDials)
                     .environment(\.lockDialsOnClick, model.lockDialsOnClick)
-                if model.rigMode != .analogFour { dialRail }
+                dialRail
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gridProbe("kit-dial-matrix", area: "kit-page")
@@ -86,31 +86,6 @@ struct KitWorkspaceView: View {
             }
             .frame(width: 48)
 
-            if model.rigMode == .analogFour {
-                // Analog Four 3×2 Radial-Glow Synth/FX/CV Voice Pads
-                VStack(spacing: 2) {
-                    ForEach(0..<2, id: \.self) { r in
-                        HStack(spacing: 2) {
-                            ForEach(0..<3, id: \.self) { c in
-                                let tNum = r * 3 + c + 1
-                                let voice = model.liveA4Kit.tracks[tNum - 1]
-                                ColliderGlowPad(
-                                    title: voice.name,
-                                    subtitle: voice.roleLabel,
-                                    topBadge: "A4·\(tNum)",
-                                    glowColor: tNum <= 4 ? StudioSurface.colliderBlue : StudioSurface.colliderMagenta,
-                                    isSelected: model.selectedA4TrackNumber == tNum,
-                                    isLocked: voice.isLocked,
-                                    isMuted: voice.isMuted
-                                ) {
-                                    model.selectedA4TrackNumber = tNum
-                                    model.triggerChromaticNote(semitoneOffset: 0)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
                 // Analog Rytm 4×3 Radial-Glow Emerald Drum Pads
                 VStack(spacing: 2) {
                     ForEach(Array(Self.physicalRows.enumerated()), id: \.offset) { _, row in
@@ -132,7 +107,6 @@ struct KitWorkspaceView: View {
                         }
                     }
                 }
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -324,9 +298,7 @@ struct KitWorkspaceView: View {
 
     @ViewBuilder
     private var bottomSixBlockMatrix: some View {
-        if model.rigMode == .analogFour {
-            a4SixBlockGrid
-        } else if model.kitSubTab == .mfx {
+        if model.kitSubTab == .mfx {
             mfxSixBlockGrid
         } else {
             rytmTrackSixBlockGrid
@@ -378,36 +350,6 @@ struct KitWorkspaceView: View {
                 dialBlock(watermark: "AMP", page: model.selectedTrack.sound.ampPage, trackNumber: model.selectedTrackNumber, locked: false, selID: selID)
             }
         }
-    }
-
-    private var a4SixBlockGrid: some View {
-        let voice = model.selectedA4Track
-        let tNum = voice.trackNumber
-        return VStack(spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
-                a4Block(voice.osc1, tNum: tNum, accent: StudioSurface.colliderBlue)
-                a4Block(voice.osc2, tNum: tNum, accent: StudioSurface.colliderCyan)
-                a4Block(voice.filter, tNum: tNum, accent: StudioSurface.colliderSandGold)
-            }
-            HStack(spacing: Space.xs) {
-                a4Block(voice.amp, tNum: tNum, accent: StudioSurface.colliderMagenta)
-                a4Block(voice.env, tNum: tNum, accent: StudioSurface.colliderEmerald)
-                a4Block(voice.arpLFO, tNum: tNum, accent: StudioSurface.colliderBlue)
-            }
-        }
-    }
-
-    private func a4Block(_ page: A4Page, tNum: Int, accent: Color) -> some View {
-        ColliderWatermarkDialBlock(
-            watermark: page.kind.rawValue,
-            parameters: page.parameters,
-            accent: accent,
-            parentLocked: model.selectedA4Track.isLocked,
-            selectedParamID: nil,
-            onSelect: { _ in },
-            onChange: { idx, val in model.updateA4Parameter(trackNumber: tNum, pageKind: page.kind, paramIndex: idx, newValue: val) },
-            onToggleLock: { _ in }
-        )
     }
 
     private func dialBlock(

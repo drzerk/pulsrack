@@ -44,7 +44,11 @@ struct ContentView: View {
     private var activePageView: some View {
         switch model.sidebar ?? .kit {
         case .kit:
-            KitWorkspaceView()
+            if model.rigMode == .analogFour {
+                A4WorkspaceView()
+            } else {
+                KitWorkspaceView()
+            }
         case .mixer:
             MixerWorkspaceView()
         case .chromatic:

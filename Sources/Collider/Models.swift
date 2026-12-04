@@ -230,6 +230,20 @@ final class AppModel {
     var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0)
     var selectedA4TrackNumber: Int = 1 // 1..6
     var selectedA4Flavor: A4Flavor = .dubChord
+    var a4Section: A4Section = .osc1
+    var a4Panel: A4Panel = .parameters
+    var a4PadMode: A4PadMode = .track
+    var a4AllTracks: Bool = false
+    var a4LockBars: Bool = false
+    var a4ModSource: A4ModSource = .velocity
+    var a4Clipboard: A4VoiceTrack?
+    var a4Snapshots: [A4Kit?] = Array(repeating: nil, count: 12)
+    var a4SnapshotSlot: Int = 0
+    var a4Morph: Double = 0
+    var a4Octave: Int = 3
+    var a4Velocity: Int = 100
+    var a4Latch: Bool = false
+    var a4KeyControl: A4KeyControl = .filter1
 
     // Cross-Project Librarian (Project A <-> Project B)
     var projectA: ElektronProject = ElektronProject(name: "Club Set Alpha", masterBPM: 132.0, musicalRoot: .f, musicalScale: .minor)
@@ -364,6 +378,7 @@ final class AppModel {
         redoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
         liveKit = prev.0
         livePattern = prev.1
+        sendA4(from: liveA4Kit, to: prev.2)
         liveA4Kit = prev.2
         liveA4Pattern = prev.3
         persistActiveKitIfBound()
@@ -377,6 +392,7 @@ final class AppModel {
         undoHistory.append((liveKit, livePattern, liveA4Kit, liveA4Pattern))
         liveKit = next.0
         livePattern = next.1
+        sendA4(from: liveA4Kit, to: next.2)
         liveA4Kit = next.2
         liveA4Pattern = next.3
         persistActiveKitIfBound()
@@ -556,14 +572,6 @@ final class AppModel {
             }
         }
         persistActiveKitIfBound()
-    }
-
-    func updateA4Parameter(trackNumber: Int, pageKind: A4PageKind, paramIndex: Int, newValue: Int) {
-        let tIdx = RytmParameter.clamp(trackNumber - 1, min: 0, max: 5)
-        var page = liveA4Kit.tracks[tIdx].page(pageKind)
-        guard page.parameters.indices.contains(paramIndex) else { return }
-        page.parameters[paramIndex].setClamped(newValue)
-        liveA4Kit.tracks[tIdx].setPage(page)
     }
 
     func toggleParameterLock(trackNumber: Int, pageKind: RytmPageKind, paramIndex: Int) {
@@ -985,8 +993,8 @@ final class AppModel {
         let resCap = limitFilterResonance ? 74.0 : 112.0
         let res = Int((y * resCap).rounded())
         if rigMode == .analogFour {
-            updateA4Parameter(trackNumber: selectedA4TrackNumber, pageKind: .filter, paramIndex: 0, newValue: cutoff)
-            updateA4Parameter(trackNumber: selectedA4TrackNumber, pageKind: .filter, paramIndex: 1, newValue: res)
+            let track = a4TrackIndex
+            changeA4 { $0.tracks[track].set("f1.frq", cutoff); $0.tracks[track].set("f1.res", res) }
         } else {
             updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 4, newValue: cutoff)
             updateParameter(trackNumber: selectedTrackNumber, pageKind: .filter, paramIndex: 5, newValue: res)

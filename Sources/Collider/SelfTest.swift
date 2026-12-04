@@ -151,6 +151,18 @@ enum SelfTest {
             model.undo()
             check("Vol Down can be undone", model.liveKit.tracks.map(\.level) == levels)
 
+            // Analog Four screen
+            model.selectedA4TrackNumber = 2
+            model.a4AllTracks = false
+            let beforeA4 = model.liveA4Kit
+            model.runA4Recipe(.noise)
+            let shaped = model.liveA4Kit.tracks[1].value("noi.lev") == 110 && model.liveA4Kit.tracks[0] == beforeA4.tracks[0]
+            model.undo()
+            check("A4 recipe shapes the selected Track and Undo restores it", shaped && model.liveA4Kit == beforeA4)
+            model.fillA4Snapshots()
+            model.morphA4(to: 1)
+            check("A4 snapshots fill and morph", model.a4Snapshots.allSatisfy { $0 != nil })
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

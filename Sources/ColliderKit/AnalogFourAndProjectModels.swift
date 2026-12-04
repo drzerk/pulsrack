@@ -50,88 +50,6 @@ public enum MusicalScale: String, CaseIterable, Codable, Sendable, Identifiable 
 
 // MARK: - Analog Four MKI / MKII Engine (4 Synth Voices + FX + CV)
 
-public enum A4PageKind: String, CaseIterable, Codable, Sendable, Identifiable {
-    case osc1 = "OSC1"
-    case osc2 = "OSC2"
-    case filter = "FILT"
-    case amp = "AMP"
-    case env = "ENV"
-    case arpLFO = "ARP"
-
-    public var id: String { rawValue }
-
-    public static func specs(for kind: A4PageKind) -> [ParameterSpec] {
-        switch kind {
-        case .osc1:
-            [
-                .init("Osc1 Tune", "TUN", -64, 63, 0),
-                .init("Osc1 Fine", "FIN", -64, 63, 0),
-                .init("Osc1 Detune", "DET", -64, 63, 0),
-                .init("Osc1 KeyTrack", "TRK", 0, 1, 1),
-                .init("Osc1 Level", "LEV", 0, 127, 100),
-                .init("Osc1 Waveform", "WAV", 0, 3, 0),
-                .init("Osc1 Sub Osc", "SUB", 0, 3, 1),
-                .init("Osc1 PulseWidth", "PW", -64, 63, 0),
-            ]
-        case .osc2:
-            [
-                .init("Osc2 Tune", "TUN", -64, 63, 0),
-                .init("Osc2 Fine", "FIN", -64, 63, 5),
-                .init("Osc2 Sync Amt", "SYN", 0, 127, 0),
-                .init("Osc2 AM", "AM", 0, 1, 0),
-                .init("Osc2 Level", "LEV", 0, 127, 88),
-                .init("Osc2 Waveform", "WAV", 0, 3, 1),
-                .init("Osc2 Sub Osc", "SUB", 0, 3, 0),
-                .init("Osc2 Noise", "NOI", 0, 127, 8),
-            ]
-        case .filter:
-            [
-                .init("Ladder Cutoff", "FRQ1", 0, 127, 78),
-                .init("Ladder Res", "RES1", 0, 127, 28),
-                .init("Analog Overdrive", "OVR", -64, 63, 12),
-                .init("Filter1 Env", "ENV1", -64, 63, 36),
-                .init("Multi Cutoff", "FRQ2", 0, 127, 92),
-                .init("Multi Res", "RES2", 0, 127, 18),
-                .init("Multi Mode", "TYP2", 0, 2, 1),
-                .init("Filter2 Env", "ENV2", -64, 63, 16),
-            ]
-        case .amp:
-            [
-                .init("Amp Attack", "ATK", 0, 127, 4),
-                .init("Amp Decay", "DEC", 0, 127, 68),
-                .init("Amp Sustain", "SUS", 0, 127, 84),
-                .init("Amp Release", "REL", 0, 127, 42),
-                .init("Chorus Send", "CHO", 0, 127, 24),
-                .init("Delay Send", "DEL", 0, 127, 28),
-                .init("Reverb Send", "REV", 0, 127, 32),
-                .init("Voice Volume", "VOL", 0, 127, 108),
-            ]
-        case .env:
-            [
-                .init("Flt Attack", "FATK", 0, 127, 2),
-                .init("Flt Decay", "FDEC", 0, 127, 54),
-                .init("Flt Sustain", "FSUS", 0, 127, 22),
-                .init("Flt Release", "FREL", 0, 127, 38),
-                .init("Mod Attack", "MATK", 0, 127, 0),
-                .init("Mod Decay", "MDEC", 0, 127, 44),
-                .init("Mod Depth", "MDEP", -64, 63, 24),
-                .init("Mod Shape", "MSHP", 0, 11, 1),
-            ]
-        case .arpLFO:
-            [
-                .init("Arp Mode", "AMOD", 0, 5, 0),
-                .init("Arp Speed", "ASPD", 1, 16, 6),
-                .init("Arp Range", "ARNG", 1, 4, 1),
-                .init("Arp Legato", "ALEG", 0, 1, 0),
-                .init("LFO1 Speed", "LSPD", -64, 63, 32),
-                .init("LFO1 Mult", "LMUL", 0, 11, 4),
-                .init("LFO1 Wave", "LWAV", 0, 6, 0),
-                .init("LFO1 Depth", "LDEP", -64, 63, 18),
-            ]
-        }
-    }
-}
-
 public enum A4Flavor: String, CaseIterable, Codable, Sendable, Identifiable {
     case acid303 = "Acid 303"
     case dubChord = "Dub Chords"
@@ -143,19 +61,26 @@ public enum A4Flavor: String, CaseIterable, Codable, Sendable, Identifiable {
     public var id: String { rawValue }
 }
 
-public struct A4Page: Codable, Sendable, Equatable, Hashable, Identifiable {
-    public var id: String { "\(trackNumber):\(kind.rawValue)" }
-    public var kind: A4PageKind
-    public var trackNumber: Int
-    public var isLocked: Bool
-    public var parameters: [RytmParameter]
+/// A modulation routing kept in the app (Velocity, Pitch Bend, Mod Wheel, Breath, Aftertouch).
+public struct A4ModRoute: Codable, Sendable, Equatable, Hashable {
+    public var destination: String // A4Parameter.id, "" when unused
+    public var depth: Int // -128...127
 
-    public init(kind: A4PageKind, trackNumber: Int, isLocked: Bool = false) {
-        self.kind = kind
-        self.trackNumber = trackNumber
-        self.isLocked = isLocked
-        self.parameters = A4PageKind.specs(for: kind).map { RytmParameter(spec: $0, trackNumber: trackNumber) }
+    public init(destination: String = "", depth: Int = 0) {
+        self.destination = destination
+        self.depth = depth
     }
+}
+
+public enum A4ModSource: String, CaseIterable, Codable, Sendable, Identifiable {
+    case velocity = "VELOCITY"
+    case pitchBend = "PITCH BEND"
+    case modWheel = "MOD WHEEL"
+    case breath = "BREATH"
+    case aftertouch = "AFTERTOUCH"
+
+    public var id: String { rawValue }
+    public static let slots = 5
 }
 
 public struct A4VoiceTrack: Codable, Sendable, Equatable, Hashable, Identifiable {
@@ -167,12 +92,10 @@ public struct A4VoiceTrack: Codable, Sendable, Equatable, Hashable, Identifiable
     public var pan: Int
     public var isMuted: Bool
     public var isLocked: Bool
-    public var osc1: A4Page
-    public var osc2: A4Page
-    public var filter: A4Page
-    public var amp: A4Page
-    public var env: A4Page
-    public var arpLFO: A4Page
+    /// Shown values by `A4Parameter.id`; a missing entry means the standard value.
+    public var sound: [String: Int]
+    public var lockedParameters: Set<String>
+    public var modulation: [String: [A4ModRoute]]
 
     public init(trackNumber: Int) {
         let roles = ["SYN 1", "BASS 2", "LEAD 3", "CHRD 4", "FX TRK", "CV TRK"]
@@ -180,38 +103,43 @@ public struct A4VoiceTrack: Codable, Sendable, Equatable, Hashable, Identifiable
         self.trackNumber = trackNumber
         self.name = roles[idx]
         self.roleLabel = ["Bass / Lead", "Sub / Acid", "Hypnotic Lead", "Dub Chords", "Chorus·Del·Rev", "CV / Gate"][idx]
-        self.level = 108
+        self.level = 100
         self.pan = 64
         self.isMuted = false
         self.isLocked = false
-        self.osc1 = A4Page(kind: .osc1, trackNumber: trackNumber)
-        self.osc2 = A4Page(kind: .osc2, trackNumber: trackNumber)
-        self.filter = A4Page(kind: .filter, trackNumber: trackNumber)
-        self.amp = A4Page(kind: .amp, trackNumber: trackNumber)
-        self.env = A4Page(kind: .env, trackNumber: trackNumber)
-        self.arpLFO = A4Page(kind: .arpLFO, trackNumber: trackNumber)
+        self.sound = [:]
+        self.lockedParameters = []
+        self.modulation = [:]
     }
 
-    public func page(_ kind: A4PageKind) -> A4Page {
-        switch kind {
-        case .osc1: osc1
-        case .osc2: osc2
-        case .filter: filter
-        case .amp: amp
-        case .env: env
-        case .arpLFO: arpLFO
-        }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(trackNumber: try c.decode(Int.self, forKey: .trackNumber))
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? name
+        roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel) ?? roleLabel
+        level = try c.decodeIfPresent(Int.self, forKey: .level) ?? level
+        pan = try c.decodeIfPresent(Int.self, forKey: .pan) ?? pan
+        isMuted = try c.decodeIfPresent(Bool.self, forKey: .isMuted) ?? false
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        sound = try c.decodeIfPresent([String: Int].self, forKey: .sound) ?? [:]
+        lockedParameters = try c.decodeIfPresent(Set<String>.self, forKey: .lockedParameters) ?? []
+        modulation = try c.decodeIfPresent([String: [A4ModRoute]].self, forKey: .modulation) ?? [:]
     }
 
-    public mutating func setPage(_ page: A4Page) {
-        switch page.kind {
-        case .osc1: osc1 = page
-        case .osc2: osc2 = page
-        case .filter: filter = page
-        case .amp: amp = page
-        case .env: env = page
-        case .arpLFO: arpLFO = page
-        }
+    public var isEffects: Bool { trackNumber == A4Map.fxTrack + 1 }
+
+    public func value(_ id: String) -> Int {
+        sound[id] ?? A4Map.parameter(id)?.standard ?? 0
+    }
+
+    /// Sets a value, clamped. A locked Track or parameter stays.
+    public mutating func set(_ id: String, _ newValue: Int) {
+        guard !isLocked, !lockedParameters.contains(id), let p = A4Map.parameter(id) else { return }
+        sound[id] = p.clamp(newValue)
+    }
+
+    public func routes(_ source: A4ModSource) -> [A4ModRoute] {
+        modulation[source.rawValue] ?? Array(repeating: A4ModRoute(), count: A4ModSource.slots)
     }
 }
 
@@ -275,47 +203,47 @@ public enum A4Generator {
             var v = next.tracks[i]
             switch flavor {
             case .acid303:
-                v.osc1.parameters[0].setClamped(root.rawValue - 12)
-                v.osc1.parameters[5].setClamped(0) // Saw
-                v.osc2.parameters[4].setClamped(0) // Single-osc 303 bite
-                v.filter.parameters[0].setClamped(Int.random(in: 34...68, using: &rng))
-                v.filter.parameters[1].setClamped(min(resCap, Int.random(in: 54...78, using: &rng)))
-                v.filter.parameters[2].setClamped(Int.random(in: 18...44, using: &rng))
-                v.filter.parameters[3].setClamped(Int.random(in: 38...58, using: &rng))
-                v.amp.parameters[1].setClamped(Int.random(in: 36...58, using: &rng))
-                v.amp.parameters[2].setClamped(0)
+                v.set("osc1.tun", 64 + root.rawValue - 12)
+                v.set("osc1.wav", 0)
+                v.set("osc2.lev", 0)
+                v.set("f1.frq", Int.random(in: 34...68, using: &rng))
+                v.set("f1.res", min(resCap, Int.random(in: 54...78, using: &rng)))
+                v.set("f.ovr", Int.random(in: 18...44, using: &rng))
+                v.set("f1.env", Int.random(in: 38...58, using: &rng))
+                v.set("amp.dec", Int.random(in: 36...58, using: &rng))
+                v.set("amp.sus", 0)
             case .dubChord:
-                v.osc1.parameters[0].setClamped(root.rawValue)
-                v.osc2.parameters[0].setClamped(root.rawValue + (i % 2 == 0 ? 3 : 7)) // Minor 3rd / 5th chord tuning!
-                v.filter.parameters[0].setClamped(Int.random(in: 42...74, using: &rng))
-                v.filter.parameters[1].setClamped(min(resCap, Int.random(in: 24...52, using: &rng)))
-                v.amp.parameters[4].setClamped(Int.random(in: 48...88, using: &rng)) // Chorus
-                v.amp.parameters[5].setClamped(Int.random(in: 58...98, using: &rng)) // Dub Delay
-                v.amp.parameters[6].setClamped(Int.random(in: 52...92, using: &rng)) // Dub Reverb
+                v.set("osc1.tun", 64 + root.rawValue)
+                v.set("osc2.tun", 64 + root.rawValue + (i % 2 == 0 ? 3 : 7)) // Minor third or fifth
+                v.set("osc2.lev", 96)
+                v.set("f1.frq", Int.random(in: 42...74, using: &rng))
+                v.set("f1.res", min(resCap, Int.random(in: 24...52, using: &rng)))
+                v.set("amp.cho", Int.random(in: 48...88, using: &rng))
+                v.set("amp.del", Int.random(in: 58...98, using: &rng))
+                v.set("amp.rev", Int.random(in: 52...92, using: &rng))
             case .subBass:
-                v.osc1.parameters[0].setClamped(root.rawValue - 12)
-                v.osc1.parameters[6].setClamped(2) // -1 Oct Sub
-                v.filter.parameters[0].setClamped(Int.random(in: 28...56, using: &rng))
-                v.filter.parameters[1].setClamped(Int.random(in: 10...28, using: &rng))
-                v.amp.parameters[4].setClamped(0)
-                v.amp.parameters[5].setClamped(0)
-                v.amp.parameters[6].setClamped(0)
+                v.set("osc1.tun", 64 + root.rawValue - 12)
+                v.set("osc1.sub", 2)
+                v.set("f1.frq", Int.random(in: 28...56, using: &rng))
+                v.set("f1.res", Int.random(in: 10...28, using: &rng))
+                v.set("amp.cho", 0)
+                v.set("amp.del", 0)
+                v.set("amp.rev", 0)
             case .berlinLead:
-                v.osc1.parameters[0].setClamped(root.rawValue)
-                v.osc2.parameters[2].setClamped(Int.random(in: 32...84, using: &rng)) // Sync bite
-                v.filter.parameters[0].setClamped(Int.random(in: 62...104, using: &rng))
-                v.arpLFO.parameters[0].setClamped(Int.random(in: 1...4, using: &rng)) // Enable Arp
-                v.amp.parameters[5].setClamped(Int.random(in: 38...72, using: &rng))
+                v.set("osc1.tun", 64 + root.rawValue)
+                v.set("com.snc", Int.random(in: 32...84, using: &rng))
+                v.set("f1.frq", Int.random(in: 62...104, using: &rng))
+                v.set("amp.del", Int.random(in: 38...72, using: &rng))
             case .warmPad:
-                v.amp.parameters[0].setClamped(Int.random(in: 42...78, using: &rng))
-                v.amp.parameters[3].setClamped(Int.random(in: 64...98, using: &rng))
-                v.amp.parameters[4].setClamped(Int.random(in: 54...88, using: &rng))
-                v.amp.parameters[6].setClamped(Int.random(in: 64...104, using: &rng))
+                v.set("amp.atk", Int.random(in: 42...78, using: &rng))
+                v.set("amp.rel", Int.random(in: 64...98, using: &rng))
+                v.set("amp.cho", Int.random(in: 54...88, using: &rng))
+                v.set("amp.rev", Int.random(in: 64...104, using: &rng))
             case .fmPluck:
-                v.osc2.parameters[3].setClamped(1) // AM on
-                v.env.parameters[1].setClamped(Int.random(in: 18...38, using: &rng))
-                v.amp.parameters[1].setClamped(Int.random(in: 24...48, using: &rng))
-                v.amp.parameters[2].setClamped(0)
+                v.set("com.am2", 1)
+                v.set("envf.dec", Int.random(in: 18...38, using: &rng))
+                v.set("amp.dec", Int.random(in: 24...48, using: &rng))
+                v.set("amp.sus", 0)
             }
             next.tracks[i] = v
         }

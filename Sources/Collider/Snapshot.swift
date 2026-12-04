@@ -37,6 +37,17 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
+                if only?.contains("a4") ?? true {
+                    model.sidebar = .kit
+                    model.rigMode = .analogFour
+                    if model.a4Snapshots[0] == nil { model.captureA4Snapshot(0) }
+                    for panel in A4Panel.allCases {
+                        model.a4Panel = panel
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/a4-\(panel.rawValue.lowercased())-\(mode).png")
+                    }
+                    model.rigMode = .rytm
+                }
             }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
