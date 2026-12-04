@@ -102,7 +102,7 @@ public enum KitTools {
         case .volumeLFO:
             lfo(.ampVolume, depth: random(-40 ... -12))
         case .synthLFO:
-            lfo(.synthParam1, depth: random(6...24))
+            lfo(.synthParam2, depth: random(6...24))
         case .mono:
             set(\.ampPage, "PAN") { _ in 64 }
         case .reverse:

@@ -660,7 +660,9 @@ enum AgentCommands {
                 guard args.confirmed else {
                     return ["exported": false, "wouldWrite": expanded, "hint": "add --yes to write .syx file"] as JSONObject
                 }
-                let data = try RytmMIDICodec.exportKitSysEx(model.liveKit, slot: 0, workbuffer: true)
+                guard let data = model.liveKitSysEx() else {
+                    throw AgentError.notFound("no device Kit to build on. Run with --pull or import a hardware .syx first")
+                }
                 try data.write(to: URL(fileURLWithPath: expanded))
                 return ["exported": true, "path": expanded, "bytes": data.count] as JSONObject
             }
@@ -669,7 +671,7 @@ enum AgentCommands {
                     return ["pushed": false, "wouldPushKit": model.liveKit.name, "hint": "add --yes to push SysEx to hardware"] as JSONObject
                 }
                 model.pushKitToRytmWorkbuffer()
-                return ["pushed": true, "status": model.statusMessage] as JSONObject
+                return ["started": true, "status": model.statusMessage] as JSONObject
             }
             if try args.bool("pull") == true {
                 model.requestKitFromRytmWorkbuffer()

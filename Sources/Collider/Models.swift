@@ -298,6 +298,10 @@ final class AppModel {
     var midiInputs: [MIDIEndpointDescriptor] = []
     var statusMessage: String = "Rytm + Analog Four Live Studio Ready"
     var isSysExBusy: Bool = false
+    /// A dump Collider asked for and is waiting on.
+    @ObservationIgnored var pendingDump: PendingDump?
+    /// The last kit dump seen. Exporting a .syx writes the live Kit over it.
+    @ObservationIgnored var deviceKit: ElektronSysEx.Dump?
     var canUndo: Bool = false
     var canRedo: Bool = false
 
@@ -1049,7 +1053,9 @@ final class AppModel {
             rawValue: param.value,
             minValue: param.minValue,
             trackNumber: trackNumber,
-            profile: midiProfile
+            profile: midiProfile,
+            synthSlot: liveKit.tracks.indices.contains(trackNumber - 1)
+                ? liveKit.tracks[trackNumber - 1].machine.synthParameters.first { $0.shortName == param.shortName }?.slot : nil
         )
         let dest = midiProfile.selectedOutputID
         let key = "\(trackNumber):\(page.rawValue):\(paramIndex)"
@@ -1090,67 +1096,5 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(120))
             await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOffBytes(channel: ch, note: note), to: dest)
         }
-    }
-
-    func pushKitToRytmWorkbuffer() {
-        guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Connect Analog Rytm in Settings (⌘,) to SEND KIT"
-            return
-        }
-        guard let sysex = try? RytmMIDICodec.exportKitSysEx(liveKit, slot: 0, workbuffer: true) else { return }
-        isSysExBusy = true
-        statusMessage = "Sending \(liveKit.name) to Rytm…"
-        let pacing = midiProfile.sysexPacingMs
-        Task {
-            let ok = await RytmMIDIService.shared.sendSysEx(sysex, to: dest, pacingMs: pacing)
-            self.isSysExBusy = false
-            self.statusMessage = ok ? "Sent \(liveKit.name) (0x80)" : "SysEx error"
-        }
-    }
-
-    func requestKitFromRytmWorkbuffer() {
-        guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Connect Analog Rytm in Settings (⌘,) to GET KIT"
-            return
-        }
-        let req = RytmMIDICodec.requestDumpMessage(kind: .kitRequest, slot: 0, workbuffer: true)
-        statusMessage = "Requesting live Kit from Rytm…"
-        Task { _ = await RytmMIDIService.shared.sendSysEx(req, to: dest, pacingMs: midiProfile.sysexPacingMs) }
-    }
-
-    func pushPatternToRytmWorkbuffer() {
-        guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Connect Analog Rytm in Settings (⌘,) to SEND PTN"
-            return
-        }
-        guard let payload = try? JSONEncoder().encode(livePattern) else { return }
-        let sysex = RytmMIDICodec.encodeSysExMessage(kind: .pattern, slot: 0, workbuffer: true, payload: payload)
-        statusMessage = "Sending \(livePattern.name) to Rytm…"
-        Task {
-            let ok = await RytmMIDIService.shared.sendSysEx(sysex, to: dest, pacingMs: midiProfile.sysexPacingMs)
-            self.statusMessage = ok ? "Sent \(livePattern.name)" : "Pattern SysEx error"
-        }
-    }
-
-    func requestPatternFromRytmWorkbuffer() {
-        guard let dest = midiProfile.selectedOutputID else {
-            statusMessage = "Connect Analog Rytm in Settings (⌘,) to GET PTN"
-            return
-        }
-        let req = RytmMIDICodec.requestDumpMessage(kind: .patternRequest, slot: 0, workbuffer: true)
-        statusMessage = "Requesting Pattern from Rytm…"
-        Task { _ = await RytmMIDIService.shared.sendSysEx(req, to: dest, pacingMs: midiProfile.sysexPacingMs) }
-    }
-
-    private func handleReceivedSysEx(_ data: Data) {
-        // Only a Kit that really decodes may replace the live Kit. A dump we cannot read must not blank it.
-        let frames = ProjectOrganizer.splitSysExFrames(data)
-        guard let kit = frames.lazy.compactMap({ RytmMIDICodec.importKitSysEx($0) }).first else {
-            statusMessage = "Received a SysEx dump Collider cannot read. Live Kit unchanged."
-            return
-        }
-        pushUndoSnapshot()
-        liveKit = kit
-        statusMessage = "Received Kit '\(kit.name)'"
     }
 }

@@ -331,7 +331,7 @@ public enum GeneratorEngine {
         var next = kit
         let musicalDestinations: [RytmDestination] = [
             .filterFrequency, .filterResonance, .ampDelaySend, .ampReverbSend,
-            .ampOverdrive, .synthParam1, .synthParam4, .sampleBitReduction, .lfoDepth,
+            .ampOverdrive, .synthParam2, .synthParam3, .sampleBitReduction, .lfoDepth,
         ]
         for padIdx in next.scenes.indices where !next.scenes[padIdx].isLocked {
             let entries = (0..<4).map { _ in
@@ -350,7 +350,7 @@ public enum GeneratorEngine {
         var next = kit
         let musicalDestinations: [RytmDestination] = [
             .filterFrequency, .ampDecay, .ampDelaySend, .ampReverbSend,
-            .ampOverdrive, .synthParam1, .synthParam4, .lfoDepth,
+            .ampOverdrive, .synthParam2, .synthParam3, .lfoDepth,
         ]
         for padIdx in next.performances.indices where !next.performances[padIdx].isLocked {
             let entries = (0..<4).map { _ in
@@ -375,13 +375,14 @@ public enum GeneratorEngine {
             for entry in perf.entries where entry.isAssigned {
                 guard next.tracks.indices.contains(entry.trackIndex) else { continue }
                 guard !next.tracks[entry.trackIndex].isLocked else { continue }
-                guard let (pageKind, paramIdx) = entry.destination.pageAndIndex,
+                guard let (pageKind, paramIdx) = entry.destination.location(machine: next.tracks[entry.trackIndex].machine),
                       var page = next.tracks[entry.trackIndex].sound.page(for: pageKind),
                       !page.isLocked,
                       page.parameters.indices.contains(paramIdx),
                       !page.parameters[paramIdx].isLocked else { continue }
                 let delta = Int((Double(entry.value) * scale).rounded())
-                page.parameters[paramIdx].setClamped(page.parameters[paramIdx].value + delta)
+                let parameter = page.parameters[paramIdx]
+                page.parameters[paramIdx].value = parameter.shown(fromRaw: parameter.raw(fromShown: parameter.value) + delta)
                 next.tracks[entry.trackIndex].sound.setPage(page)
             }
             next.performances[perfIdx].depth = 0

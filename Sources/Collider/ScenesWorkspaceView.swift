@@ -144,7 +144,8 @@ private struct MacroColumn: View {
                 if let parameter {
                     Text("(\(parameter.value))").foregroundStyle(StudioSurface.colliderCyan)
                 }
-                Text(isScenes || row.entry.value < 0 ? "\(row.entry.value)" : "+\(row.entry.value)")
+                Text(isScenes ? "\(parameter?.shown(fromRaw: row.entry.value) ?? row.entry.value)"
+                    : row.entry.value < 0 ? "\(row.entry.value)" : "+\(row.entry.value)")
                     .foregroundStyle(StudioSurface.colliderCrimson)
                 Spacer()
                 if row.entry.isLocked { Image(systemName: "lock.fill").foregroundStyle(StudioSurface.lockGold) }

@@ -11,6 +11,9 @@ public enum TrackSpeed: String, CaseIterable, Codable, Sendable, Identifiable {
     case double = "2×"
 
     public var id: String { rawValue }
+
+    /// The device numbers speeds from fastest to slowest.
+    public static let deviceOrder: [TrackSpeed] = [.double, .threeHalves, .normal, .threeQuarters, .half, .quarter, .eighth]
 }
 
 /// One edit on a single Track. Every edit leaves a locked Track alone.

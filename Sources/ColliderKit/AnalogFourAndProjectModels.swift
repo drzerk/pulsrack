@@ -495,7 +495,23 @@ public enum ProjectOrganizer {
         }
 
         var project = ElektronProject(name: fallbackName)
+        var patterns: [(slot: Int, pattern: RytmPattern, kit: Int?)] = []
+        var kitsBySlot: [Int: UUID] = [:]
         for frame in frames {
+            if let dump = ElektronSysEx.parse(frame) {
+                switch dump.object {
+                case .kit:
+                    guard let device = RytmDeviceKit(raw: dump.raw) else { continue }
+                    let kit = device.kit()
+                    project.rytmKits.append(kit)
+                    kitsBySlot[Int(dump.number)] = kit.id
+                case .pattern:
+                    guard let device = RytmDevicePattern(raw: dump.raw) else { continue }
+                    let slot = Int(dump.number)
+                    patterns.append((slot, device.pattern(name: ProjectSlotItem.slotCode(for: slot)), device.kitNumber))
+                }
+                continue
+            }
             guard let msg = RytmMIDICodec.decodeSysExMessage(frame) else { continue }
             switch msg.kind {
             case .kit:
@@ -515,6 +531,10 @@ public enum ProjectOrganizer {
             default:
                 break
             }
+        }
+        for entry in patterns where (0..<128).contains(entry.slot) {
+            project.slots[entry.slot] = ProjectSlotItem(slotIndex: entry.slot, rytmPattern: entry.pattern,
+                                                        rytmKitID: entry.kit.flatMap { kitsBySlot[$0] })
         }
         if project.rytmKits.isEmpty && frames.count > 0 {
             project.rytmKits.append(RytmKit(name: fallbackName))

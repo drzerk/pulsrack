@@ -1,5 +1,6 @@
 import CoreMIDI
 import Foundation
+import Synchronization
 
 /// Analog Rytm hardware generation.
 public enum RytmHardwareModel: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -108,7 +109,8 @@ public enum RytmMIDICodec {
         rawValue: Int,
         minValue: Int,
         trackNumber: Int,
-        profile: RytmMIDIProfile
+        profile: RytmMIDIProfile,
+        synthSlot: Int? = nil
     ) -> [UInt8] {
         // Convert signed bipolar ranges (-64..63, -128..127, -24..24) to 0..127 MIDI MSB.
         let midiVal: UInt8
@@ -134,6 +136,8 @@ public enum RytmMIDICodec {
         }
 
         let ch = profile.channel(forTrack: trackNumber)
+        // Synth knobs are addressed by their place in the sound data, not by their place on screen.
+        let parameterIndex = page == .synth ? synthSlot ?? parameterIndex : parameterIndex
         if profile.useNRPN {
             let nrpnLSB: UInt8? = switch page {
             case .synth: UInt8(parameterIndex & 0x07)
@@ -293,7 +297,7 @@ public actor RytmMIDIService {
     private var inPort: MIDIPortRef = 0
     private var connectedSource: MIDIEndpointRef = 0
     private var lastSentValues: [String: [UInt8]] = [:]
-    private var incomingSysExBuffer: [UInt8] = []
+    private let incoming = IncomingSysEx()
     private var onSysExReceived: (@Sendable (Data) -> Void)?
 
     public init() {}
@@ -303,10 +307,11 @@ public actor RytmMIDIService {
         guard client == 0 else { return }
         MIDIClientCreateWithBlock("ColliderCoreMIDI" as CFString, &client) { _ in }
         MIDIOutputPortCreate(client, "ColliderOut" as CFString, &outPort)
-        MIDIInputPortCreateWithProtocol(client, "ColliderIn" as CFString, ._1_0, &inPort) { [weak self] eventListPtr, _ in
-            let bytes = Self.extractMIDI1Bytes(from: eventListPtr)
-            guard !bytes.isEmpty else { return }
-            Task { await self?.handleIncomingBytes(bytes) }
+        MIDIInputPortCreateWithProtocol(client, "ColliderIn" as CFString, ._1_0, &inPort) { [weak self, incoming] eventListPtr, _ in
+            // Assembled here, on CoreMIDI's thread, so the packets of a long dump stay in order.
+            for frame in incoming.feed(Self.words(from: eventListPtr)) {
+                Task { await self?.deliver(frame) }
+            }
         }
     }
 
@@ -364,50 +369,19 @@ public actor RytmMIDIService {
         return ok
     }
 
-    private func handleIncomingBytes(_ bytes: [UInt8]) {
-        for b in bytes {
-            if b == 0xF0 {
-                incomingSysExBuffer = [0xF0]
-            } else if !incomingSysExBuffer.isEmpty {
-                incomingSysExBuffer.append(b)
-                if b == 0xF7 {
-                    let frame = Data(incomingSysExBuffer)
-                    incomingSysExBuffer.removeAll(keepingCapacity: true)
-                    onSysExReceived?(frame)
-                }
-            }
-        }
+    private func deliver(_ frame: Data) {
+        onSysExReceived?(frame)
     }
 
-    private nonisolated static func extractMIDI1Bytes(from eventListPtr: UnsafePointer<MIDIEventList>) -> [UInt8] {
-        var collected: [UInt8] = []
+    private nonisolated static func words(from eventListPtr: UnsafePointer<MIDIEventList>) -> [UInt32] {
+        var collected: [UInt32] = []
         let pktOffset = MemoryLayout<MIDIEventList>.offset(of: \.packet) ?? 8 // grid: ok C struct byte offset
         var packetPtr = UnsafeRawPointer(eventListPtr).advanced(by: pktOffset).assumingMemoryBound(to: MIDIEventPacket.self)
-        let numPackets = Int(eventListPtr.pointee.numPackets)
-        for _ in 0 ..< numPackets {
+        for _ in 0 ..< Int(eventListPtr.pointee.numPackets) {
             let wordCount = Int(packetPtr.pointee.wordCount)
-            withUnsafeBytes(of: packetPtr.pointee.words) { rawWords in
-                let words = rawWords.bindMemory(to: UInt32.self)
-                for wIdx in 0 ..< min(wordCount, words.count) {
-                    let word = words[wIdx]
-                    let mt = (word >> 28) & 0x0F
-                    if mt == 0x03 { // UMP Data64 / SysEx7
-                        let status = (word >> 20) & 0x0F
-                        let numBytes = Int((word >> 16) & 0x0F)
-                        if status == 1 || status == 0 { collected.append(0xF0) }
-                        if numBytes >= 1 { collected.append(UInt8((word >> 8) & 0x7F)) }
-                        if numBytes >= 2 { collected.append(UInt8(word & 0x7F)) }
-                        if wIdx + 1 < min(wordCount, words.count) {
-                            let w2 = words[wIdx + 1]
-                            if numBytes >= 3 { collected.append(UInt8((w2 >> 24) & 0x7F)) }
-                            if numBytes >= 4 { collected.append(UInt8((w2 >> 16) & 0x7F)) }
-                            if numBytes >= 5 { collected.append(UInt8((w2 >> 8) & 0x7F)) }
-                            if numBytes >= 6 { collected.append(UInt8(w2 & 0x7F)) }
-                        }
-                        if status == 3 || status == 0 { collected.append(0xF7) }
-                    }
-                }
-            }
+            let wordsOffset = MemoryLayout<MIDIEventPacket>.offset(of: \.words) ?? 12 // grid: ok C struct byte offset
+            let start = UnsafeRawPointer(packetPtr).advanced(by: wordsOffset).assumingMemoryBound(to: UInt32.self)
+            collected += UnsafeBufferPointer(start: start, count: wordCount)
             packetPtr = UnsafePointer(MIDIEventPacketNext(packetPtr))
         }
         return collected
@@ -435,6 +409,12 @@ public actor RytmMIDIService {
         }
         return nil
     }
+}
+
+/// The assembler behind a lock, for CoreMIDI's receive thread.
+private final class IncomingSysEx: Sendable {
+    private let assembler = Mutex(SysExAssembler())
+    func feed(_ words: [UInt32]) -> [Data] { assembler.withLock { $0.feed(words: words) } }
 }
 
 /// Heap-retained box ensuring `MIDISysexSendRequest` and its payload bytes remain pinned until CoreMIDI calls `completionProc`.

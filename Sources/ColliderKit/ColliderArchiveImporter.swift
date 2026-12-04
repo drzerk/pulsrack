@@ -214,6 +214,40 @@ public enum ColliderArchiveImporter {
         return kit
     }
 
+    /// The archive lists the synth knobs in the order the device shows them, with its own
+    /// names. They are moved onto the catalog's parameters by position.
+    private static func onCatalog(_ page: RytmPage, machine: RytmMachine, trackNumber: Int) -> RytmPage {
+        // The archive shows no sweep depth for the bass tom and no pulse widths for the cowbells.
+        let hidden: Set<Int> = switch machine {
+        case .btClassic: [3]
+        case .cbClassic, .cbMetallic: [4, 5]
+        default: []
+        }
+        let shown = machine.synthParameters.filter { !hidden.contains($0.slot ?? -1) }
+        guard shown.count == page.parameters.count else { return page }
+        var next = RytmPage(kind: .synth, trackNumber: trackNumber, machine: machine)
+        next.isLocked = page.isLocked
+        for (entry, spec) in zip(page.parameters, shown) {
+            guard var parameter = next[short: spec.shortName] else { continue }
+            parameter.setClamped(spec.minValue < 0 && entry.minValue >= 0 ? entry.value - 64 : entry.value)
+            parameter.isLocked = entry.isLocked
+            next[short: spec.shortName] = parameter
+        }
+        return next
+    }
+
+    /// The archive stores the LFO destination as a position in the device's menu.
+    private static func withDeviceDestination(_ page: RytmPage) -> RytmPage {
+        let menu = [41] + Array(0...15) + [23, 16, 18, 17, 19, 20, 21, 24, 25, 26, 27, 31, 30, 32, 28, 29]
+        var next = page
+        guard var parameter = next[short: "DST"], menu.indices.contains(parameter.value) else { return page }
+        parameter.maxValue = RytmDestination.none.rawValue
+        parameter.defaultValue = RytmDestination.none.rawValue
+        parameter.value = menu[parameter.value]
+        next[short: "DST"] = parameter
+        return next
+    }
+
     private static func decodeTrack(_ node: BPlistNode, graph: KeyedGraph) -> RytmTrack? {
         guard case .dict(let d) = node else { return nil }
         let tNum = RytmParameter.clamp(graph.int(d["trackNumber"]) ?? 1, min: 1, max: 12)
@@ -240,7 +274,7 @@ public enum ColliderArchiveImporter {
                 track.sound.trigPage = p
             }
             if let p = graph.deref(sd["soundSynthPage"]).flatMap({ decodePage($0, fallbackKind: .synth, graph: graph) }) {
-                track.sound.synthPage = p
+                track.sound.synthPage = onCatalog(p, machine: track.machine, trackNumber: tNum)
             }
             if let p = graph.deref(sd["soundSamplePage"]).flatMap({ decodePage($0, fallbackKind: .sample, graph: graph) }) {
                 track.sound.samplePage = p
@@ -252,7 +286,7 @@ public enum ColliderArchiveImporter {
                 track.sound.ampPage = p
             }
             if let p = graph.deref(sd["soundLFOPage"]).flatMap({ decodePage($0, fallbackKind: .lfo, graph: graph) }) {
-                track.sound.lfoPage = p
+                track.sound.lfoPage = withDeviceDestination(p)
             }
             if let scm = graph.deref(sd["soundChromaticMode"]).flatMap({ decodeParam($0, graph: graph) }) {
                 track.sound.chromaticMode = scm.value

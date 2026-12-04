@@ -759,7 +759,7 @@ struct ProjectsWorkspaceView: View {
                 }
                 .controlSize(.mini)
 
-                Button("Export .syx") {
+                Button("Export Bundle") {
                     FilePanels.exportProjectFile(proj, asSysEx: true, model: model)
                 }
                 .controlSize(.mini)

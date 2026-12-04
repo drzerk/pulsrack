@@ -163,6 +163,25 @@ enum SelfTest {
             model.morphA4(to: 1)
             check("A4 snapshots fill and morph", model.a4Snapshots.allSatisfy { $0 != nil })
 
+            // Device dumps: a received Kit loads, export builds on it, Undo returns.
+            check("No .syx export before a device Kit was seen", model.liveKitSysEx() == nil)
+            if let blank = RytmDeviceKit(raw: [UInt8](repeating: 0, count: 2610)) {
+                var wire = RytmKit(name: "WIRE KIT")
+                wire.tracks[0].sound.filterPage[short: "FRQ"]?.value = 33
+                let nameBefore = model.liveKit.name
+                let dump = ElektronSysEx.Dump(object: .kit, isWorking: true, number: 0, raw: blank.writing(wire).raw)
+                model.handleReceivedSysEx(ElektronSysEx.encode(dump))
+                check("A Kit sent by the Rytm loads", model.liveKit.name == "WIRE KIT"
+                    && model.liveKit.tracks[0].sound.filterPage[short: "FRQ"]?.value == 33)
+                check("The export is a real dump of the live Kit",
+                      model.liveKitSysEx().flatMap(ElektronSysEx.parse) == dump)
+                let backup = try? model.backUp(dump)
+                check("A backup file is written beside the store",
+                      backup.map { FileManager.default.fileExists(atPath: $0.path) && $0.path.contains("/tmp/") } ?? false)
+                model.undo()
+                check("Undo returns to the Kit before the dump", model.liveKit.name == nameBefore)
+            }
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

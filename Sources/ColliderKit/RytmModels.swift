@@ -115,9 +115,10 @@ public struct RytmPage: Codable, Sendable, Equatable, Hashable, Identifiable {
 
 /// Track retrig settings (`RYTMRetrig`).
 public struct RytmRetrig: Codable, Sendable, Equatable, Hashable {
+    /// Device order: index 9 is 1/16.
     public static let rateLabels = [
-        "1/1", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16",
-        "1/24", "1/32", "1/48", "1/64", "1/96", "1/128", "1/192", "1/256", "1/384",
+        "1/1", "1/2", "1/3", "1/4", "1/5", "1/6", "1/8", "1/10", "1/12", "1/16",
+        "1/20", "1/24", "1/32", "1/40", "1/48", "1/64", "1/80",
     ]
 
     public var isLocked: Bool
@@ -464,7 +465,7 @@ public struct RytmStepTrig: Codable, Sendable, Equatable, Hashable, Identifiable
         length: Int = 14,
         microtiming: Int = 0,
         retrigEnabled: Bool = false,
-        retrigRate: Int = 7,
+        retrigRate: Int = 9,
         condition: TrigCondition = .always,
         pLocks: [RytmStepPLock] = []
     ) {

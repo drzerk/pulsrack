@@ -16,7 +16,7 @@ public enum MacroTools {
     public static let maxEntries = 48
 
     private static let destinations: [RytmDestination] = [
-        .synthParam1, .synthParam2, .synthParam3, .synthParam4, .sampleBitReduction,
+        .synthParam2, .synthParam3, .synthParam4, .synthParam5, .sampleBitReduction,
         .filterFrequency, .filterResonance, .filterDecay, .ampDecay, .ampOverdrive,
         .ampDelaySend, .ampReverbSend, .lfoDepth, .lfoSpeed,
     ]
@@ -133,7 +133,7 @@ public enum MacroTools {
 
     /// The Kit parameter an entry points at.
     public static func target(of entry: RytmMacroEntry, in kit: RytmKit) -> RytmParameter? {
-        guard entry.isAssigned, let (kind, index) = entry.destination.pageAndIndex,
+        guard entry.isAssigned, let (kind, index) = entry.destination.location(machine: kit.tracks[entry.trackIndex].machine),
               let page = kit.tracks[entry.trackIndex].sound.page(for: kind),
               page.parameters.indices.contains(index) else { return nil }
         return page.parameters[index]
@@ -145,11 +145,11 @@ public enum MacroTools {
         var next = kit
         for entry in kit.scenes[pad].entries where entry.isAssigned {
             guard !next.tracks[entry.trackIndex].isLocked,
-                  let (kind, index) = entry.destination.pageAndIndex,
+                  let (kind, index) = entry.destination.location(machine: next.tracks[entry.trackIndex].machine),
                   var page = next.tracks[entry.trackIndex].sound.page(for: kind),
                   !page.isLocked, page.parameters.indices.contains(index),
                   !page.parameters[index].isLocked else { continue }
-            page.parameters[index].setClamped(entry.value)
+            page.parameters[index].value = page.parameters[index].shown(fromRaw: entry.value)
             next.tracks[entry.trackIndex].sound.setPage(page)
         }
         return next

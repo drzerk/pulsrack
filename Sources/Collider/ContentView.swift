@@ -91,8 +91,11 @@ enum FilePanels {
             return
         }
         if ext == "syx", let data = try? Data(contentsOf: url) {
-            if let singleKit = RytmMIDICodec.importKitSysEx(data),
-               ProjectOrganizer.splitSysExFrames(data).count == 1 {
+            let frames = ProjectOrganizer.splitSysExFrames(data)
+            let dump = frames.count == 1 ? ElektronSysEx.parse(frames[0]) : nil
+            if let dump, dump.object == .kit { model.deviceKit = dump }
+            let hardwareKit = dump.flatMap { $0.object == .kit ? RytmDeviceKit(raw: $0.raw)?.kit() : nil }
+            if frames.count == 1, let singleKit = hardwareKit ?? RytmMIDICodec.importKitSysEx(data) {
                 model.pushUndoSnapshot()
                 let doc = KitDocument(kit: singleKit)
                 model.container.mainContext.insert(doc)
@@ -131,7 +134,7 @@ enum FilePanels {
     static func exportProjectFile(_ project: ElektronProject, asSysEx: Bool, model: AppModel) {
         let panel = NSSavePanel()
         let ext = asSysEx ? "syx" : "colliderproj"
-        panel.title = asSysEx ? "Export Elektron Project SysEx Bundle (.syx)" : "Export Collider Dual-Rig Project (.colliderproj)"
+        panel.title = asSysEx ? "Export Collider Project Bundle (.syx, for Collider only)" : "Export Collider Dual-Rig Project (.colliderproj)"
         panel.nameFieldStringValue = "\(project.name).\(ext)"
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         if panel.runModal() == .OK, let url = panel.url {
@@ -150,8 +153,11 @@ enum FilePanels {
         panel.title = "Export Kit as SysEx (.syx)"
         panel.nameFieldStringValue = "\(model.liveKit.name).syx"
         panel.allowedContentTypes = [UTType(filenameExtension: "syx") ?? .data]
-        if panel.runModal() == .OK, let url = panel.url,
-           let syx = try? RytmMIDICodec.exportKitSysEx(model.liveKit, slot: 0, workbuffer: true) {
+        guard let syx = model.liveKitSysEx() else {
+            model.statusMessage = "Get a Kit from the Rytm or open its .syx first; the export builds on it."
+            return
+        }
+        if panel.runModal() == .OK, let url = panel.url {
             try? syx.write(to: url)
             model.statusMessage = "Exported \(url.lastPathComponent)"
         }
