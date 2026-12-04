@@ -278,6 +278,31 @@ enum SelfTest {
                 check("A backup can be written", false, error.localizedDescription)
             }
 
+            // MIDI import and plugins, with Apple's own Audio Units rendered offline.
+            let midiURL = Store.url.deletingLastPathComponent().appending(path: "Collider-selftest-beat.mid")
+            try? MIDIFile.data(events: [
+                .init(time: 0, bytes: [0x99, 36, 110]), .init(time: 0.1, bytes: [0x89, 36, 0]),
+                .init(time: 0.5, bytes: [0x99, 38, 90]), .init(time: 0.6, bytes: [0x89, 38, 0]),
+            ], bpm: 120).write(to: midiURL)
+            model.livePattern = RytmPattern(name: "Empty")
+            model.importMIDI(midiURL)
+            check("A dropped drum file lands on the drum tracks",
+                  model.livePattern.tracks[0].steps[0].isEnabled && model.livePattern.tracks[1].steps[4].isEnabled)
+            model.assignClip(midiURL, channel: 0)
+            check("A track on the Plugins page takes a MIDI file", model.rack.channels[0].clip?.notes.count == 2)
+            let synth = PluginRack.components(instruments: true).first { $0.name.localizedCaseInsensitiveContains("DLSMusicDevice") }
+            let delay = PluginRack.components(instruments: false).first { $0.manufacturerName == "Apple" && $0.name.localizedCaseInsensitiveContains("AUDelay") }
+            if let synth, let delay {
+                let a = await model.rack.setPlugin(synth, in: RackSlot(channel: 0, slot: 0))
+                let b = await model.rack.setPlugin(delay, in: RackSlot(channel: 0, slot: 1))
+                let peak = await model.rack.renderPeak(channel: 0, note: 60)
+                check("An instrument and an effect load on a track and sound", a && b && peak > 0.001, "\(a) \(b) \(peak) \(model.rack.message)")
+                await model.rack.setPlugin(nil, in: RackSlot(channel: 0, slot: 0))
+                await model.rack.setPlugin(nil, in: RackSlot(channel: 0, slot: 1))
+            } else {
+                check("Apple's Audio Units are found", false)
+            }
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

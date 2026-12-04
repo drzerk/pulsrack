@@ -318,8 +318,8 @@ public actor RytmMIDIService {
     }
 
     /// Notes and controllers coming in, called on CoreMIDI's thread with the system uptime. Nil stops it.
-    public func listen(_ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) {
-        incoming.listen(handler)
+    public func listen(_ key: String, _ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) {
+        incoming.listen(key, handler)
     }
 
     public func availableOutputs() -> [MIDIEndpointDescriptor] {
@@ -423,12 +423,15 @@ private final class IncomingSysEx: Sendable {
     private let assembler = Mutex(SysExAssembler())
     func feed(_ words: [UInt32]) -> [Data] { assembler.withLock { $0.feed(words: words) } }
 
-    private let listener = Mutex<(@Sendable (TimeInterval, [UInt8]) -> Void)?>(nil)
-    func listen(_ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) { listener.withLock { $0 = handler } }
+    private let listeners = Mutex<[String: @Sendable (TimeInterval, [UInt8]) -> Void]>([:])
+    func listen(_ key: String, _ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) { listeners.withLock { $0[key] = handler } }
     func forwardChannelMessages(_ words: [UInt32]) {
-        guard let handler = listener.withLock({ $0 }) else { return }
+        let handlers = listeners.withLock { Array($0.values) }
+        guard !handlers.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        for bytes in SysExAssembler.channelMessages(words: words) { handler(now, bytes) }
+        for bytes in SysExAssembler.channelMessages(words: words) {
+            for handler in handlers { handler(now, bytes) }
+        }
     }
 }
 

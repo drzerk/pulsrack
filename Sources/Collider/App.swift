@@ -37,6 +37,10 @@ struct ColliderApp: App {
                 Button("Duplicate Active Kit") { model.duplicateActiveKit() }
                     .keyboardShortcut("d")
                 Divider()
+                Button("Import MIDI into Pattern…") {
+                    if let url = FilePanels.openMIDI("Import MIDI into the Pattern") { model.importMIDI(url) }
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
                 Button("Import Collider Archive…") { FilePanels.openImportPanel(into: model) }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Export Kit SysEx (.syx)…") { FilePanels.exportActiveKitSyx(from: model) }

@@ -38,7 +38,7 @@ enum AgentCommands {
             name: "open",
             summary: "Switch the active hardware deck, parameter page, pad mode, or selected track in the window.",
             params: [
-                .init(name: "deck", positional: true, help: "kit, mixer, chromatic, pattern, scenes, live, projects, sounds, or record"),
+                .init(name: "deck", positional: true, help: "kit, mixer, chromatic, pattern, scenes, live, projects, sounds, record, studio, setlist, library, or history"),
                 .init(name: "page", help: "trig, synth, sample, filter, amp, lfo, delay, reverb, distortion, compressor, or fxLFO"),
                 .init(name: "pad-mode", help: "TRK, MUTE, CHROM, SCENE, PERF, or LINK"),
                 .init(name: "track", kind: .integer, help: "select Track 1..12"),

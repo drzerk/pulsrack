@@ -72,6 +72,8 @@ struct ContentView: View {
             SoundPoolWorkspaceView()
         case .record:
             RecordWorkspaceView()
+        case .studio:
+            StudioWorkspaceView()
         case .setlist:
             SetlistWorkspaceView()
         case .library:
@@ -105,6 +107,11 @@ enum FilePanels {
             if let k = proj.rytmKits.first { model.liveKit = k }
             if let ak = proj.a4Kits.first { model.liveA4Kit = ak }
             model.statusMessage = "Imported Project '\(proj.name)'"
+            return
+        }
+        if ext == "mid" || ext == "midi" {
+            model.importMIDI(url)
+            model.sidebar = .pattern
             return
         }
         if ext == "arsnd" {

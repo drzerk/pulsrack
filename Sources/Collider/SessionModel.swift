@@ -80,6 +80,7 @@ extension AppModel {
         AppDelegate.onQuit = { [weak self] in
             self?.keepVersions(reason: "Quit")
             self?.saveSession()
+            self?.rack.save()
             self?.backUpLibraryIfChanged()
         }
         autosave = Task { [weak self] in

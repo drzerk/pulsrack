@@ -109,6 +109,8 @@ struct HelpSheet: View {
         ("⌥⌘M", "Auto Mix for live"),
         ("⇧⌘F", "Stage view; arrows change the entry, Esc leaves"),
         ("⇧⌘O", "Import sounds"),
+        ("⌥⌘I", "Import a MIDI file into the Pattern; or drop it on the window"),
+        ("⌘U", "Plugins: Audio Units and MIDI files per track"),
         ("⌘K", "AI Co-Pilot"),
     ]
 

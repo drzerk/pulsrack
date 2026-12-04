@@ -16,6 +16,7 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
     private var started: TimeInterval = 0
     private var failure: String?
     private var loudness: LoudnessMeter?
+    private var feed: (@Sendable (AVAudioPCMBuffer, [RecordLane]) -> Void)?
 
     func setLanes(_ value: [RecordLane]) {
         lock.withLock {
@@ -46,6 +47,7 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
 
     func audio(_ buffer: AVAudioPCMBuffer) {
         lock.withLock {
+            feed?(buffer, lanes)
             loudness?.add(buffer, lanes: lanes)
             let now = MultitrackWriter.peaks(buffer, lanes: lanes)
             peaks = zip(now, peaks).map { max($0, $1 * 0.85) }
@@ -63,6 +65,8 @@ private nonisolated final class CaptureBox: @unchecked Sendable {
             }
         }
     }
+
+    func setFeed(_ value: (@Sendable (AVAudioPCMBuffer, [RecordLane]) -> Void)?) { lock.withLock { feed = value } }
 
     func startMeasuring() { lock.withLock { loudness = LoudnessMeter(lanes: lanes.count) } }
 
@@ -251,7 +255,7 @@ final class Recorder {
         if includeMIDI {
             await RytmMIDIService.shared.connectInput(uniqueID: midiInput)
             let box = box
-            await RytmMIDIService.shared.listen { box.note(at: $0, bytes: $1) }
+            await RytmMIDIService.shared.listen("record") { box.note(at: $0, bytes: $1) }
         }
         if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFA], to: midiOutput) }
     }
@@ -259,7 +263,7 @@ final class Recorder {
     func stop(bpm: Double, midiOutput: Int32?, trackName: @escaping (Int) -> String) async {
         guard isRecording, let folder = lastTake else { return }
         if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
-        await RytmMIDIService.shared.listen(nil)
+        await RytmMIDIService.shared.listen("record", nil)
         take()
         let events = box.end()
         recordingSince = nil
@@ -280,6 +284,12 @@ final class Recorder {
         }
         message = text + " in \(folder.lastPathComponent)."
     }
+
+    /// The running input's sample rate, for whoever processes what it hears.
+    var inputRate: Double? { input?.sampleRate }
+
+    /// Hands every incoming buffer to `feed`, on the input's own queue.
+    func setFeed(_ feed: (@Sendable (AVAudioPCMBuffer, [RecordLane]) -> Void)?) { box.setFeed(feed) }
 
     /// Listens for `seconds` and returns the loudness of every lane. Nil if the input cannot be opened.
     func measure(seconds: Int, midiOutput: Int32?, progress: (Int) -> Void) async -> [Double?]? {

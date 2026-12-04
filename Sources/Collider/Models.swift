@@ -210,6 +210,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case projects
     case sounds
     case record
+    case studio
     case setlist
     case library
     case history
@@ -227,6 +228,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "Projects"
         case .sounds: "Sound Pool"
         case .record: "Record"
+        case .studio: "Plugins"
         case .setlist: "Setlist"
         case .library: "Library"
         case .history: "History"
@@ -244,6 +246,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "folder"
         case .sounds: "waveform"
         case .record: "record.circle"
+        case .studio: "puzzlepiece.extension"
         case .setlist: "list.number"
         case .library: "books.vertical"
         case .history: "clock.arrow.circlepath"
@@ -261,6 +264,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .projects: "7"
         case .sounds: "8"
         case .record: "9"
+        case .studio: "u"
         case .setlist: "b"
         case .library: "0"
         case .history: "y"
@@ -362,6 +366,9 @@ final class AppModel {
     var isPerforming = false
     /// What the last automatic version looked like, so unchanged work is not kept twice.
     @ObservationIgnored var autosave: Task<Void, Never>?
+
+    /// Audio Units and MIDI clips per drum track.
+    let rack = PluginRack()
 
     /// Audio and MIDI recording.
     let recorder = Recorder()
