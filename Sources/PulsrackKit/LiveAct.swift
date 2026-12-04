@@ -9,6 +9,22 @@ public struct LivePhase: Sendable, Equatable {
     public var tracks: Set<Int>
     public var bpmOffset: Double
     public var note: String
+    /// How long the part lasts, if the arc says.
+    public var bars: Int? = nil
+}
+
+/// The shapes a set can be built in.
+public enum LiveArcKind: String, CaseIterable, Sendable {
+    case classic, waves
+
+    public var title: String {
+        switch self {
+        case .classic: "Ein Bogen"
+        case .waves: "Wellen"
+        }
+    }
+
+    public var phases: [LivePhase] { self == .classic ? LiveArc.phases : LiveArc.waves }
 }
 
 /// How a live act builds: one idea, brought in layer by layer, taken away, and brought back bigger.
@@ -31,6 +47,51 @@ public enum LiveArc {
         LivePhase(name: "Ausklang", energy: 1, tracks: [1, 9, 6], bpmOffset: 0,
                   note: "Platz für den Übergang ins nächste Stück."),
     ]
+
+    private static func part(_ name: String, _ energy: Int, _ bars: Int, _ tracks: Set<Int>, _ note: String) -> LivePhase {
+        LivePhase(name: name, energy: energy, tracks: tracks, bpmOffset: 0, note: note, bars: bars)
+    }
+
+    /// A long set in waves, each landing a bit higher: one steady tempo, breaks in blocks of bars, the peak at
+    /// about three quarters. The proportions come from measuring a 50 minute hardware live set.
+    public static let waves: [LivePhase] = [
+        part("Anfang", 1, 64, [1, 9], "Kick und Hat. Nichts überstürzen."),
+        part("Aufschichten", 2, 112, [1, 9, 6, 3], "Alle 32 Takte höchstens eine Sache dazu."),
+        part("Erster Groove", 2, 192, [1, 9, 6, 3, 4], "Die Kick bleibt durch. Bewegung nur über Filter und kleine Mutes."),
+        part("Erster Break", 2, 24, [3, 4, 7], "Zum ersten Mal die Kick raus."),
+        part("Welle 2", 3, 104, [1, 9, 6, 3, 4, 10], "Offene Hat dazu, der Groove landet höher als vorher."),
+        part("Kurzer Break", 2, 8, [9, 10, 4, 7], "Nur acht Takte, dann mit mehr Druck zurück."),
+        part("Welle 3", 3, 48, [1, 9, 6, 4, 10, 2], "Kurz und direkt."),
+        part("Break lang", 2, 32, [4, 7, 12, 3], "32 Takte Raum. Effekte aufziehen."),
+        part("Zwischenspiel", 3, 32, [1, 9, 6, 12, 3], "Kick kurz zurück, noch nicht alles zeigen."),
+        part("Dunkler Break", 1, 32, [6, 7], "Filter zu. Es wird eng und dunkel."),
+        part("Öffnen", 3, 64, [1, 9, 10, 6, 7, 3], "Filter und Höhen langsam auf, in den letzten 32 Takten ganz offen und grell."),
+        part("Schnitt", 3, 4, [10, 11, 4], "Bass weg, wenige Takte. Höhen vor der Eins zurücknehmen."),
+        part("Drop", 4, 80, [1, 2, 4, 6, 9, 10, 5], "Lauter, aber wieder dunkler: Der Druck kommt von unten."),
+        part("Atempause", 3, 24, [4, 7, 8, 12], "Kick raus, Spannung halten."),
+        part("Lange Welle", 4, 216, [1, 2, 4, 6, 9, 10, 5, 12], "Der Kern des Sets. In Ruhe variieren."),
+        part("Break 16", 3, 16, [10, 12, 8, 4], "16 Takte, dann weiter."),
+        part("Anlauf", 4, 64, [1, 2, 4, 6, 9, 10, 8], "Druck sammeln, noch Platz lassen."),
+        part("Abtauchen", 2, 8, [7, 8], "Acht Takte dunkel."),
+        part("Spitze", 5, 120, Set(1...12), "Jetzt alles. Hier ist es am lautesten."),
+        part("Break in der Spitze", 3, 32, [2, 4, 7, 8, 11, 12], "32 Takte ohne Kick, mitten im Höhepunkt."),
+        part("Spitze zurück", 5, 96, Set(1...11), "Die Eins wieder mit voller Wucht."),
+        part("Alles weg", 2, 8, [4, 10, 11], "Der härteste Schnitt: kein Bass."),
+        part("Nachbrenner", 4, 80, [1, 2, 4, 6, 9, 10, 5], "Ein Stück leiser als die Spitze, weiter treiben."),
+        part("Letzter Break", 2, 48, [3, 7, 8, 12], "Der längste Break. Abschied vorbereiten."),
+        part("Finale", 3, 72, [1, 2, 4, 9, 10], "Noch einmal die Kick, dann hart beenden."),
+    ]
+
+    /// The note of each phase, with its length and start time at `bpm` where the arc gives lengths.
+    public static func stageNotes(_ phases: [LivePhase], bpm: Double) -> [String] {
+        var start = 0
+        return phases.map { phase in
+            guard let bars = phase.bars, bpm > 0 else { return phase.note }
+            let seconds = Int((Double(start) * 240 / bpm).rounded())
+            start += bars
+            return "\(bars) Takte, ab \(seconds / 60):\(String(format: "%02d", seconds % 60)). \(phase.note)"
+        }
+    }
 
     /// The idea as it sounds in `phase`: tracks that rest lose their trigs. `base` stays as it was.
     public static func pattern(_ base: RytmPattern, for phase: LivePhase) -> RytmPattern {
@@ -89,6 +150,7 @@ public enum LiveArc {
     Pro Schritt ändert sich wenig, höchstens ein bis zwei neue Elemente, zu Beginn einer Phrase (16 oder 32 Takte).
     Vor dem Höhepunkt kommt ein Break ohne Kick. Der Drop bringt die Kick auf die Eins zurück.
     Tempo ändert sich kaum, höchstens wenige BPM.
+    Lange Sets laufen in Wellen, jede landet etwas höher. Breaks dauern 8, 16, 32 oder 48 Takte, die Spitze liegt bei etwa drei Vierteln.
     Lieber weniger Spuren mit Platz als alles gleichzeitig. Tiefen gehören der Kick und dem Bass.
     """
 }

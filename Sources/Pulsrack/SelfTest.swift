@@ -110,6 +110,9 @@ enum SelfTest {
             let built = model.buildSetFromCurrent(title: "Probe")
             check("A live set is built from one idea and the idea stays", built?.entries.count == LiveArc.phases.count && model.livePattern == idea
                   && built?.entries.allSatisfy { LiveArc.playing($0.pattern).isSubset(of: LiveArc.playing(idea)) } == true)
+            let waves = model.buildSetFromCurrent(arc: .waves)
+            check("A waves set has its parts with lengths and times", waves?.entries.count == LiveArc.waves.count
+                  && waves?.entries.first?.note.hasPrefix("64 Takte, ab 0:00.") == true)
             let kitCount = kits().count
             let ran = AICoPilotController.shared.run([
                 ["command": "kits delete", "args": ["id": kits().first?.agentID ?? "", "yes": "true"]],

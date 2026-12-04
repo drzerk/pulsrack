@@ -15,6 +15,23 @@ private func idea() -> RytmPattern {
     #expect(LiveArc.playing(base).count == 12)
 }
 
+@Test func theWavesArcHoldsTogether() {
+    let waves = LiveArc.waves
+    #expect(LiveArc.review(waves.map { ($0.name, LiveArc.pattern(idea(), for: $0)) }) == [])
+    #expect(waves.allSatisfy { $0.bpmOffset == 0 && ($0.bars ?? 0) % 4 == 0 })
+    // Breaks come in blocks of eight bars; only the short cut before the drop is shorter.
+    #expect(waves.filter { !$0.tracks.contains(1) && $0.name != "Schnitt" }.allSatisfy { $0.bars! % 8 == 0 })
+    let total = waves.reduce(0) { $0 + $1.bars! }
+    let beforePeak = waves.prefix { $0.energy < 5 }.reduce(0) { $0 + $1.bars! }
+    #expect(total == 1580 && (0.65...0.8).contains(Double(beforePeak) / Double(total)))
+}
+
+@Test func stageNotesSayLengthAndStart() {
+    let notes = LiveArc.stageNotes(Array(LiveArc.waves.prefix(2)), bpm: 120)
+    #expect(notes[0].hasPrefix("64 Takte, ab 0:00. ") && notes[1].hasPrefix("112 Takte, ab 2:08. "))
+    #expect(LiveArc.stageNotes([LiveArc.phases[0]], bpm: 120) == [LiveArc.phases[0].note])
+}
+
 @Test func aSmallIdeaStillFillsTheBreakAndSaysWhatIsMissing() {
     var small = RytmPattern(name: "Klein")
     for track in [0, 8] { small.tracks[track].steps[0].isEnabled = true }

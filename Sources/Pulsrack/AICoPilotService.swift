@@ -190,7 +190,7 @@ final class AICoPilotController {
     - "macros update": roll-scenes (true), roll-perf (true), scene (0..12), perf (1..12), depth (0..127), commit (true)
     - "snapshots morph": slot-a (1..12), slot-b (1..12), percent (0..100)
     - "kits new": title
-    - "set build": title (a new setlist that takes the current Kit and Pattern through Intro, Aufbau, Groove, Break, Höhepunkt, Abbau, Ausklang)
+    - "set build": title, arc ("classic": Intro, Aufbau, Groove, Break, Höhepunkt, Abbau, Ausklang; "waves": a long set of about 1580 bars in rising waves with breaks in bar blocks)
     - "set new": title (an empty setlist)
     - "set add": title, note (adds the current Kit and Pattern as the next entry; program them first)
     - "set show": no args
@@ -395,7 +395,7 @@ final class AICoPilotController {
             badges.append("BPM \(Int(requestedBPM))")
         }
 
-        if lower.range(of: #"\bset\b.*bau|bau.*\bset\b"#, options: .regularExpression) != nil, model.buildSetFromCurrent() != nil {
+        if lower.range(of: #"\bset\b.*bau|bau.*\bset\b"#, options: .regularExpression) != nil, model.buildSetFromCurrent(arc: lower.contains("welle") ? .waves : .classic) != nil {
             badges.append("Live-Set angelegt")
         }
 

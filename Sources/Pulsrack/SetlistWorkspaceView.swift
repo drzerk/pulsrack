@@ -80,8 +80,12 @@ struct SetlistWorkspaceView: View {
                     .labelsHidden()
                     .frame(maxWidth: 280)
                     Button("Neue Setlist") { model.createSetlist() }
-                    Button("Live-Set bauen", systemImage: "wand.and.stars") { model.buildSetFromCurrent() }
-                        .help("Neues Set aus dem aktuellen Kit und Pattern: Intro, Aufbau, Groove, Break, Höhepunkt, Abbau, Ausklang (⌥⌘B)")
+                    Menu("Live-Set bauen", systemImage: "wand.and.stars") {
+                        Button("Ein Bogen: 7 Teile") { model.buildSetFromCurrent() }
+                        Button("Wellen: langes Set, 25 Teile") { model.buildSetFromCurrent(arc: .waves) }
+                    }
+                    .fixedSize()
+                    .help("Neues Set aus dem aktuellen Kit und Pattern (Ein Bogen ⌥⌘B, Wellen ⇧⌥⌘B)")
                     Button("Setlist löschen…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
                     Spacer()
                     Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
@@ -101,6 +105,7 @@ struct SetlistWorkspaceView: View {
                         Text("Baue Kit und Pattern und füge sie hier hinzu. Jeder Eintrag behält seine eigene Kopie.")
                     } actions: {
                         Button("Live-Set aus aktuellem Pattern bauen") { model.buildSetFromCurrent() }.buttonStyle(.borderedProminent)
+                        Button("Wellen-Set bauen") { model.buildSetFromCurrent(arc: .waves) }
                         Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
                     }
                     .frame(maxHeight: .infinity)

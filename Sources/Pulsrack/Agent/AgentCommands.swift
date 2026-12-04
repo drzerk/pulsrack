@@ -233,10 +233,15 @@ enum AgentCommands {
         AgentCommand(
             name: "set build",
             summary: "Create a new setlist that takes the current Kit and Pattern through a whole live arc. Existing sets stay.",
-            params: [.init(name: "title", help: "name of the setlist")],
-            example: "pulsrack set build --title \"Warehouse\" --json"
+            params: [
+                .init(name: "title", help: "name of the setlist"),
+                .init(name: "arc", help: "classic (one arc, 7 parts, default) or waves (a long set in rising waves, 25 parts with bar lengths)"),
+            ],
+            example: "pulsrack set build --title \"Warehouse\" --arc waves --json"
         ) { args, model in
-            guard model.buildSetFromCurrent(title: args.string("title")) != nil else { throw AgentError.invalid(model.statusMessage) }
+            let wanted = args.string("arc") ?? "classic"
+            guard let arc = LiveArcKind(rawValue: wanted.lowercased()) else { throw AgentError.usage("--arc must be classic or waves, not \"\(wanted)\"") }
+            guard model.buildSetFromCurrent(title: args.string("title"), arc: arc) != nil else { throw AgentError.invalid(model.statusMessage) }
             return setJSON(model)
         },
 

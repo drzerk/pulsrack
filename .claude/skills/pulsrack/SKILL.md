@@ -44,7 +44,7 @@ Or in `claude_desktop_config.json` / `mcp_config.json`:
 | `pulsrack params set --track 1 --page filter --param FRQ --value 84 --json` | Adjust any Synth/Sample/Filter/Amp/LFO/FX parameter live |
 | `pulsrack flavor roll --flavor Subs --json` | Roll a heuristic Flavor across unlocked voices |
 | `pulsrack pattern generate --track 9 --pulses 5 --steps 16 --humanize true --json` | Generate Euclidean trigs & Dilla Humanize feel |
-| `pulsrack set build --title "Warehouse" --json` | A new setlist that takes the current Kit and Pattern through a whole live arc; `set new`, `set add`, `set show` (with weak spots) |
+| `pulsrack set build --title "Warehouse" [--arc waves] --json` | A new setlist that takes the current Kit and Pattern through a whole live arc; `set new`, `set add`, `set show` (with weak spots) |
 | `pulsrack snapshots morph --slot-a 1 --slot-b 2 --percent 50 --json` | Morph continuously between two Kit Snapshots |
 
 Run `pulsrack help` (or `pulsrack help <command>`) for all 20+ commands and options.

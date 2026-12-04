@@ -5,17 +5,18 @@ import PulsrackKit
 extension AppModel {
     /// A new setlist that takes the current Kit and Pattern through the whole arc. Existing sets stay.
     @discardableResult
-    func buildSetFromCurrent(title: String? = nil) -> SetlistDocument? {
+    func buildSetFromCurrent(title: String? = nil, arc: LiveArcKind = .classic) -> SetlistDocument? {
         let base = livePattern
         guard !LiveArc.playing(base).isEmpty else {
             statusMessage = "Das Pattern hat noch keine Trigs. Baue zuerst eine Idee, aus der das Set entsteht."
             return nil
         }
-        let entries = LiveArc.phases.map { phase in
-            SetEntry(title: phase.name, note: phase.note, kit: liveKit, pattern: LiveArc.pattern(base, for: phase))
+        let phases = arc.phases
+        let entries = zip(phases, LiveArc.stageNotes(phases, bpm: base.bpm)).map { phase, note in
+            SetEntry(title: phase.name, note: note, kit: liveKit, pattern: LiveArc.pattern(base, for: phase))
         }
         let list = createSetlist()
-        list.title = KitTitle.clean(title ?? "", fallback: "Live-Set \(liveKit.name)")
+        list.title = KitTitle.clean(title ?? "", fallback: arc == .classic ? "Live-Set \(liveKit.name)" : "\(arc.title) \(liveKit.name)")
         list.entries = entries
         saveLibrary()
         setEntrySelection = entries.first?.id
