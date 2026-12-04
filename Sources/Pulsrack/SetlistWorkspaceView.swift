@@ -80,6 +80,8 @@ struct SetlistWorkspaceView: View {
                     .labelsHidden()
                     .frame(maxWidth: 280)
                     Button("Neue Setlist") { model.createSetlist() }
+                    Button("Live-Set bauen", systemImage: "wand.and.stars") { model.buildSetFromCurrent() }
+                        .help("Neues Set aus dem aktuellen Kit und Pattern: Intro, Aufbau, Groove, Break, Höhepunkt, Abbau, Ausklang (⌥⌘B)")
                     Button("Setlist löschen…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
                     Spacer()
                     Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
@@ -98,7 +100,8 @@ struct SetlistWorkspaceView: View {
                     } description: {
                         Text("Baue Kit und Pattern und füge sie hier hinzu. Jeder Eintrag behält seine eigene Kopie.")
                     } actions: {
-                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }.buttonStyle(.borderedProminent)
+                        Button("Live-Set aus aktuellem Pattern bauen") { model.buildSetFromCurrent() }.buttonStyle(.borderedProminent)
+                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
                     }
                     .frame(maxHeight: .infinity)
                 } else {
@@ -149,6 +152,16 @@ struct SetlistWorkspaceView: View {
             Form {
                 Section("Set") {
                     TextField("Name", text: Binding(get: { list.title }, set: { list.title = $0; model.saveLibrary() }))
+                }
+                if entries.count > 1 {
+                    Section("Dramaturgie") {
+                        let hints = LiveArc.review(entries.map { ($0.title, $0.pattern) })
+                        if hints.isEmpty {
+                            Label("Der Bogen passt", systemImage: "checkmark.circle")
+                        } else {
+                            ForEach(hints, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
+                        }
+                    }
                 }
                 if let entry = entries.first(where: { $0.id == model.setEntrySelection }) {
                     Section("Eintrag") {

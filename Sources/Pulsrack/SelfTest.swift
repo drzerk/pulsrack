@@ -104,6 +104,23 @@ enum SelfTest {
             )
             check("Embedded AI Conductor programs BPM, Scale, Rytm & A4", Int(model.livePattern.bpm) == 136 && model.musicalScale == .phrygian && !aiTurn.toolBadges.isEmpty)
 
+            // Live-act logic
+            model.replacePattern(GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Idee"), seed: 5), "Reset")
+            let idea = model.livePattern
+            let built = model.buildSetFromCurrent(title: "Probe")
+            check("A live set is built from one idea and the idea stays", built?.entries.count == LiveArc.phases.count && model.livePattern == idea
+                  && built?.entries.allSatisfy { LiveArc.playing($0.pattern).isSubset(of: LiveArc.playing(idea)) } == true)
+            let kitCount = kits().count
+            let ran = AICoPilotController.shared.run([
+                ["command": "kits delete", "args": ["id": kits().first?.agentID ?? "", "yes": "true"]],
+                ["command": "set add", "args": ["title": "Zugabe"]],
+            ], model: model)
+            check("The co-pilot cannot delete, but can add to a set", kits().count == kitCount && ran == ["gesperrt: kits delete", "set add"]
+                  && model.activeSetlist?.entries.last?.title == "Zugabe")
+            let brief = CoPilotBrief.text(request: "härter", state: "S", style: "dunkel", examples: [],
+                                          history: [AIChatTurn(role: .user, text: "bau Acid")], review: [])
+            check("The co-pilot is told the style and what was said before", brief.contains("dunkel") && brief.contains("bau Acid") && brief.hasSuffix("härter"))
+
             // Pattern page tools
             model.replacePattern(GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Tools"), seed: 5), "Reset")
             model.selectedTrackNumber = 1

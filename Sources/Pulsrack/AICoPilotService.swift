@@ -120,7 +120,12 @@ final class AICoPilotController {
         let activeModel = modelName
         let activeEndpoint = endpointURL
         let activeKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let contextSummary = buildStudioContext(model: model)
+        let brief = CoPilotBrief.text(request: trimmed, state: buildStudioContext(model: model),
+                                      style: UserDefaults.standard.string(forKey: CoPilotBrief.styleKey) ?? "",
+                                      examples: CoPilotBrief.examples(model: model),
+                                      // Without the greeting and without the request just added.
+                                      history: Array(messages.dropFirst().dropLast()), review: model.setReview)
+        let system = Self.systemInstruction + "\n\nHow this artist plays a live set. Think in these terms:\n" + CoPilotBrief.rules
 
         Task {
             do {
@@ -135,8 +140,8 @@ final class AICoPilotController {
                     modelName: activeModel,
                     endpoint: activeEndpoint,
                     apiKey: activeKey,
-                    userPrompt: trimmed,
-                    studioContext: contextSummary
+                    system: system,
+                    fullUser: brief
                 )
                 let turn = applyActionPlanJSON(planJSON, fallbackPrompt: trimmed, model: model)
                 messages.append(turn)
@@ -158,7 +163,7 @@ final class AICoPilotController {
         RigMode: \(model.rigMode.rawValue), BPM: \(Int(model.livePattern.bpm)), Key: \(model.musicalRoot.label) \(model.musicalScale.rawValue)
         Rytm Kit '\(model.liveKit.name)': [\(rMachines)]
         Analog Four Kit '\(model.liveA4Kit.name)', Polyphony=\(model.liveA4Kit.polyphonyAllocation)
-        Available CLI/MCP commands: \(AgentCommands.all.map(\.name).joined(separator: ", "))
+        Available commands: \(AgentCommands.all.map(\.name).filter(CoPilotBrief.allowed.contains).joined(separator: ", "))
         """
     }
 
@@ -184,6 +189,12 @@ final class AICoPilotController {
     - "a4 flavor": flavor (Acid 303, Dub Chords, Sub Bass, Berlin Lead, Warm Pad, FM Pluck), root (C, C#, D, D#, E, F, F#, G, G#, A, A#, B), scale (Minor, Phrygian, Dorian, Major, Chromatic)
     - "macros update": roll-scenes (true), roll-perf (true), scene (0..12), perf (1..12), depth (0..127), commit (true)
     - "snapshots morph": slot-a (1..12), slot-b (1..12), percent (0..100)
+    - "kits new": title
+    - "set build": title (a new setlist that takes the current Kit and Pattern through Intro, Aufbau, Groove, Break, Höhepunkt, Abbau, Ausklang)
+    - "set new": title (an empty setlist)
+    - "set add": title, note (adds the current Kit and Pattern as the next entry; program them first)
+    - "set show": no args
+    To make a set, first program one strong idea, then use "set build". Use "set new" and "set add" only for a different arc.
     """
 
     private nonisolated func queryProviderForActionPlan(
@@ -191,10 +202,9 @@ final class AICoPilotController {
         modelName: String,
         endpoint: String,
         apiKey: String,
-        userPrompt: String,
-        studioContext: String
+        system: String,
+        fullUser: String
     ) async throws -> String {
-        let fullUser = "Current Studio State:\n\(studioContext)\n\nUser Request:\n\(userPrompt)"
         var request: URLRequest
 
         switch provider {
@@ -209,7 +219,7 @@ final class AICoPilotController {
             // In a header, not in the address, where it could end up in logs.
             request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
             let body: [String: Any] = [
-                "systemInstruction": ["parts": [["text": Self.systemInstruction]]],
+                "systemInstruction": ["parts": [["text": system]]],
                 "contents": [["role": "user", "parts": [["text": fullUser]]]],
                 "generationConfig": ["responseMimeType": "application/json", "temperature": 0.4],
             ]
@@ -226,7 +236,7 @@ final class AICoPilotController {
             let body: [String: Any] = [
                 "model": modelName,
                 "messages": [
-                    ["role": "system", "content": Self.systemInstruction],
+                    ["role": "system", "content": system],
                     ["role": "user", "content": fullUser],
                 ],
                 "temperature": 0.4,
@@ -242,8 +252,8 @@ final class AICoPilotController {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             let body: [String: Any] = [
                 "model": modelName,
-                "max_tokens": 1024,
-                "system": Self.systemInstruction,
+                "max_tokens": 4096,
+                "system": system,
                 "messages": [["role": "user", "content": fullUser]],
             ]
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -295,17 +305,27 @@ final class AICoPilotController {
             return executeSmartLocalConductor(prompt: fallbackPrompt, model: model, notePrefix: "")
         }
 
-        var badges: [String] = []
-        for act in actions {
-            guard let cmdName = act["command"] as? String,
-                  let cmd = AgentCommands.all.first(where: { $0.name == cmdName }) else { continue }
-            let rawArgs = (act["args"] as? [String: Any] ?? [:]).mapValues { "\($0)" }
-            if (try? cmd.run(Args(values: rawArgs), model)) != nil {
-                badges.append("\(cmdName)")
-            }
-        }
+        let badges = run(actions, model: model)
         let reply = (json["reply"] as? String) ?? "Ausgeführt: \(badges.count) Hardware-Aktionen."
         return AIChatTurn(role: .assistant, text: reply, toolBadges: badges)
+    }
+
+    /// Runs what a model asked for, as far as it is allowed to.
+    func run(_ actions: [[String: Any]], model: AppModel) -> [String] {
+        var badges: [String] = []
+        for act in actions {
+            guard let name = act["command"] as? String,
+                  let command = AgentCommands.all.first(where: { $0.name == name }) else { continue }
+            guard CoPilotBrief.allowed.contains(name) else {
+                badges.append("gesperrt: \(name)")
+                continue
+            }
+            var args = (act["args"] as? [String: Any] ?? [:]).mapValues { "\($0)" }
+            // Only the artist confirms.
+            args["yes"] = nil
+            if (try? command.run(Args(values: args), model)) != nil { badges.append(name) }
+        }
+        return badges
     }
 
     /// Deterministic offline Live-Act Conductor so natural prompts & stage macro buttons work even with zero internet!
@@ -373,6 +393,10 @@ final class AICoPilotController {
             model.livePattern.bpm = requestedBPM
             model.liveA4Pattern.bpm = requestedBPM
             badges.append("BPM \(Int(requestedBPM))")
+        }
+
+        if lower.range(of: #"\bset\b.*bau|bau.*\bset\b"#, options: .regularExpression) != nil, model.buildSetFromCurrent() != nil {
+            badges.append("Live-Set angelegt")
         }
 
         let summary = "\(notePrefix.isEmpty ? "" : notePrefix + " ")Rytm (\(model.liveKit.name)) & Analog Four (\(model.liveA4Kit.name)) in \(model.musicalRoot.label) \(model.musicalScale.rawValue) bei \(Int(model.livePattern.bpm)) BPM programmiert."

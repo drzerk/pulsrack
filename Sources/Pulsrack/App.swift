@@ -65,6 +65,10 @@ struct PulsrackApp: App {
             CommandMenu("Setlist") {
                 Button("Aktuelles Kit und Pattern zur Setlist") { model.addCurrentToSetlist() }
                     .keyboardShortcut("a", modifiers: [.command, .option])
+                Button("Live-Set aus aktuellem Pattern bauen") {
+                    if model.buildSetFromCurrent() != nil { model.sidebar = .setlist }
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
                 Button("Bühnenansicht") { model.startPerforming() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Version jetzt sichern") { model.keepVersions(reason: "Von Hand gesichert") }

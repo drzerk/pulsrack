@@ -167,5 +167,7 @@ struct AISettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+
+        CoPilotBriefSettings()
     }
 }

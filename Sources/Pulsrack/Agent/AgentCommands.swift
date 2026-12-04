@@ -201,6 +201,54 @@ enum AgentCommands {
             return ["deleted": true, "kit": info] as JSONObject
         },
 
+        AgentCommand(
+            name: "set new",
+            summary: "Create an empty setlist and make it the active one.",
+            params: [.init(name: "title", required: true, help: "name of the setlist")],
+            example: "pulsrack set new --title \"Friday\" --json"
+        ) { args, model in
+            let title = try args.required("title")
+            let list = model.createSetlist()
+            list.title = KitTitle.clean(title, fallback: list.title)
+            model.saveLibrary()
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set add",
+            summary: "Add the current Kit and Pattern to the active setlist.",
+            params: [
+                .init(name: "title", help: "name of the entry (defaults to the Pattern name)"),
+                .init(name: "note", help: "what to do on stage"),
+            ],
+            example: "pulsrack set add --title \"Break\" --note \"Kick raus\" --json"
+        ) { args, model in
+            let title = KitTitle.clean(args.string("title") ?? "", fallback: model.livePattern.name)
+            let entry = SetEntry(title: title, note: String((args.string("note") ?? "").prefix(500)), kit: model.liveKit, pattern: model.livePattern)
+            model.changeSetlist { $0.append(entry) }
+            model.setEntrySelection = entry.id
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set build",
+            summary: "Create a new setlist that takes the current Kit and Pattern through a whole live arc. Existing sets stay.",
+            params: [.init(name: "title", help: "name of the setlist")],
+            example: "pulsrack set build --title \"Warehouse\" --json"
+        ) { args, model in
+            guard model.buildSetFromCurrent(title: args.string("title")) != nil else { throw AgentError.invalid(model.statusMessage) }
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set show",
+            summary: "Show the active setlist and what would weaken it live.",
+            example: "pulsrack set show --json",
+            readOnly: true
+        ) { _, model in
+            setJSON(model)
+        },
+
         // 5. Archive Import
         AgentCommand(
             name: "archive import",
@@ -920,6 +968,18 @@ enum AgentCommands {
             "retrigRate": t.retrig.rateLabel,
         ]
     }
+}
+
+private func setJSON(_ model: AppModel) -> JSONObject {
+    let entries = model.activeSetlist?.entries ?? []
+    return [
+        "title": model.activeSetlist?.title ?? "",
+        "entries": entries.map { entry in
+            ["title": entry.title, "note": entry.note, "bpm": Int(entry.pattern.bpm.rounded()), "kit": entry.kit.name,
+             "tracks": LiveArc.playing(entry.pattern).sorted()] as JSONObject
+        },
+        "review": model.setReview,
+    ]
 }
 
 extension KitDocument {
