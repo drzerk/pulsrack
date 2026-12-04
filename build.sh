@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds Collider and installs it to ~/Applications/Collider.app.
-# Build products live in ~/Library/Developer/Collider, outside the repo
+# Builds Pulsrack and installs it to ~/Applications/Pulsrack.app.
+# Build products live in ~/Library/Developer/Pulsrack, outside the repo
 # (and outside Dropbox or iCloud, which would try to sync them).
 #
 # Usage: ./build.sh            release build, install
@@ -8,7 +8,7 @@
 #        ./build.sh --open     install, then quit the running copy and open the new one
 set -euo pipefail
 here=${0:A:h}
-name="Collider"
+name="Pulsrack"
 scratch="$HOME/Library/Developer/$name/build"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
@@ -56,7 +56,7 @@ codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing si
 echo "installed $app (signed: ${identity})"
 # The CLI & MCP entrypoint on PATH (bama agent-cli skill).
 mkdir -p "$HOME/.local/bin"
-ln -sf "$app/Contents/MacOS/$name" "$HOME/.local/bin/collider"
+ln -sf "$app/Contents/MacOS/$name" "$HOME/.local/bin/pulsrack"
 
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true

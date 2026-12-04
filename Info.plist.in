@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.benjaminerk.collider</string>
-<key>CFBundleName</key><string>Collider</string>
-<key>CFBundleDisplayName</key><string>Collider</string>
-<key>CFBundleExecutable</key><string>Collider</string>
+<key>CFBundleIdentifier</key><string>com.benjaminerk.pulsrack</string>
+<key>CFBundleName</key><string>Pulsrack</string>
+<key>CFBundleDisplayName</key><string>Pulsrack</string>
+<key>CFBundleExecutable</key><string>Pulsrack</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -13,6 +13,6 @@
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Collider records the audio inputs you choose, for example the tracks of your Analog Rytm.</string>
+<key>NSMicrophoneUsageDescription</key><string>Pulsrack records the audio inputs you choose, for example the tracks of your Analog Rytm.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

@@ -2,11 +2,11 @@
 # Renders Icon/AppIcon.icon the way macOS shows it, with Icon Composer's
 # ictool, into one contact sheet:
 #   Default, Dark, TintedDark, ClearLight at 256 pt, then Default at 32 and 16 pt.
-# Usage: tools/icon_review.sh [out.png]     (default /tmp/Collider-icon.png)
+# Usage: tools/icon_review.sh [out.png]     (default /tmp/Pulsrack-icon.png)
 set -euo pipefail
 here=${0:A:h}
 repo=${here:h}
-out=${1:-/tmp/Collider-icon.png}
+out=${1:-/tmp/Pulsrack-icon.png}
 ictool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
 [[ -x "$ictool" ]] || { echo "ictool not found. Install Xcode 26 or later."; exit 1; }
 work=$(mktemp -d)

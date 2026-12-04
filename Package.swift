@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "Collider",
+    name: "Pulsrack",
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "ColliderKit"),
+        .target(name: "PulsrackKit"),
         .executableTarget(
-            name: "Collider",
-            dependencies: ["ColliderKit"],
+            name: "Pulsrack",
+            dependencies: ["PulsrackKit"],
             // App code runs on the main thread unless you say otherwise.
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "ColliderKitTests", dependencies: ["ColliderKit"]),
+        .testTarget(name: "PulsrackKitTests", dependencies: ["PulsrackKit"]),
     ]
 )
