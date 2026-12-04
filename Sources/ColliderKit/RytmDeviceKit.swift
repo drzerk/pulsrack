@@ -18,6 +18,12 @@ public struct RytmDeviceKit: Sendable, Equatable {
         self.raw = raw
     }
 
+    /// The sound a track of this Kit plays, laid out like a sound dump.
+    public func soundRaw(track: Int) -> [UInt8]? {
+        guard (0..<12).contains(track) else { return nil }
+        return Array(raw[sound(track)..<(sound(track) + soundSize)])
+    }
+
     public var formatName: String { soundSize == 168 ? "OS 1.50–1.61" : "OS 1.70" }
 
     private static let firstSound = 0x2E

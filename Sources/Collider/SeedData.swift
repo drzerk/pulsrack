@@ -44,6 +44,15 @@ enum SeedData {
             }
         }
 
+        // Real presets if this Mac has them, else the sounds of the seeded Kit.
+        let presets = URL(fileURLWithPath: "/Users/a/Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES/BERLIN KIT AR/Berlin Kit Sounds")
+        if FileManager.default.isReadableFile(atPath: presets.path) {
+            model.importSounds(from: [presets])
+        } else {
+            model.addSounds(model.liveKit.tracks.map { PoolSound(track: $0, origin: model.liveKit.name) })
+        }
+        model.selectedSoundID = model.allSounds().first?.persistentModelID
+
         // Showcase an OS 1.70 machine & locks + macros for rich, realistic snapshots
         model.liveKit.tracks[0].isLocked = true
         model.liveKit.tracks[1].sound.filterPage.parameters[4].isLocked = true

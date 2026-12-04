@@ -4,17 +4,20 @@ import ColliderKit
 struct PendingDump {
     let id = UUID()
     let object: ElektronSysEx.Object
+    let isWorking: Bool
+    /// Only stored slots must answer with the number asked for.
+    let number: UInt8
     let continuation: CheckedContinuation<ElektronSysEx.Dump?, Never>
 }
 
-/// Kits and patterns to and from the Rytm's working memory. Nothing here writes a stored slot.
+/// Kits, patterns and sounds to and from the Rytm's working memory. Nothing here writes a stored slot.
 extension AppModel {
     func requestKitFromRytmWorkbuffer() { receive(.kit) }
     func requestPatternFromRytmWorkbuffer() { receive(.pattern) }
     func pushKitToRytmWorkbuffer() { send(.kit) }
     func pushPatternToRytmWorkbuffer() { send(.pattern) }
 
-    private var canTransfer: Bool {
+    var canTransfer: Bool {
         guard midiProfile.selectedOutputID != nil, midiProfile.selectedInputID != nil else {
             statusMessage = "Choose the Rytm as MIDI input and output in Settings (⌘,)"
             return false
@@ -59,6 +62,8 @@ extension AppModel {
                 case .pattern:
                     guard let device = RytmDevicePattern(raw: current.raw) else { return refuseFormat(object) }
                     next.raw = try device.writing(pattern).raw
+                case .sound:
+                    return
                 }
                 guard next.raw != current.raw else {
                     statusMessage = "The Rytm already has this \(object.title)."
@@ -77,18 +82,22 @@ extension AppModel {
         }
     }
 
-    private func refuseFormat(_ object: ElektronSysEx.Object) {
+    func refuseFormat(_ object: ElektronSysEx.Object) {
         statusMessage = "Collider does not know this \(object.title) format (OS 1.50 to 1.72 work). Nothing sent."
     }
 
-    private func fetchWorking(_ object: ElektronSysEx.Object) async -> ElektronSysEx.Dump? {
+    func fetchWorking(_ object: ElektronSysEx.Object, number: UInt8 = 0) async -> ElektronSysEx.Dump? {
+        await fetch(ElektronSysEx.workingRequest(object, number: number), object: object, isWorking: true, number: number)
+    }
+
+    func fetch(_ request: Data, object: ElektronSysEx.Object, isWorking: Bool, number: UInt8) async -> ElektronSysEx.Dump? {
         await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
         return await withCheckedContinuation { continuation in
-            let pending = PendingDump(object: object, continuation: continuation)
+            let pending = PendingDump(object: object, isWorking: isWorking, number: number, continuation: continuation)
             pendingDump = pending
             let destination = midiProfile.selectedOutputID
             Task {
-                _ = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.workingRequest(object), to: destination, pacingMs: 0)
+                _ = await RytmMIDIService.shared.sendSysEx(request, to: destination, pacingMs: 0)
                 try? await Task.sleep(for: .seconds(5))
                 finishPending(pending.id, with: nil)
             }
@@ -108,7 +117,9 @@ extension AppModel {
             return
         }
         if let pending = pendingDump {
-            if dump.object == pending.object && dump.isWorking { finishPending(pending.id, with: dump) }
+            if dump.object == pending.object, dump.isWorking == pending.isWorking, dump.isWorking || dump.number == pending.number {
+                finishPending(pending.id, with: dump)
+            }
         } else {
             load(dump)
         }
@@ -130,6 +141,9 @@ extension AppModel {
             pushUndoSnapshot()
             livePattern = device.pattern(name: dump.isWorking ? "Rytm Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
             statusMessage = "Received Pattern (\(device.formatName))"
+        case .sound:
+            guard let sound = RytmDeviceSound(raw: dump.raw)?.poolSound(origin: "Rytm") else { return unreadable(dump.object) }
+            statusMessage = addSounds([sound]) == 1 ? "Received Sound '\(sound.name)' into the Sound Pool" : "The Sound Pool already has '\(sound.name)'"
         }
     }
 

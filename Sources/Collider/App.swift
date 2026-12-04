@@ -55,6 +55,25 @@ struct ColliderApp: App {
                     .disabled(!model.canRedo)
             }
 
+            CommandMenu("Sounds") {
+                Button("Import Sounds…") { FilePanels.openSoundImport(into: model) }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Save Selected Track as Sound") { model.saveTrackAsSound() }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                Button("Load Sound onto Selected Track") { model.loadSelectedSound() }
+                    .keyboardShortcut("l", modifiers: [.command, .option])
+                    .disabled(model.selectedSoundID == nil)
+                Divider()
+                Button("Send Sound to Selected Track on Rytm") { model.sendSelectedSoundToRytm() }
+                    .keyboardShortcut("p", modifiers: [.command, .option])
+                    .disabled(model.selectedSoundID == nil)
+                Button("Get Selected Track's Sound from Rytm") { model.getTrackSoundFromRytm() }
+                    .keyboardShortcut("g", modifiers: [.command, .option])
+                Button("Get Sound Pool from Rytm") { model.getSoundPoolFromRytm() }
+                Divider()
+                Button("Export Shown Sounds (.syx)…") { FilePanels.exportSounds(from: model) }
+            }
+
             CommandMenu("Studio") {
                 ForEach(SidebarItem.allCases) { item in
                     Button(item.title) { model.sidebar = item }
@@ -128,7 +147,7 @@ enum Store {
     static func makeContainer() -> ModelContainer {
         do {
             return try ModelContainer(
-                for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self, ProjectDocument.self,
+                for: KitDocument.self, SnapshotBankDocument.self, PatternDocument.self, ProjectDocument.self, SoundDocument.self,
                 configurations: ModelConfiguration(url: url)
             )
         } catch {

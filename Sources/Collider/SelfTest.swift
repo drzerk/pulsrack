@@ -182,6 +182,34 @@ enum SelfTest {
                 check("Undo returns to the Kit before the dump", model.liveKit.name == nameBefore)
             }
 
+            // Sound Pool
+            model.selectedTrackNumber = 1
+            model.liveKit.tracks[0].machine = .bdHard
+            model.liveKit.tracks[0].sound.name = "POOL KICK"
+            model.liveKit.tracks[0].sound.filterPage[short: "FRQ"]?.value = 21
+            let soundsBefore = model.allSounds().count
+            model.saveTrackAsSound()
+            model.saveTrackAsSound()
+            check("A track's Sound is saved to the pool once", model.allSounds().count == soundsBefore + 1)
+            model.liveKit.tracks[1].level = 33
+            model.selectedTrackNumber = 2
+            model.loadSelectedSound()
+            check("A pool Sound loads onto another track and keeps its level",
+                  model.liveKit.tracks[1].sound.name == "POOL KICK" && model.liveKit.tracks[1].level == 33
+                      && model.liveKit.tracks[1].sound.filterPage[short: "FRQ"]?.value == 21)
+            model.selectedTrackNumber = 10
+            let hat = model.liveKit.tracks[9]
+            model.loadSelectedSound()
+            check("A kick does not load onto the open hat", model.liveKit.tracks[9] == hat)
+            let presetFolder = URL(fileURLWithPath: "/Users/a/Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES/BERLIN KIT AR/Berlin Kit Sounds")
+            if FileManager.default.isReadableFile(atPath: presetFolder.path) {
+                let had = model.allSounds().count
+                model.importSounds(from: [presetFolder])
+                let now = model.allSounds().count
+                model.importSounds(from: [presetFolder])
+                check("A folder of .arsnd presets imports once", now > had && model.allSounds().count == now, model.statusMessage)
+            }
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

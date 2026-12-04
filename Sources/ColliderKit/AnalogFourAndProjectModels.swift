@@ -509,6 +509,9 @@ public enum ProjectOrganizer {
                     guard let device = RytmDevicePattern(raw: dump.raw) else { continue }
                     let slot = Int(dump.number)
                     patterns.append((slot, device.pattern(name: ProjectSlotItem.slotCode(for: slot)), device.kitNumber))
+                case .sound:
+                    // The sound pool goes to the Sound Pool library, not into the project.
+                    break
                 }
                 continue
             }

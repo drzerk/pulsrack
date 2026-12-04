@@ -61,6 +61,8 @@ struct ContentView: View {
             LiveWorkspaceView()
         case .projects:
             ProjectsWorkspaceView()
+        case .sounds:
+            SoundPoolWorkspaceView()
         }
     }
 }
@@ -90,7 +92,19 @@ enum FilePanels {
             model.statusMessage = "Imported Project '\(proj.name)'"
             return
         }
+        if ext == "arsnd" {
+            model.importSounds(from: [url])
+            model.sidebar = .sounds
+            return
+        }
         if ext == "syx", let data = try? Data(contentsOf: url) {
+            let sounds = SoundFiles.sounds(in: data, origin: url.deletingPathExtension().lastPathComponent)
+            let added = model.addSounds(sounds)
+            if !sounds.isEmpty, !ProjectOrganizer.splitSysExFrames(data).contains(where: { ElektronSysEx.parse($0).map { $0.object != .sound } ?? true }) {
+                model.sidebar = .sounds
+                model.statusMessage = "Added \(added) of \(sounds.count) Sounds to the Sound Pool"
+                return
+            }
             let frames = ProjectOrganizer.splitSysExFrames(data)
             let dump = frames.count == 1 ? ElektronSysEx.parse(frames[0]) : nil
             if let dump, dump.object == .kit { model.deviceKit = dump }
@@ -106,7 +120,7 @@ enum FilePanels {
             let importedProj = ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
             model.projectB = importedProj
             model.sidebar = .projects
-            model.statusMessage = "Imported SysEx Bundle into Project B (\(importedProj.populatedSlotCount) patterns, \(importedProj.rytmKits.count) kits)"
+            model.statusMessage = "Imported SysEx Bundle into Project B (\(importedProj.populatedSlotCount) patterns, \(importedProj.rytmKits.count) kits, \(added) new Sounds)"
             return
         }
         model.importColliderArchive(from: url)
@@ -119,6 +133,7 @@ enum FilePanels {
         if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
             let proj: ElektronProject
             if url.pathExtension.lowercased() == "syx" {
+                model.addSounds(SoundFiles.sounds(in: data, origin: url.deletingPathExtension().lastPathComponent))
                 proj = ProjectOrganizer.importSysExBundle(data, fallbackName: url.deletingPathExtension().lastPathComponent)
             } else if let decoded = try? ProjectOrganizer.importProjectJSON(data) {
                 proj = decoded
@@ -144,6 +159,40 @@ enum FilePanels {
             if let outData {
                 try? outData.write(to: url)
                 model.statusMessage = "Exported \(url.lastPathComponent) (\(outData.count) bytes)"
+            }
+        }
+    }
+
+    static func openSoundImport(into model: AppModel) {
+        let panel = NSOpenPanel()
+        panel.title = "Import Sounds (.arsnd, .syx or folders)"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK {
+            model.importSounds(from: panel.urls)
+            model.sidebar = .sounds
+        }
+    }
+
+    static func exportSounds(from model: AppModel) {
+        let sounds = model.shownSounds().compactMap(\.sound)
+        let exportable = sounds.filter { $0.deviceRaw != nil }.prefix(128)
+        guard !exportable.isEmpty else {
+            model.statusMessage = "None of the shown Sounds has device data to export."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.title = "Export Sounds as Pool Slots 1–\(exportable.count) (.syx)"
+        panel.message = "Sending this file to the Rytm overwrites those slots of the project's Sound Pool."
+        panel.nameFieldStringValue = "Sounds.syx"
+        panel.allowedContentTypes = [UTType(filenameExtension: "syx") ?? .data]
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try SoundFiles.sysEx(Array(exportable)).write(to: url)
+                model.statusMessage = "Exported \(exportable.count) of \(sounds.count) shown Sounds"
+            } catch {
+                model.statusMessage = "Could not export: \(error.localizedDescription)"
             }
         }
     }

@@ -5,13 +5,14 @@ import Foundation
 /// Format knowledge from libanalogrytm (MIT), checked against a real project dump.
 public enum ElektronSysEx {
     public enum Object: UInt8, Sendable, CaseIterable {
-        case kit = 0, pattern = 2
+        case kit = 0, sound = 1, pattern = 2
 
-        public var title: String { self == .kit ? "Kit" : "Pattern" }
+        public var title: String { switch self { case .kit: "Kit"; case .sound: "Sound"; case .pattern: "Pattern" } }
         /// Dump id of a stored slot and of the working memory.
         public var storedID: UInt8 { 0x52 + rawValue }
         public var workingID: UInt8 { 0x58 + rawValue }
         var requestID: UInt8 { 0x68 + rawValue }
+        var storedRequestID: UInt8 { 0x62 + rawValue }
     }
 
     private static let head: [UInt8] = [0xF0, 0x00, 0x20, 0x3C, 0x07, 0x00]
@@ -34,12 +35,21 @@ public enum ElektronSysEx {
         }
     }
 
-    /// Asks for the kit or pattern in working memory, unsaved changes included.
-    public static func workingRequest(_ object: Object) -> Data {
-        Data(head + [object.requestID, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x05, 0xF7])
+    /// Asks for what is in working memory, unsaved changes included. For a sound, `number` is the track (0...11).
+    public static func workingRequest(_ object: Object, number: UInt8 = 0) -> Data {
+        request(object.requestID, number)
     }
 
-    /// Nil unless `frame` is an intact kit or pattern dump.
+    /// Asks for a stored slot. Reading changes nothing on the device.
+    public static func storedRequest(_ object: Object, number: UInt8) -> Data {
+        request(object.storedRequestID, number)
+    }
+
+    private static func request(_ id: UInt8, _ number: UInt8) -> Data {
+        Data(head + [id, 0x01, 0x01, number & 0x7F, 0x00, 0x00, 0x00, 0x05, 0xF7])
+    }
+
+    /// Nil unless `frame` is an intact kit, sound or pattern dump.
     public static func parse(_ frame: Data) -> Dump? {
         let bytes = [UInt8](frame)
         guard bytes.count > headerSize + trailerSize, Array(bytes.prefix(6)) == head, bytes.last == 0xF7 else { return nil }

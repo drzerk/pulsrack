@@ -114,7 +114,32 @@ final class ProjectDocument {
     }
 }
 
-/// The 7 full-bleed Collider pages (6 iconic Collider pages + Cross-Project Librarian).
+/// One sound of the Sound Pool library.
+@Model
+final class SoundDocument {
+    var uuid: UUID = UUID()
+    var title: String
+    var machineID: Int = 0
+    var origin: String = ""
+    var fingerprint: String = ""
+    var payloadJSON: Data = Data()
+    var createdAt: Date = Date.now
+
+    init(sound: PoolSound) {
+        self.uuid = sound.id
+        self.title = sound.name
+        self.machineID = sound.machine.rawValue
+        self.origin = sound.origin
+        self.fingerprint = sound.fingerprint
+        self.payloadJSON = (try? JSONEncoder().encode(sound)) ?? Data()
+        self.createdAt = Date.now
+    }
+
+    var machine: RytmMachine { RytmMachine(rawValue: machineID) ?? .disable }
+    var sound: PoolSound? { try? JSONDecoder().decode(PoolSound.self, from: payloadJSON) }
+}
+
+/// The full-bleed pages: (6 iconic Collider pages + Cross-Project Librarian).
 /// Snapshot mode automatically captures every page in Light and Dark mode.
 enum SidebarItem: String, CaseIterable, Identifiable {
     case kit
@@ -124,6 +149,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case scenes
     case live
     case projects
+    case sounds
 
     var id: String { rawValue }
 
@@ -136,6 +162,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .scenes: "Scenes & Perf"
         case .live: "Live Banks & Rig"
         case .projects: "Projects A↔B"
+        case .sounds: "Sound Pool"
         }
     }
 
@@ -148,6 +175,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .scenes: "SCN·PRF"
         case .live: "LIVE"
         case .projects: "PROJ A↔B"
+        case .sounds: "SOUNDS"
         }
     }
 
@@ -160,6 +188,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .scenes: "sparkles"
         case .live: "bolt.horizontal.fill"
         case .projects: "arrow.left.arrow.right.square.fill"
+        case .sounds: "waveform.circle.fill"
         }
     }
 
@@ -172,6 +201,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .scenes: "5"
         case .live: "6"
         case .projects: "7"
+        case .sounds: "8"
         }
     }
 }
@@ -252,6 +282,14 @@ final class AppModel {
     var selectedSlotB: Int = 0
     var activeBankA: Int = 0 // 0..7 (A..H)
     var activeBankB: Int = 0
+
+    // Sound Pool
+    var selectedSoundID: PersistentIdentifier?
+    var soundSearch: String = ""
+    var soundsFitTrackOnly: Bool = false
+    /// A running read of the Rytm's whole pool, so it can be stopped.
+    @ObservationIgnored var poolRead: Task<Void, Never>?
+    var isReadingPool: Bool = false
 
     // Selection & Generative Options
     var activeHardwarePage: RytmPageKind = .synth
