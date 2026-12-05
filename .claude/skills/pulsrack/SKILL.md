@@ -35,6 +35,9 @@ Or in `claude_desktop_config.json` / `mcp_config.json`:
 - Destructive commands (`kits delete`, `midi sync --push`, `midi sync --export-syx`) preview changes first; add `--yes` after user confirmation.
 - Isolate experiments from real studio data by prefixing `APP_STORE=/tmp/pulsrack-test.store`.
 
+- Pulsrack starts in read-only mode ("Nur Lesen"): nothing but read requests reaches a device. Only the user can turn it off, in the app. Do not work around it.
+- `pulsrack midi discover`, then `pulsrack midi status --json`, shows which Elektron devices answered and their OS version.
+
 ## Main Commands
 
 | Command | Does |

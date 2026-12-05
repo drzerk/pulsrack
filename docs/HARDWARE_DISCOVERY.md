@@ -1,0 +1,34 @@
+# Geräteerkennung
+
+## Rechner (2026-12-05)
+
+macOS 26.7.3, x86_64 · Swift 6.3.2 · Python 3.15.2 · Node 24.22.1 · Ableton Live 12 Suite · Elektron Transfer 1.10.3 · Overbridge 2.26.10 (`/Applications/Elektron/`).
+
+An diesem Tag waren **keine MIDI-Anschlüsse** und kein Elektron-Gerät am USB zu sehen. Audio-Interfaces wurden nicht erfasst.
+
+## So funktioniert die Erkennung
+
+Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder `pulsrack midi discover`, danach `pulsrack midi status --json`.
+
+1. Nur Anschlüsse, deren Name nach Elektron aussieht und die Ein- und Ausgang haben.
+2. Zwei Lesefragen: Gerät (Typ 0x01), OS-Version (Typ 0x02). Undokumentiert, nach Elektroid.
+3. Antwortet das Gerät: bestätigt. Sonst: nur am Namen vermutet.
+4. Ergebnis in `~/Library/Application Support/Pulsrack/hardware-profile.json`.
+
+Über DIN an einem Interface wie dem mioXL tragen die Anschlüsse nicht den Gerätenamen; solche Anschlüsse werden nicht befragt.
+
+## Stand der Prüfung
+
+| Prüfung | Art |
+|---|---|
+| Verpackung, Anfragen, Antworten, stumme Anschlüsse | simuliert (Unit-Tests, Selbsttest) |
+| „Nur Lesen“ lässt nur Anfragen durch | Unit-Tests, ohne Gerät |
+| Antwort eines echten Rytm oder Four | **offen** |
+
+## Erster Test an der Hardware
+
+1. Beide Geräte per USB anschließen, USB CONFIG auf USB MIDI (oder USB AUDIO/MIDI). Transfer und Overbridge-Editoren schließen.
+2. „Nur Lesen“ angeschaltet lassen.
+3. Geräte erkennen. Erwartet: zwei bestätigte Einträge mit OS-Version.
+4. Beim Rytm „Anschlüsse übernehmen“, dann „Kit holen“.
+5. Ergebnis hier mit Datum eintragen.
