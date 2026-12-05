@@ -90,6 +90,10 @@ struct MIDISettings: View {
     var body: some View {
         @Bindable var model = model
 
+        DeviceSettings()
+
+        TransportSettings()
+
         Section("Zwei Geräte (Analog Rytm + Analog Four)") {
             Picker("Rytm-Generation", selection: $model.midiProfile.hardwareModel) {
                 ForEach(RytmHardwareModel.allCases) { hw in
@@ -167,5 +171,7 @@ struct AISettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+
+        CoPilotBriefSettings()
     }
 }

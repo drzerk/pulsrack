@@ -52,7 +52,7 @@ extension AppModel {
 
     /// Reads first, keeps that answer as a backup file, then writes only what differs.
     private func send(_ object: ElektronSysEx.Object) {
-        guard canTransfer else { return }
+        guard mayWriteRytmDump, canTransfer else { return }
         isSysExBusy = true
         statusMessage = "\(object.title) wird zuerst am Rytm gelesen…"
         keepVersions(reason: "Vor dem Senden")
@@ -70,7 +70,6 @@ extension AppModel {
                 case .kit:
                     guard let device = RytmDeviceKit(raw: current.raw) else { return refuseFormat(object) }
                     next.raw = device.writing(kit).raw
-                    deviceKit = next
                 case .pattern:
                     guard let device = RytmDevicePattern(raw: current.raw) else { return refuseFormat(object) }
                     next.raw = try device.writing(pattern).raw
@@ -83,9 +82,17 @@ extension AppModel {
                 }
                 let sent = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(next), to: midiProfile.selectedOutputID,
                                                                   pacingMs: midiProfile.sysexPacingMs)
-                statusMessage = sent
-                    ? "\(object.title) in den Arbeitsspeicher des Rytm gesendet. Der vorherige Stand liegt in „Backups“."
-                    : "\(object.title) konnte nicht gesendet werden."
+                guard sent else {
+                    statusMessage = "\(object.title) konnte nicht gesendet werden. Der vorherige Stand liegt in „Backups“."
+                    return
+                }
+                guard let confirmed = await fetchWorking(object),
+                      ElektronSysEx.changedBytesMatch(before: current.raw, sent: next.raw, received: confirmed.raw) else {
+                    statusMessage = "\(object.title) gesendet, aber nicht am Rytm bestätigt. Vorherigen Stand in „Backups“ prüfen."
+                    return
+                }
+                if object == .kit { deviceKit = confirmed }
+                statusMessage = "\(object.title) am Rytm bestätigt. Der vorherige Stand liegt in „Backups“."
             } catch RytmDevicePattern.Refusal.tooManyLocks(let needed) {
                 statusMessage = "Dieses Pattern braucht \(needed) P-Lock-Spuren; der Rytm hat 72. Nichts gesendet."
             } catch {
@@ -114,7 +121,10 @@ extension AppModel {
             pendingDump = pending
             let destination = midiProfile.selectedOutputID
             Task {
-                _ = await RytmMIDIService.shared.sendSysEx(request, to: destination, pacingMs: 0)
+                guard await RytmMIDIService.shared.sendSysEx(request, to: destination, pacingMs: 0) else {
+                    finishPending(pending.id, with: nil)
+                    return
+                }
                 try? await Task.sleep(for: patience)
                 guard pendingDump?.id == pending.id else { return }
                 lateAnswers.append(LateAnswer(object: object, isWorking: isWorking, number: number, until: .now + 90))
@@ -131,6 +141,8 @@ extension AppModel {
 
     /// The answer to a request, or a dump sent from the device's own menu.
     func handleReceivedSysEx(_ data: Data) {
+        // Answers to the device search are read there.
+        guard !ElektronIdentity.belongs(data) else { return }
         guard let dump = ElektronSysEx.parse(data) else {
             statusMessage = "SysEx empfangen, das Pulsrack nicht lesen kann. Nichts geändert."
             return

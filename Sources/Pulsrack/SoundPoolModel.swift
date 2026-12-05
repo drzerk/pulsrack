@@ -144,7 +144,7 @@ extension AppModel {
 
     /// Plays the sound on a track's working memory, after saving the sound that was there.
     func sendSelectedSoundToRytm() {
-        guard let sound = selectedSound?.sound, canTransfer else { return }
+        guard let sound = selectedSound?.sound, mayWriteRytmDump, canTransfer else { return }
         let track = selectedDrumTrack
         guard sound.fits(track.role) else {
             statusMessage = "\(sound.machine.name) läuft nicht auf Spur \(track.trackNumber) \(track.role.code). Nichts gesendet."
@@ -172,9 +172,16 @@ extension AppModel {
             next.raw = base.writing(sound).raw
             let sent = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(next), to: midiProfile.selectedOutputID,
                                                               pacingMs: midiProfile.sysexPacingMs)
-            statusMessage = sent
-                ? "„\(sound.name)“ an Spur \(track.trackNumber) gesendet. Der vorherige Sound liegt in „Backups“."
-                : "Der Sound konnte nicht gesendet werden."
+            guard sent else {
+                statusMessage = "Der Sound konnte nicht gesendet werden. Der vorherige Stand liegt in „Backups“."
+                return
+            }
+            guard let confirmed = await fetchWorking(.sound, number: UInt8(track.trackNumber - 1)),
+                  ElektronSysEx.changedBytesMatch(before: current.raw, sent: next.raw, received: confirmed.raw) else {
+                statusMessage = "Sound gesendet, aber nicht am Rytm bestätigt. Vorherigen Stand in „Backups“ prüfen."
+                return
+            }
+            statusMessage = "„\(sound.name)“ an Spur \(track.trackNumber) bestätigt. Der vorherige Sound liegt in „Backups“."
         }
     }
 }

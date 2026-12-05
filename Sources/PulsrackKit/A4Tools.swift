@@ -167,6 +167,14 @@ public enum A4Tools {
     }
 
     /// MIDI messages for every value of `track` that differs between two Kits.
+    /// Every value of a synth Track, for a device whose current sound is not known.
+    public static func allMessages(_ kit: A4Kit, track: Int) -> [[UInt8]] {
+        guard (0..<4).contains(track), kit.tracks.indices.contains(track) else { return [] }
+        let voice = kit.tracks[track]
+        return A4Map.pages(track: track).flatMap(\.parameters).flatMap { $0.messages(voice.value($0.id), channel: track) }
+            + A4Map.trackLevel.messages(voice.level, channel: track)
+    }
+
     public static func messages(from old: A4Kit, to new: A4Kit, track: Int) -> [(key: String, bytes: [[UInt8]])] {
         guard (0..<5).contains(track), old.tracks.indices.contains(track), new.tracks.indices.contains(track) else { return [] }
         let a = old.tracks[track]

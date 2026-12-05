@@ -201,6 +201,66 @@ enum AgentCommands {
             return ["deleted": true, "kit": info] as JSONObject
         },
 
+        AgentCommand(
+            name: "set new",
+            summary: "Create an empty setlist and make it the active one.",
+            params: [.init(name: "title", required: true, help: "name of the setlist")],
+            example: "pulsrack set new --title \"Friday\" --json"
+        ) { args, model in
+            let title = try args.required("title")
+            let list = model.createSetlist()
+            list.title = KitTitle.clean(title, fallback: list.title)
+            model.saveLibrary()
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set add",
+            summary: "Add the current Kit and Pattern to the active setlist.",
+            params: [
+                .init(name: "title", help: "name of the entry (defaults to the Pattern name)"),
+                .init(name: "note", help: "what to do on stage"),
+            ],
+            example: "pulsrack set add --title \"Break\" --note \"Kick raus\" --json"
+        ) { args, model in
+            let title = KitTitle.clean(args.string("title") ?? "", fallback: model.livePattern.name)
+            let entry = SetEntry(title: title, note: String((args.string("note") ?? "").prefix(500)), kit: model.liveKit, pattern: model.livePattern)
+            model.changeSetlist { $0.append(entry) }
+            model.setEntrySelection = entry.id
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set build",
+            summary: "Create a new setlist that takes the current Kit and Pattern through a whole live arc. Existing sets stay.",
+            params: [
+                .init(name: "title", help: "name of the setlist"),
+                .init(name: "arc", help: "classic (one arc, 7 parts, default), waves (25 parts, drums) or show (eight phases for Rytm and Four with bar lengths)"),
+                .init(name: "minutes", kind: .integer, help: "length of a show, 40..180 (default 80)"),
+            ],
+            example: "pulsrack set build --title \"Warehouse\" --arc waves --json"
+        ) { args, model in
+            let wanted = args.string("arc") ?? "classic"
+            if wanted.lowercased() == "show" {
+                let minutes = try args.int("minutes", default: 80)
+                guard (40...180).contains(minutes) else { throw AgentError.usage("--minutes must be 40..180") }
+                guard model.buildShowFromCurrent(title: args.string("title"), minutes: Double(minutes)) != nil else { throw AgentError.invalid(model.statusMessage) }
+                return setJSON(model)
+            }
+            guard let arc = LiveArcKind(rawValue: wanted.lowercased()) else { throw AgentError.usage("--arc must be classic or waves, not \"\(wanted)\"") }
+            guard model.buildSetFromCurrent(title: args.string("title"), arc: arc) != nil else { throw AgentError.invalid(model.statusMessage) }
+            return setJSON(model)
+        },
+
+        AgentCommand(
+            name: "set show",
+            summary: "Show the active setlist and what would weaken it live.",
+            example: "pulsrack set show --json",
+            readOnly: true
+        ) { _, model in
+            setJSON(model)
+        },
+
         // 5. Archive Import
         AgentCommand(
             name: "archive import",
@@ -629,7 +689,30 @@ enum AgentCommands {
                 "selectedInputID": model.midiProfile.selectedInputID as Any,
                 "outputs": model.midiOutputs.map { ["id": Int($0.id), "name": $0.name, "overbridge": $0.isOverbridgePort] },
                 "inputs": model.midiInputs.map { ["id": Int($0.id), "name": $0.name] },
+                "readOnly": model.midiReadOnly,
+                "searching": model.isDiscovering,
+                "devices": (model.discoveredDevices ?? []).map { d in
+                    [
+                        "port": d.portName,
+                        "kind": d.kind.rawValue,
+                        "confirmed": d.isConfirmed,
+                        "name": d.name ?? "",
+                        "os": d.osVersion ?? "",
+                        "dumps": FirmwareSupport.of(d.kind, version: d.osVersion).text,
+                    ] as JSONObject
+                },
+                "searched": model.discoveredDevices != nil,
             ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "midi discover",
+            summary: "Ask the Elektron ports for model and OS version (read requests only). Read the result with `midi status`.",
+            example: "pulsrack midi discover --json",
+            readOnly: true
+        ) { _, model in
+            model.discoverDevices()
+            return ["started": true, "next": "pulsrack midi status --json"] as JSONObject
         },
 
         AgentCommand(
@@ -650,6 +733,10 @@ enum AgentCommands {
                     throw AgentError.notFound("no MIDI output matching \"\(outQuery)\". Run `pulsrack midi status --json`")
                 }
                 model.midiProfile.selectedOutputID = match.id
+            }
+            let writes = try args.optionalInt("trigger-track") != nil || (args.bool("push") == true && args.confirmed)
+            if writes && model.midiReadOnly {
+                throw AgentError.usage("Pulsrack is in read-only mode (\"Nur Lesen\"). Only the user can turn it off, in the app. Nothing was sent.")
             }
             if let trig = try args.optionalInt("trigger-track") {
                 guard (1...12).contains(trig) else { throw AgentError.usage("--trigger-track must be 1..12") }
@@ -678,6 +765,60 @@ enum AgentCommands {
                 return ["requested": true, "status": model.statusMessage] as JSONObject
             }
             return ["status": model.statusMessage] as JSONObject
+        },
+
+        AgentCommand(
+            name: "transport status",
+            summary: "Show tempo, whether Pulsrack is the clock master, whether it started the sequencers, and read-only mode.",
+            example: "pulsrack transport status --json",
+            readOnly: true
+        ) { _, model in
+            [
+                "bpm": model.livePattern.bpm,
+                "clockMaster": model.clockMaster,
+                "clockRunning": model.transportState.isClockRunning,
+                "playing": model.transportState.isPlaying,
+                "pattern": model.patternSlot.map(ProjectSlotItem.slotCode(for:)) ?? "",
+                "otherClockHeard": model.otherClockHeard,
+                "readOnly": model.midiReadOnly,
+                "status": model.statusMessage,
+            ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "transport set",
+            summary: "Set the tempo, start, stop or continue the sequencers, or ask both devices for a pattern (A01..H16). Sends to hardware.",
+            params: [
+                .init(name: "bpm", kind: .integer, help: "tempo 30..300"),
+                .init(name: "action", help: "play, stop or continue"),
+                .init(name: "pattern", help: "slot A01..H16 to select by program change"),
+            ],
+            example: "pulsrack transport set --action play --json",
+            destructive: true
+        ) { args, model in
+            let action = args.string("action")?.lowercased()
+            let code = args.string("pattern")?.uppercased()
+            if let action, !["play", "stop", "continue"].contains(action) {
+                throw AgentError.usage("--action must be play, stop or continue")
+            }
+            let slot = code.flatMap(ProjectSlotItem.index(forCode:))
+            if let code, slot.map(ProjectSlotItem.slotCode(for:)) != code {
+                throw AgentError.usage("--pattern must be A01..H16, not \"\(code)\"")
+            }
+            let bpm = try args.optionalInt("bpm")
+            if let bpm, !(30...300).contains(bpm) { throw AgentError.usage("--bpm must be 30..300") }
+            if (action != nil || slot != nil) && model.midiReadOnly {
+                throw AgentError.usage("Pulsrack is in read-only mode (\"Nur Lesen\"). Only the user can turn it off, in the app. Nothing was sent.")
+            }
+            if let bpm { model.setTempo(Double(bpm)) }
+            if let slot { model.selectPattern(slot) }
+            switch action {
+            case "play": model.startSequencers()
+            case "stop": model.stopSequencers()
+            case "continue": model.resumeSequencers()
+            default: break
+            }
+            return ["status": model.statusMessage, "next": "pulsrack transport status --json"] as JSONObject
         },
 
         // 12. Analog Four MKII Synth & Arpeggiator Tools
@@ -920,6 +1061,19 @@ enum AgentCommands {
             "retrigRate": t.retrig.rateLabel,
         ]
     }
+}
+
+private func setJSON(_ model: AppModel) -> JSONObject {
+    let entries = model.activeSetlist?.entries ?? []
+    return [
+        "title": model.activeSetlist?.title ?? "",
+        "entries": entries.map { entry in
+            ["title": entry.title, "note": entry.note, "bpm": Int(entry.pattern.bpm.rounded()), "kit": entry.kit.name,
+             "tracks": LiveArc.playing(entry.pattern).sorted(), "bars": entry.bars ?? 0,
+             "fourVoices": entry.a4Pattern.map { LiveShow.playingVoices($0).sorted() } ?? []] as JSONObject
+        },
+        "review": model.setReview,
+    ]
 }
 
 extension KitDocument {

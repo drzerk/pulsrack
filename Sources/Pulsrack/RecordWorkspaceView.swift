@@ -77,7 +77,7 @@ struct RecordWorkspaceView: View {
             HStack(spacing: Space.lg) {
                 Toggle("MIDI aufnehmen", isOn: $recorder.includeMIDI)
                     .help("Noten und Regler vom MIDI-Eingang aus den Einstellungen landen in MIDI.mid")
-                Toggle("Rytm starten und stoppen", isOn: $recorder.drivesSequencer)
+                Toggle("Geräte starten und stoppen", isOn: $recorder.drivesSequencer)
                     .help("Sendet MIDI Start und Stop. Am Rytm muss Transport-Empfang eingeschaltet sein.")
                 Spacer(minLength: Space.sm)
                 Button(recorder.isMonitoring ? "Meter aus" : "Meter an") {

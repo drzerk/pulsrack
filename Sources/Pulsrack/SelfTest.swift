@@ -1,3 +1,5 @@
+import Synchronization
+import CoreMIDI
 import AppKit
 import Foundation
 import SwiftData
@@ -103,6 +105,26 @@ enum SelfTest {
                 notePrefix: ""
             )
             check("Embedded AI Conductor programs BPM, Scale, Rytm & A4", Int(model.livePattern.bpm) == 136 && model.musicalScale == .phrygian && !aiTurn.toolBadges.isEmpty)
+
+            // Live-act logic
+            model.replacePattern(GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Idee"), seed: 5), "Reset")
+            let idea = model.livePattern
+            let built = model.buildSetFromCurrent(title: "Probe")
+            check("A live set is built from one idea and the idea stays", built?.entries.count == LiveArc.phases.count && model.livePattern == idea
+                  && built?.entries.allSatisfy { LiveArc.playing($0.pattern).isSubset(of: LiveArc.playing(idea)) } == true)
+            let waves = model.buildSetFromCurrent(arc: .waves)
+            check("A waves set has its parts with lengths and times", waves?.entries.count == LiveArc.waves.count
+                  && waves?.entries.first?.note.hasPrefix("64 Takte, ab 0:00.") == true)
+            let kitCount = kits().count
+            let ran = AICoPilotController.shared.run([
+                ["command": "kits delete", "args": ["id": kits().first?.agentID ?? "", "yes": "true"]],
+                ["command": "set add", "args": ["title": "Zugabe"]],
+            ], model: model)
+            check("The co-pilot cannot delete, but can add to a set", kits().count == kitCount && ran == ["gesperrt: kits delete", "set add"]
+                  && model.activeSetlist?.entries.last?.title == "Zugabe")
+            let brief = CoPilotBrief.text(request: "härter", state: "S", style: "dunkel", examples: [],
+                                          history: [AIChatTurn(role: .user, text: "bau Acid")], review: [])
+            check("The co-pilot is told the style and what was said before", brief.contains("dunkel") && brief.contains("bau Acid") && brief.hasSuffix("härter"))
 
             // Pattern page tools
             model.replacePattern(GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Tools"), seed: 5), "Reset")
@@ -350,11 +372,97 @@ enum SelfTest {
             check("Pages cannot close the input the rack uses", model.recorder.isNeededByRack)
             model.recorder.isNeededByRack = false
 
+            // Read-only and the device search, against a stand-in device.
+            check("A test store starts in read-only mode", model.midiReadOnly)
+            model.statusMessage = ""
+            model.pushKitToRytmWorkbuffer()
+            check("Read-only refuses to send a Kit and says why", model.statusMessage == AppModel.readOnlyRefusal && !model.isSysExBusy)
+            let port = MIDIEndpointDescriptor(id: 7, name: "Elektron Analog Rytm MKII", isOverbridgePort: false)
+            await model.discover(inputs: [port], outputs: [port]) { _, _, _ in nil }
+            check("A silent port stays unconfirmed",
+                  model.discoveredDevices?.count == 1 && model.discoveredDevices?.first?.isConfirmed == false && !model.isSysExBusy)
+            check("The hardware profile is written beside the test store",
+                  FileManager.default.fileExists(atPath: model.hardwareProfileURL.path) && model.hardwareProfileURL.path.contains("/tmp/"))
+            model.discoveredDevices = [DiscoveredDevice(portName: port.name, inputID: 7, outputID: 7,
+                                                        kind: .rytm, name: "Analog Rytm MKII", deviceID: 16, osVersion: "1.74")]
+            model.midiProfile.selectedOutputID = 7
+            model.midiReadOnly = false
+            check("Unknown Rytm firmware cannot receive a dump", !model.mayWriteRytmDump && model.statusMessage.contains("1.74"))
+            model.midiProfile.selectedOutputID = nil
+            model.midiReadOnly = true
+
+            // Transport while locked.
+            model.statusMessage = ""
+            model.startSequencers()
+            check("Read-only refuses Start", model.statusMessage == AppModel.readOnlyRefusal)
+            model.statusMessage = ""
+            model.selectPattern(2)
+            check("Read-only refuses a pattern change", model.patternSlot == nil && model.statusMessage == AppModel.readOnlyRefusal)
+            model.clockMaster = true
+            await model.transportQueue?.value
+            check("No clock runs while locked", !model.transportState.isClockRunning)
+            model.clockMaster = false
+            model.setTempo(400)
+            check("Tempo stays in range for both patterns", model.livePattern.bpm == 300 && model.liveA4Pattern.bpm == 300)
+            model.setTempo(136)
+            check("Bühnenansicht zählt vor Start nicht weiter", model.entryProgress(bars: 16) == "Bereit · 16 Takte")
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {
                 model.importColliderArchive(from: archiveURL)
                 check("Collider.imazingapp imports all 18 Kits into library", kits().count >= 18)
+            }
+
+            // The transport against a destination of the test's own, and quitting while the clock runs.
+            // The Rytm output is cleared first, so nothing can reach a connected instrument.
+            let sink = TestSink()
+            model.midiProfile.selectedOutputID = nil
+            model.a4MIDIOutputID = sink.id
+            model.midiReadOnly = false
+            model.clockMaster = true
+            model.startSequencers()
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(300))
+            check("Start and clock reach the destination", sink.count(0xFA) == 1 && sink.count(0xF8) > 5)
+            model.selectPattern(2)
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(100))
+            check("A pattern change goes out", sink.count(0xCD) == 1)
+            model.midiReadOnly = true
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(300))
+            let clocks = sink.count(0xF8)
+            try? await Task.sleep(for: .milliseconds(200))
+            check("Locking stops the sequencers and ends the clock", sink.count(0xFC) == 1 && sink.count(0xF8) == clocks && !model.transportState.isPlaying)
+            model.midiReadOnly = false
+            await model.transportQueue?.value
+            check("The clock comes back after unlocking, without a Start", model.transportState.isClockRunning && !model.transportState.isPlaying)
+
+            // The show for both instruments, the Four played along with the clock.
+            model.midiReadOnly = true
+            await model.transportQueue?.value
+            let show = model.buildShowFromCurrent()
+            let entries = show?.entries ?? []
+            check("A show builds with Four parts and lengths", entries.count > 20 && entries.allSatisfy { $0.a4Pattern != nil && ($0.bars ?? 0) > 0 })
+            if entries.count > 4 {
+                model.loadSetEntry(entries[4].id)
+                check("Loading a part shows its Four Pattern", model.liveA4Pattern.tracks == entries[4].a4Pattern?.tracks)
+                let notes = sink.count(0x90)
+                model.sendFourSounds()
+                check("Four sounds are refused while locked", model.statusMessage == AppModel.readOnlyRefusal)
+                model.midiReadOnly = false
+                model.playsFour = true
+                model.startSequencers()
+                await model.transportQueue?.value
+                try? await Task.sleep(for: .milliseconds(1200))
+                check("Pulsrack plays the Four along with the clock", sink.count(0x90) > notes && model.songBar != nil)
+                model.stopSequencers()
+                await model.transportQueue?.value
+                try? await Task.sleep(for: .milliseconds(200))
+                let after = sink.count(0x90)
+                try? await Task.sleep(for: .milliseconds(300))
+                check("Stop silences the Four", sink.count(0x90) == after && sink.count(0x80) > 0)
             }
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -373,4 +481,33 @@ enum SelfTest {
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }
+}
+
+/// A MIDI destination of the self-test's own, standing where an instrument would.
+nonisolated final class TestSink: Sendable {
+    private final class Store: Sendable {
+        let bytes = Mutex<[UInt8]>([])
+    }
+
+    private let store = Store()
+    let id: Int32
+
+    init() {
+        var client: MIDIClientRef = 0
+        MIDIClientCreateWithBlock("PulsrackSelfTest" as CFString, &client, nil)
+        var endpoint: MIDIEndpointRef = 0
+        let store = store
+        MIDIDestinationCreateWithProtocol(client, "Pulsrack Self-Test" as CFString, ._1_0, &endpoint) { list, _ in
+            for packet in list.unsafeSequence() {
+                for word in packet.words() where word >> 28 == 1 || word >> 28 == 2 {
+                    store.bytes.withLock { $0.append(UInt8(word >> 16 & 0xFF)) }
+                }
+            }
+        }
+        var uid: Int32 = 0
+        MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID, &uid)
+        id = uid
+    }
+
+    func count(_ status: UInt8) -> Int { store.bytes.withLock { $0.filter { $0 == status }.count } }
 }

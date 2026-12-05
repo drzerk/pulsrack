@@ -42,6 +42,14 @@ extension AppModel {
         selectedKitDocID = nil
         liveKit = entry.kit
         livePattern = entry.pattern
+        // Shown and, if Pulsrack plays the Four, played from the next bar. Sounds are only sent on request.
+        if let kit = entry.a4Kit { liveA4Kit = kit }
+        if let pattern = entry.a4Pattern {
+            liveA4Pattern = pattern
+            liveA4Pattern.bpm = entry.pattern.bpm
+        }
+        // Counted from the next full bar, where the Four's new notes begin.
+        entryBar = songBar.map { $0 + 1 } ?? 0
         statusMessage = "Set: \(entry.title)"
     }
 
@@ -80,9 +88,20 @@ struct SetlistWorkspaceView: View {
                     .labelsHidden()
                     .frame(maxWidth: 280)
                     Button("Neue Setlist") { model.createSetlist() }
-                    Button("Setlist löschen…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
+                    Menu("Live-Set bauen", systemImage: "wand.and.stars") {
+                        Button("Show: 80 Minuten, Rytm und Four") { model.buildShowFromCurrent() }
+                        Button("Show: 120 Minuten, Rytm und Four") { model.buildShowFromCurrent(minutes: 120) }
+                        Divider()
+                        Button("Ein Bogen: 7 Teile") { model.buildSetFromCurrent() }
+                        Button("Wellen: langes Set, 25 Teile") { model.buildSetFromCurrent(arc: .waves) }
+                    }
+                    .fixedSize()
+                    .help("Neues Set aus dem aktuellen Kit und Pattern (Ein Bogen ⌥⌘B, Wellen ⇧⌥⌘B)")
+                    Menu("Bearbeiten", systemImage: "ellipsis.circle") {
+                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
+                        Button("Setlist löschen…", role: .destructive) { confirmingDelete = true }.disabled(list == nil)
+                    }
                     Spacer()
-                    Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
                     Button("Auftreten", systemImage: "play.fill") { model.startPerforming() }
                         .buttonStyle(.borderedProminent)
                         .disabled(entries.isEmpty)
@@ -98,7 +117,10 @@ struct SetlistWorkspaceView: View {
                     } description: {
                         Text("Baue Kit und Pattern und füge sie hier hinzu. Jeder Eintrag behält seine eigene Kopie.")
                     } actions: {
-                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }.buttonStyle(.borderedProminent)
+                        Button("Show bauen: 80 Minuten, Rytm und Four") { model.buildShowFromCurrent() }.buttonStyle(.borderedProminent)
+                        Button("Live-Set aus aktuellem Pattern bauen") { model.buildSetFromCurrent() }
+                        Button("Wellen-Set bauen") { model.buildSetFromCurrent(arc: .waves) }
+                        Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
                     }
                     .frame(maxHeight: .infinity)
                 } else {
@@ -111,7 +133,9 @@ struct SetlistWorkspaceView: View {
                                     Text("\(entry.kit.name) · \(Int(entry.pattern.bpm.rounded())) BPM").font(.studio).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(entry.note).font(.studio).foregroundStyle(.secondary).lineLimit(2)
+                                Text(entry.note.components(separatedBy: .newlines).first ?? "")
+                                    .font(.studio).foregroundStyle(.secondary).lineLimit(1)
+                                    .help(entry.note)
                             }
                             .padding(.vertical, Space.xs)
                             .tag(entry.id)
@@ -150,10 +174,32 @@ struct SetlistWorkspaceView: View {
                 Section("Set") {
                     TextField("Name", text: Binding(get: { list.title }, set: { list.title = $0; model.saveLibrary() }))
                 }
+                if entries.count > 1 {
+                    Section("Dramaturgie") {
+                        let hints = AppModel.review(entries)
+                        if hints.isEmpty {
+                            Label("Der Bogen passt", systemImage: "checkmark.circle")
+                        } else {
+                            ForEach(hints, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
+                        }
+                    }
+                }
                 if let entry = entries.first(where: { $0.id == model.setEntrySelection }) {
                     Section("Eintrag") {
                         TextField("Titel", text: binding(entry.id, \.title))
                         TextField("Bühnennotizen", text: binding(entry.id, \.note), axis: .vertical).lineLimit(3...8)
+                    }
+                    if entry.a4Kit != nil {
+                        Section("Analog Four") {
+                            Toggle("Pulsrack spielt den Four", isOn: Bindable(model).playsFour)
+                            Button("Four-Sounds senden") {
+                                model.loadSetEntry(entry.id)
+                                model.sendFourSounds()
+                            }
+                            Text("Überschreibt die Sounds der Spuren 1–4 im Arbeitsspeicher. Vorher das Projekt am Four speichern.")
+                                .font(.studio)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Section {
                         Button("Laden") { model.loadSetEntry(entry.id) }
@@ -204,20 +250,40 @@ struct PerformView: View {
                 Button("Bühnenansicht verlassen") { model.isPerforming = false }
                     .keyboardShortcut(.cancelAction)
             }
+            HStack(spacing: Space.lg) {
+                Label(model.midiProfile.selectedOutputID == nil ? "Rytm nicht verbunden" : "Rytm gewählt", systemImage: "drum")
+                Label(model.a4MIDIOutputID == nil ? "Four nicht verbunden" : "Four gewählt", systemImage: "pianokeys")
+                Label(model.midiReadOnly ? "Nur Lesen" : "Senden erlaubt", systemImage: model.midiReadOnly ? "lock.fill" : "lock.open")
+                Label(model.transportState.isClockRunning ? "Pulsrack gibt Takt" : "Pulsrack-Takt aus", systemImage: "metronome")
+                if model.otherClockHeard { Label("Zweiter Taktgeber!", systemImage: "exclamationmark.triangle.fill") }
+                Spacer()
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
             Spacer()
             if entries.indices.contains(index) {
                 let entry = entries[index]
                 Text(entry.title).font(.system(size: 72, weight: .bold)).lineLimit(2).minimumScaleFactor(0.4).multilineTextAlignment(.center)
                 Text("\(entry.kit.name) · \(Int(entry.pattern.bpm.rounded())) BPM").font(.system(size: 32)).foregroundStyle(.secondary)
                 Text(entry.note).font(.system(size: 24)).multilineTextAlignment(.center).lineLimit(6)
+                if let progress = model.entryProgress(bars: entry.bars) {
+                    Text(progress).font(.system(size: 32, weight: .semibold).monospacedDigit())
+                }
             }
             Spacer()
             Text(entries.indices.contains(index + 1) ? "Als Nächstes: \(entries[index + 1].title)" : "Letzter Eintrag")
                 .font(.title).foregroundStyle(.secondary)
+            if entries.indices.contains(index + 1) {
+                Text(entries[index + 1].changes(after: entries[index])).font(.title2)
+            }
             HStack(spacing: Space.lg) {
                 Button { model.stepSetlist(-1) } label: { Label("Zurück", systemImage: "chevron.left").frame(width: 120) }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled(index == 0)
+                Button { model.togglePlayback() } label: {
+                    Label(model.transportState.isPlaying ? "Stopp" : "Start", systemImage: model.transportState.isPlaying ? "stop.fill" : "play.fill")
+                        .frame(width: 120)
+                }
                 Button { model.pushKitToRytmWorkbuffer() } label: { Text("Kit senden").frame(width: 120) }
                     .disabled(model.isSysExBusy)
                 Button { model.pushPatternToRytmWorkbuffer() } label: { Text("Pattern senden").frame(width: 120) }

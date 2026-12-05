@@ -25,6 +25,10 @@ SwiftData database and no server.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/Pulsrack-shots/*-layout.json`. Both print PASS.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 
+## Devices
+
+The `elektron-specialist` agent and `docs/HARDWARE_CAPABILITY_MATRIX.md` hold what the instruments can do and where that comes from. Everything sent to a device goes through `RytmMIDIService`, which enforces "Nur Lesen". Call something tested on hardware only after the hardware answered.
+
 ## Design rules
 
 - Use Apple's controls and system styles. Only the accent color is custom: `UI/Theme.swift` (`ThemeStore.defaultID`). People change it, and light or dark mode, in Settings > Appearance.

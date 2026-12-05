@@ -138,6 +138,8 @@ final class Recorder {
     private(set) var midi: [RecordedMIDI] = []
     var includeMIDI = true
     var drivesSequencer = false
+    /// Starts (true) or stops (false) the instruments' sequencers.
+    @ObservationIgnored var sequencer: ((Bool) async -> Void)?
     var message = ""
     private(set) var permissionDenied = false
 
@@ -270,7 +272,7 @@ final class Recorder {
             let box = box
             await RytmMIDIService.shared.listen("record") { box.note(at: $0, bytes: $1) }
         }
-        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFA], to: midiOutput) }
+        if drivesSequencer { await sequencer?(true) }
     }
 
     func stop(bpm: Double, midiOutput: Int32?, trackName: @escaping (Int) -> String) {
@@ -288,9 +290,9 @@ final class Recorder {
     /// Closes the audio files and writes the MIDI, all before returning.
     private func finishTake(bpm: Double, midiOutput: Int32?, trackName: (Int) -> String, failure: String?) {
         guard isRecording, let folder = lastTake else { return }
-        let sequencer = drivesSequencer
+        let stops = drivesSequencer
         Task {
-            if sequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
+            if stops { await sequencer?(false) }
             await RytmMIDIService.shared.listen("record", nil)
         }
         let events = box.end()
@@ -323,7 +325,7 @@ final class Recorder {
     /// Listens for `seconds` and returns the loudness of every lane. Nil if the input cannot be opened.
     func measure(seconds: Int, midiOutput: Int32?, progress: (Int) -> Void) async -> [Double?]? {
         guard !isRecording, await startMonitoring() else { return nil }
-        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFA], to: midiOutput) }
+        if drivesSequencer { await sequencer?(true) }
         box.startMeasuring()
         for left in stride(from: seconds, to: 0, by: -1) {
             progress(left)
@@ -331,7 +333,7 @@ final class Recorder {
             if Task.isCancelled { break }
         }
         let result = box.finishMeasuring()
-        if drivesSequencer { await RytmMIDIService.shared.sendBytes([0xFC], to: midiOutput) }
+        if drivesSequencer { await sequencer?(false) }
         return Task.isCancelled ? nil : result
     }
 

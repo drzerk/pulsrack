@@ -192,6 +192,10 @@ final class SetlistDocument {
 /// One song of a set. It keeps its own copy of the Kit and Pattern, so later edits elsewhere cannot break a show.
 struct SetEntry: Codable, Identifiable, Equatable {
     var id = UUID()
+    /// What the Analog Four plays and sounds like, and how long the part lasts. Optional: sets saved before have none.
+    var a4Kit: A4Kit?
+    var a4Pattern: A4Pattern?
+    var bars: Int?
     var title: String
     var note: String = ""
     var kit: RytmKit
@@ -316,14 +320,18 @@ final class AppModel {
 
     // Analog Rytm Live Buffers
     var liveKit: RytmKit = RytmKit(name: "Init Kit")
-    var livePattern: RytmPattern = GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Pattern A01"), seed: 1)
+    var livePattern: RytmPattern = GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Pattern A01"), seed: 1) {
+        didSet { if oldValue.bpm != livePattern.bpm { transportChanged() } }
+    }
     var liveBank: RytmSnapshotBank = RytmSnapshotBank(name: "Session Snapshots")
     var patternSnapshots: [RytmPattern?] = Array(repeating: nil, count: 12)
     var morphPosition: Double = 0.0
 
     // Analog Four Live Buffers
     var liveA4Kit: A4Kit = A4Generator.applyFlavor(.dubChord, to: A4Kit(name: "A4 Dub Chords"), root: .f, seed: 21)
-    var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0)
+    var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0) {
+        didSet { if playsFour, oldValue != liveA4Pattern { transportChanged() } }
+    }
     var selectedA4TrackNumber: Int = 1 // 1..6
     var selectedA4Flavor: A4Flavor = .dubChord
     var a4Section: A4Section = .osc1
@@ -422,13 +430,50 @@ final class AppModel {
     // MIDI & Status
     var midiProfile: RytmMIDIProfile = RytmMIDIProfile() {
         didSet {
+            if oldValue.selectedOutputID != midiProfile.selectedOutputID { transportChanged() }
             // What the Rytm sends by itself only arrives once its input is connected.
             guard oldValue.selectedInputID != midiProfile.selectedInputID, !Store.isOverridden else { return }
             let input = midiProfile.selectedInputID
             Task { await RytmMIDIService.shared.connectInput(uniqueID: input) }
         }
     }
-    var a4MIDIOutputID: Int32?
+    var a4MIDIOutputID: Int32? {
+        didSet { if oldValue != a4MIDIOutputID { transportChanged() } }
+    }
+    /// While on, only questions go to the devices. The MIDI service enforces it.
+    var midiReadOnly: Bool = AppModel.storedReadOnly {
+        didSet { if oldValue != midiReadOnly { readOnlyChanged() } }
+    }
+    /// Nil until the devices were searched for.
+    var discoveredDevices: [DiscoveredDevice]?
+    var isDiscovering = false
+
+    // Transport
+    @ObservationIgnored let transport = MIDITransport()
+    @ObservationIgnored var transportQueue: Task<Void, Never>?
+    @ObservationIgnored var clockWatch: Task<Void, Never>?
+    @ObservationIgnored var takeStartedPlayback = false
+    var transportState = MIDITransport.State()
+    var otherClockHeard = false
+    /// The pattern last asked for over program change; the devices do not report theirs.
+    var patternSlot: Int?
+    var clockMaster: Bool = AppModel.stored(AppModel.clockMasterKey, or: false) {
+        didSet { Self.remember(clockMaster, Self.clockMasterKey); transportChanged() }
+    }
+    var rytmProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.rytmProgramKey, or: 13)) {
+        didSet { Self.remember(Int(rytmProgramChannel), Self.rytmProgramKey) }
+    }
+    /// Pulsrack plays the Four's notes along with its clock.
+    var playsFour: Bool = AppModel.stored(AppModel.playsFourKey, or: false) {
+        didSet { Self.remember(playsFour, Self.playsFourKey); transportChanged() }
+    }
+    /// The bar since Start, while Pulsrack counts, and the bar at which the shown set entry began.
+    var songBar: Int?
+    var entryBar = 0
+    @ObservationIgnored var barWatch: Task<Void, Never>?
+    var a4ProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.a4ProgramKey, or: 13)) {
+        didSet { Self.remember(Int(a4ProgramChannel), Self.a4ProgramKey) }
+    }
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
     var statusMessage: String = "Rytm + Analog Four Live-Studio bereit"
@@ -1190,6 +1235,10 @@ final class AppModel {
             await RytmMIDIService.shared.start { [weak self] sysex in
                 Task { @MainActor in self?.handleReceivedSysEx(sysex) }
             }
+            await RytmMIDIService.shared.setReadOnly(midiReadOnly)
+            recorder.sequencer = { [weak self] in await self?.driveSequencers(forTake: $0) }
+            AppDelegate.model = self
+            transportChanged()
             let outs = await RytmMIDIService.shared.availableOutputs()
             let ins = await RytmMIDIService.shared.availableInputs()
             self.midiOutputs = outs
@@ -1208,6 +1257,9 @@ final class AppModel {
             }
             // Also for an input the last session brought back.
             await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
+            if !Store.isOverridden, !MIDIPortPair.elektron(inputs: ins, outputs: outs).isEmpty {
+                discoverDevices()
+            }
         }
     }
 

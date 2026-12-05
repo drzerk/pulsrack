@@ -299,8 +299,16 @@ public actor RytmMIDIService {
     private var lastSentValues: [String: [UInt8]] = [:]
     private let incoming = IncomingSysEx()
     private var onSysExReceived: (@Sendable (Data) -> Void)?
+    /// "Nur Lesen": only questions leave the Mac. On until the app says otherwise.
+    public private(set) var isReadOnly = true
 
     public init() {}
+
+    public func setReadOnly(_ on: Bool) {
+        isReadOnly = on
+        // What was dropped while locked must not count as already sent.
+        lastSentValues = [:]
+    }
 
     public func start(onSysEx: (@Sendable (Data) -> Void)? = nil) {
         self.onSysExReceived = onSysEx
@@ -310,6 +318,7 @@ public actor RytmMIDIService {
         MIDIInputPortCreateWithProtocol(client, "PulsrackIn" as CFString, ._1_0, &inPort) { [weak self, incoming] eventListPtr, _ in
             // Assembled here, on CoreMIDI's thread, so the packets of a long dump stay in order.
             let words = Self.words(from: eventListPtr)
+            incoming.noteClock(words)
             incoming.forwardChannelMessages(words)
             for frame in incoming.feed(words) {
                 Task { await self?.deliver(frame) }
@@ -345,7 +354,7 @@ public actor RytmMIDIService {
     }
 
     public func sendBytes(_ bytes: [UInt8], dedupeKey: String? = nil, to destinationID: Int32?) {
-        guard !bytes.isEmpty, let destID = destinationID else { return }
+        guard !bytes.isEmpty, let destID = destinationID, MIDIWriteGate.allows(Data(bytes), readOnly: isReadOnly) else { return }
         if let key = dedupeKey, lastSentValues[key] == bytes { return }
         if let key = dedupeKey { lastSentValues[key] = bytes }
         start(onSysEx: onSysExReceived)
@@ -360,9 +369,48 @@ public actor RytmMIDIService {
         }
     }
 
+    /// A short message and when CoreMIDI shall send it.
+    public struct Timed: Sendable {
+        public var bytes: [UInt8]
+        public var hostTime: UInt64
+        public var destination: Int32
+
+        public init(bytes: [UInt8], hostTime: UInt64, destination: Int32) {
+            self.bytes = bytes
+            self.hostTime = hostTime
+            self.destination = destination
+        }
+    }
+
+    /// Hands clock, transport and note messages to CoreMIDI to be sent at their host times.
+    public func send(_ messages: [Timed]) {
+        guard !isReadOnly else { return }
+        start(onSysEx: onSysExReceived)
+        var endpoints: [Int32: MIDIEndpointRef] = [:]
+        for message in messages where (1 ... 3).contains(message.bytes.count) {
+            guard let endpoint = endpoints[message.destination] ?? Self.findEndpoint(uniqueID: message.destination, isDestination: true) else { continue }
+            endpoints[message.destination] = endpoint
+            var list = MIDIPacketList()
+            let packet = MIDIPacketListInit(&list)
+            _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, message.bytes.count, message.bytes)
+            MIDISend(outPort, endpoint, &list)
+        }
+    }
+
+    /// Takes back what is still waiting for its time. This sends nothing.
+    public func flush(_ destinationID: Int32) {
+        guard let endpoint = Self.findEndpoint(uniqueID: destinationID, isDestination: true) else { return }
+        MIDIFlushOutput(endpoint)
+    }
+
+    /// Whether the connected input sent a MIDI clock in the last `seconds`.
+    public func hearsClock(within seconds: TimeInterval = 1) -> Bool {
+        incoming.lastClock.map { ProcessInfo.processInfo.systemUptime - $0 < seconds } ?? false
+    }
+
     /// Sends a SysEx frame via heap-pinned `MIDISysexSendRequest` and awaits hardware drain + pacing.
     public func sendSysEx(_ data: Data, to destinationID: Int32?, pacingMs: Int = 40) async -> Bool {
-        guard !data.isEmpty, let destID = destinationID else { return false }
+        guard !data.isEmpty, let destID = destinationID, MIDIWriteGate.allows(data, readOnly: isReadOnly) else { return false }
         start(onSysEx: onSysExReceived)
         guard let endpoint = Self.findEndpoint(uniqueID: destID, isDestination: true) else { return false }
 
@@ -374,6 +422,31 @@ public actor RytmMIDIService {
             try? await Task.sleep(for: .milliseconds(pacingMs))
         }
         return ok
+    }
+
+    /// Sends a read request to a port and returns the first reply `accept` takes. Listens on a port of
+    /// its own, so the input the app is connected to stays as it is.
+    public func ask(_ request: Data, pair: MIDIPortPair, patience: Duration = .milliseconds(1500),
+                    accept: @escaping @Sendable (Data) -> Bool) async -> Data? {
+        guard MIDIWriteGate.isReadRequest(request) else { return nil }
+        start(onSysEx: onSysExReceived)
+        guard let source = Self.findEndpoint(uniqueID: pair.inputID, isDestination: false) else { return nil }
+        let (replies, continuation) = AsyncStream.makeStream(of: Data.self)
+        let incoming = IncomingSysEx()
+        var port: MIDIPortRef = 0
+        MIDIInputPortCreateWithProtocol(client, "PulsrackAsk" as CFString, ._1_0, &port) { eventListPtr, _ in
+            for frame in incoming.feed(Self.words(from: eventListPtr)) where accept(frame) { continuation.yield(frame) }
+        }
+        defer { MIDIPortDispose(port) }
+        guard MIDIPortConnectSource(port, source, nil) == noErr,
+              await sendSysEx(request, to: pair.outputID, pacingMs: 0) else { return nil }
+        let timeout = Task {
+            try? await Task.sleep(for: patience)
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        for await reply in replies { return reply }
+        return nil
     }
 
     private func deliver(_ frame: Data) {
@@ -422,6 +495,14 @@ public actor RytmMIDIService {
 private final class IncomingSysEx: Sendable {
     private let assembler = Mutex(SysExAssembler())
     func feed(_ words: [UInt32]) -> [Data] { assembler.withLock { $0.feed(words: words) } }
+
+    private let clock = Mutex<TimeInterval?>(nil)
+    var lastClock: TimeInterval? { clock.withLock { $0 } }
+    func noteClock(_ words: [UInt32]) {
+        guard SysExAssembler.hasClock(words: words) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        clock.withLock { $0 = now }
+    }
 
     private let listeners = Mutex<[String: @Sendable (TimeInterval, [UInt8]) -> Void]>([:])
     func listen(_ key: String, _ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) { listeners.withLock { $0[key] = handler } }

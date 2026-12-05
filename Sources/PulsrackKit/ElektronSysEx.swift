@@ -75,6 +75,12 @@ public enum ElektronSysEx {
         return Data(out)
     }
 
+    /// The device may update unrelated bytes; every byte we changed must come back as sent.
+    public static func changedBytesMatch(before: [UInt8], sent: [UInt8], received: [UInt8]) -> Bool {
+        guard before.count == sent.count, sent.count == received.count else { return false }
+        return sent.indices.allSatisfy { sent[$0] == before[$0] || received[$0] == sent[$0] }
+    }
+
     private static func checksum(_ body: ArraySlice<UInt8>) -> Int {
         body.reduce(0) { $0 + Int($1) } & 0x3FFF
     }
