@@ -383,10 +383,12 @@ enum SelfTest {
                   model.discoveredDevices?.count == 1 && model.discoveredDevices?.first?.isConfirmed == false && !model.isSysExBusy)
             check("The hardware profile is written beside the test store",
                   FileManager.default.fileExists(atPath: model.hardwareProfileURL.path) && model.hardwareProfileURL.path.contains("/tmp/"))
-            model.discoveredDevices = [DiscoveredDevice(portName: port.name, inputID: 7, outputID: 7,
-                                                        kind: .rytm, name: "Analog Rytm MKII", deviceID: 16, osVersion: "1.74")]
+            model.midiOutputs = [port]
             model.midiProfile.selectedOutputID = 7
             model.midiReadOnly = false
+            check("Unconfirmed Rytm port cannot receive a dump", !model.mayWriteRytmDump && model.statusMessage.contains("Geräte erkennen"))
+            model.discoveredDevices = [DiscoveredDevice(portName: port.name, inputID: 7, outputID: 7,
+                                                        kind: .rytm, name: "Analog Rytm MKII", deviceID: 16, osVersion: "1.74")]
             check("Unknown Rytm firmware cannot receive a dump", !model.mayWriteRytmDump && model.statusMessage.contains("1.74"))
             model.midiProfile.selectedOutputID = nil
             model.midiReadOnly = true

@@ -31,7 +31,7 @@ Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder 
 
 Analog Four MKII per USB, „Nur Lesen“ an, Overbridge Engine lief nebenher. `pulsrack midi discover` bekam Antwort: Name „Analog Four“, Gerätenummer 14, OS **1.55B** (aktuell laut Elektron: 1.56). Gerätenummer 14 passt zu Elektroids Liste. Gesendet wurden nur die zwei Lesefragen.
 
-Erkannte Rytm-Versionen außerhalb 1.50–1.72 dürfen gelesen, aber nicht mit Kits, Patterns oder Sounds beschrieben werden, bis ein Dump dieses OS geprüft ist. Nach jedem Dump-Schreiben liest Pulsrack den Arbeitsspeicher erneut und bestätigt nur die geänderten Bytes. Ohne Antwort bleibt der Status ausdrücklich ungeprüft; die Sicherung liegt unter „Backups“.
+Rytm-Anschlüsse mit erkennbarem Namen müssen vor einem Dump-Schreiben Modell und OS-Version beantwortet haben. Erkannte Versionen außerhalb 1.50–1.72 dürfen gelesen, aber nicht mit Kits, Patterns oder Sounds beschrieben werden, bis ein Dump dieses OS geprüft ist. Über DIN mit neutralem Anschlussnamen bleibt die Version unbekannt; dort prüft Pulsrack nur das Dump-Layout. Nach jedem Dump-Schreiben liest Pulsrack den Arbeitsspeicher erneut und bestätigt nur die geänderten Bytes. Ohne Antwort bleibt der Status ausdrücklich ungeprüft; die Sicherung liegt unter „Backups“.
 
 ## Erster Test an der Hardware
 

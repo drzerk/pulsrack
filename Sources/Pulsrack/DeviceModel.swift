@@ -21,9 +21,15 @@ extension AppModel {
     /// A named, confirmed Rytm with a newer OS may still be read; its dump layout is unverified for writes.
     var mayWriteRytmDump: Bool {
         guard mayWrite else { return false }
-        if let device = discoveredDevices?.first(where: {
+        let device = discoveredDevices?.first(where: {
             $0.kind == .rytm && $0.isConfirmed && $0.outputID == midiProfile.selectedOutputID
-        }), !FirmwareSupport.of(.rytm, version: device.osVersion).allowsDumpWrite {
+        })
+        if midiOutputs.contains(where: { $0.id == midiProfile.selectedOutputID && ElektronDeviceKind.guess(portName: $0.name) == .rytm }),
+           device?.osVersion == nil {
+            statusMessage = "Rytm zuerst mit „Geräte erkennen“ bestätigen. Nichts gesendet."
+            return false
+        }
+        if let device, !FirmwareSupport.of(.rytm, version: device.osVersion).allowsDumpWrite {
             statusMessage = "Rytm OS \(device.osVersion ?? "unbekannt") ist für Dump-Schreiben ungeprüft. Nichts gesendet."
             return false
         }
