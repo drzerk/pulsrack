@@ -760,6 +760,60 @@ enum AgentCommands {
             return ["status": model.statusMessage] as JSONObject
         },
 
+        AgentCommand(
+            name: "transport status",
+            summary: "Show tempo, whether Pulsrack is the clock master, whether it started the sequencers, and read-only mode.",
+            example: "pulsrack transport status --json",
+            readOnly: true
+        ) { _, model in
+            [
+                "bpm": model.livePattern.bpm,
+                "clockMaster": model.clockMaster,
+                "clockRunning": model.transportState.isClockRunning,
+                "playing": model.transportState.isPlaying,
+                "pattern": model.patternSlot.map(ProjectSlotItem.slotCode(for:)) ?? "",
+                "otherClockHeard": model.otherClockHeard,
+                "readOnly": model.midiReadOnly,
+                "status": model.statusMessage,
+            ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "transport set",
+            summary: "Set the tempo, start, stop or continue the sequencers, or ask both devices for a pattern (A01..H16). Sends to hardware.",
+            params: [
+                .init(name: "bpm", kind: .integer, help: "tempo 30..300"),
+                .init(name: "action", help: "play, stop or continue"),
+                .init(name: "pattern", help: "slot A01..H16 to select by program change"),
+            ],
+            example: "pulsrack transport set --action play --json",
+            destructive: true
+        ) { args, model in
+            let action = args.string("action")?.lowercased()
+            let code = args.string("pattern")?.uppercased()
+            if let action, !["play", "stop", "continue"].contains(action) {
+                throw AgentError.usage("--action must be play, stop or continue")
+            }
+            let slot = code.flatMap(ProjectSlotItem.index(forCode:))
+            if let code, slot.map(ProjectSlotItem.slotCode(for:)) != code {
+                throw AgentError.usage("--pattern must be A01..H16, not \"\(code)\"")
+            }
+            let bpm = try args.optionalInt("bpm")
+            if let bpm, !(30...300).contains(bpm) { throw AgentError.usage("--bpm must be 30..300") }
+            if (action != nil || slot != nil) && model.midiReadOnly {
+                throw AgentError.usage("Pulsrack is in read-only mode (\"Nur Lesen\"). Only the user can turn it off, in the app. Nothing was sent.")
+            }
+            if let bpm { model.setTempo(Double(bpm)) }
+            if let slot { model.selectPattern(slot) }
+            switch action {
+            case "play": model.startSequencers()
+            case "stop": model.stopSequencers()
+            case "continue": model.resumeSequencers()
+            default: break
+            }
+            return ["status": model.statusMessage, "next": "pulsrack transport status --json"] as JSONObject
+        },
+
         // 12. Analog Four MKII Synth & Arpeggiator Tools
         AgentCommand(
             name: "a4 show",

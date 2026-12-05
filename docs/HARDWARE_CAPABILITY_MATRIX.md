@@ -12,9 +12,9 @@ Pulsrack: **ja** eingebaut, **teil**, **nein**.
 |---|---|---|---|---|
 | Noten spielen | Note | bed (RECEIVE NOTES) | ja | E1, E2 |
 | Parameter live | CC, NRPN | bed (RECEIVE CC/NRPN) | ja | E1 C, E2 D |
-| Clock empfangen | MIDI Clock | bed (CLOCK RECEIVE) | nein | E1, E2 |
-| Start, Stop, Continue, Song Position | Echtzeit-MIDI | bed (TRANSPORT RECEIVE) | teil (Start/Stop) | E1, E2 |
-| Pattern wählen | Program Change | bed (PRG CH RECEIVE) | nein | E1, E2 |
+| Clock empfangen | MIDI Clock | bed (CLOCK RECEIVE) | ja (Senden) | E1, E2 |
+| Start, Stop, Continue, Song Position | Echtzeit-MIDI | bed (TRANSPORT RECEIVE) | teil (ohne Song Position) | E1, E2 |
+| Pattern wählen | Program Change | bed (PRG CH RECEIVE) | ja | E1, E2 |
 | Kit, Sound, Pattern, Song, Global übertragen | SysEx Dump, am Gerät ausgelöst | dok, Format undokumentiert | siehe unten | E1, E2 |
 | Modell und OS-Version abfragen | SysEx | exp, nur Lesen | ja | C2 |
 | Samples übertragen | Transfer | dok | nein | E1 |

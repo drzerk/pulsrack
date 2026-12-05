@@ -23,6 +23,18 @@ public struct SysExAssembler: Sendable {
         return out
     }
 
+    /// True if these words carry a MIDI clock.
+    public static func hasClock(words: [UInt32]) -> Bool {
+        var index = 0
+        while index < words.count {
+            let word = words[index]
+            let type = word >> 28
+            if type == 0x1, word >> 16 & 0xFF == 0xF8 { return true }
+            index += [0x0, 0x1, 0x2, 0x6, 0x7].contains(type) ? 1 : [0x3, 0x4, 0x8, 0x9, 0xA].contains(type) ? 2 : [0xB, 0xC].contains(type) ? 3 : 4
+        }
+        return false
+    }
+
     /// The messages completed by these words. Words must arrive in order.
     public mutating func feed(words: [UInt32]) -> [Data] {
         var out: [Data] = []

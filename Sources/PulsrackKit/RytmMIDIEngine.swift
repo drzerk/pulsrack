@@ -318,6 +318,7 @@ public actor RytmMIDIService {
         MIDIInputPortCreateWithProtocol(client, "PulsrackIn" as CFString, ._1_0, &inPort) { [weak self, incoming] eventListPtr, _ in
             // Assembled here, on CoreMIDI's thread, so the packets of a long dump stay in order.
             let words = Self.words(from: eventListPtr)
+            incoming.noteClock(words)
             incoming.forwardChannelMessages(words)
             for frame in incoming.feed(words) {
                 Task { await self?.deliver(frame) }
@@ -366,6 +367,33 @@ public actor RytmMIDIService {
             _ = MIDIPacketListAdd(listPtr, 256, pkt, 0, bytes.count, bytes)
             MIDISend(outPort, endpoint, listPtr)
         }
+    }
+
+    /// Hands single-byte messages to CoreMIDI to be sent at their host times.
+    public func send(_ messages: [(byte: UInt8, hostTime: UInt64)], to destinationIDs: [Int32]) {
+        guard !isReadOnly else { return }
+        start(onSysEx: onSysExReceived)
+        for destinationID in destinationIDs {
+            guard let endpoint = Self.findEndpoint(uniqueID: destinationID, isDestination: true) else { continue }
+            for message in messages {
+                var list = MIDIPacketList()
+                let packet = MIDIPacketListInit(&list)
+                var byte = message.byte
+                _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, 1, &byte)
+                MIDISend(outPort, endpoint, &list)
+            }
+        }
+    }
+
+    /// Takes back what is still waiting for its time. This sends nothing.
+    public func flush(_ destinationID: Int32) {
+        guard let endpoint = Self.findEndpoint(uniqueID: destinationID, isDestination: true) else { return }
+        MIDIFlushOutput(endpoint)
+    }
+
+    /// Whether the connected input sent a MIDI clock in the last `seconds`.
+    public func hearsClock(within seconds: TimeInterval = 1) -> Bool {
+        incoming.lastClock.map { ProcessInfo.processInfo.systemUptime - $0 < seconds } ?? false
     }
 
     /// Sends a SysEx frame via heap-pinned `MIDISysexSendRequest` and awaits hardware drain + pacing.
@@ -455,6 +483,14 @@ public actor RytmMIDIService {
 private final class IncomingSysEx: Sendable {
     private let assembler = Mutex(SysExAssembler())
     func feed(_ words: [UInt32]) -> [Data] { assembler.withLock { $0.feed(words: words) } }
+
+    private let clock = Mutex<TimeInterval?>(nil)
+    var lastClock: TimeInterval? { clock.withLock { $0 } }
+    func noteClock(_ words: [UInt32]) {
+        guard SysExAssembler.hasClock(words: words) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        clock.withLock { $0 = now }
+    }
 
     private let listeners = Mutex<[String: @Sendable (TimeInterval, [UInt8]) -> Void]>([:])
     func listen(_ key: String, _ handler: (@Sendable (TimeInterval, [UInt8]) -> Void)?) { listeners.withLock { $0[key] = handler } }

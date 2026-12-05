@@ -30,6 +30,14 @@ enum Snapshot {
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? await Task.sleep(for: .seconds(1.5))
+            // APP_SNAPSHOT_WIDTH checks the window at another width, such as its smallest.
+            if let width = env["APP_SNAPSHOT_WIDTH"].flatMap(Double.init),
+               let window = NSApp.windows.first(where: { $0.isVisible && !$0.isSheet }) {
+                var frame = window.frame
+                frame.size.width = width
+                window.setFrame(frame, display: true)
+                try? await Task.sleep(for: .seconds(0.8))
+            }
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {

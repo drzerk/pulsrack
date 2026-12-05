@@ -48,7 +48,7 @@ struct AutoMixView: View {
                 }
                 .frame(height: 120)
             }
-            Toggle("Rytm beim Messen starten und stoppen", isOn: $recorder.drivesSequencer)
+            Toggle("Geräte beim Messen starten und stoppen", isOn: $recorder.drivesSequencer)
             HStack {
                 if measuring == nil {
                     Button("20 Sekunden messen") { measure() }

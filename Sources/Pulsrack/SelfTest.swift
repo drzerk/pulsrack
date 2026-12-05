@@ -1,3 +1,5 @@
+import Synchronization
+import CoreMIDI
 import AppKit
 import Foundation
 import SwiftData
@@ -382,12 +384,52 @@ enum SelfTest {
             check("The hardware profile is written beside the test store",
                   FileManager.default.fileExists(atPath: model.hardwareProfileURL.path) && model.hardwareProfileURL.path.contains("/tmp/"))
 
+            // Transport while locked.
+            model.statusMessage = ""
+            model.startSequencers()
+            check("Read-only refuses Start", model.statusMessage == AppModel.readOnlyRefusal)
+            model.statusMessage = ""
+            model.selectPattern(2)
+            check("Read-only refuses a pattern change", model.patternSlot == nil && model.statusMessage == AppModel.readOnlyRefusal)
+            model.clockMaster = true
+            await model.transportQueue?.value
+            check("No clock runs while locked", !model.transportState.isClockRunning)
+            model.clockMaster = false
+            model.setTempo(400)
+            check("Tempo stays in range for both patterns", model.livePattern.bpm == 300 && model.liveA4Pattern.bpm == 300)
+            model.setTempo(136)
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {
                 model.importColliderArchive(from: archiveURL)
                 check("Collider.imazingapp imports all 18 Kits into library", kits().count >= 18)
             }
+
+            // The transport against a destination of the test's own, and quitting while the clock runs.
+            // The Rytm output is cleared first, so nothing can reach a connected instrument.
+            let sink = TestSink()
+            model.midiProfile.selectedOutputID = nil
+            model.a4MIDIOutputID = sink.id
+            model.midiReadOnly = false
+            model.clockMaster = true
+            model.startSequencers()
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(300))
+            check("Start and clock reach the destination", sink.count(0xFA) == 1 && sink.count(0xF8) > 5)
+            model.selectPattern(2)
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(100))
+            check("A pattern change goes out", sink.count(0xCD) == 1)
+            model.midiReadOnly = true
+            await model.transportQueue?.value
+            try? await Task.sleep(for: .milliseconds(300))
+            let clocks = sink.count(0xF8)
+            try? await Task.sleep(for: .milliseconds(200))
+            check("Locking stops the sequencers and ends the clock", sink.count(0xFC) == 1 && sink.count(0xF8) == clocks && !model.transportState.isPlaying)
+            model.midiReadOnly = false
+            await model.transportQueue?.value
+            check("The clock comes back after unlocking, without a Start", model.transportState.isClockRunning && !model.transportState.isPlaying)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -405,4 +447,33 @@ enum SelfTest {
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }
+}
+
+/// A MIDI destination of the self-test's own, standing where an instrument would.
+nonisolated final class TestSink: Sendable {
+    private final class Store: Sendable {
+        let bytes = Mutex<[UInt8]>([])
+    }
+
+    private let store = Store()
+    let id: Int32
+
+    init() {
+        var client: MIDIClientRef = 0
+        MIDIClientCreateWithBlock("PulsrackSelfTest" as CFString, &client, nil)
+        var endpoint: MIDIEndpointRef = 0
+        let store = store
+        MIDIDestinationCreateWithProtocol(client, "Pulsrack Self-Test" as CFString, ._1_0, &endpoint) { list, _ in
+            for packet in list.unsafeSequence() {
+                for word in packet.words() where word >> 28 == 1 || word >> 28 == 2 {
+                    store.bytes.withLock { $0.append(UInt8(word >> 16 & 0xFF)) }
+                }
+            }
+        }
+        var uid: Int32 = 0
+        MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID, &uid)
+        id = uid
+    }
+
+    func count(_ status: UInt8) -> Int { store.bytes.withLock { $0.filter { $0 == status }.count } }
 }

@@ -316,7 +316,9 @@ final class AppModel {
 
     // Analog Rytm Live Buffers
     var liveKit: RytmKit = RytmKit(name: "Init Kit")
-    var livePattern: RytmPattern = GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Pattern A01"), seed: 1)
+    var livePattern: RytmPattern = GeneratorEngine.applyGroove(.techno, to: RytmPattern(name: "Pattern A01"), seed: 1) {
+        didSet { if oldValue.bpm != livePattern.bpm { transportChanged() } }
+    }
     var liveBank: RytmSnapshotBank = RytmSnapshotBank(name: "Session Snapshots")
     var patternSnapshots: [RytmPattern?] = Array(repeating: nil, count: 12)
     var morphPosition: Double = 0.0
@@ -422,13 +424,16 @@ final class AppModel {
     // MIDI & Status
     var midiProfile: RytmMIDIProfile = RytmMIDIProfile() {
         didSet {
+            if oldValue.selectedOutputID != midiProfile.selectedOutputID { transportChanged() }
             // What the Rytm sends by itself only arrives once its input is connected.
             guard oldValue.selectedInputID != midiProfile.selectedInputID, !Store.isOverridden else { return }
             let input = midiProfile.selectedInputID
             Task { await RytmMIDIService.shared.connectInput(uniqueID: input) }
         }
     }
-    var a4MIDIOutputID: Int32?
+    var a4MIDIOutputID: Int32? {
+        didSet { if oldValue != a4MIDIOutputID { transportChanged() } }
+    }
     /// While on, only questions go to the devices. The MIDI service enforces it.
     var midiReadOnly: Bool = AppModel.storedReadOnly {
         didSet { if oldValue != midiReadOnly { readOnlyChanged() } }
@@ -436,6 +441,25 @@ final class AppModel {
     /// Nil until the devices were searched for.
     var discoveredDevices: [DiscoveredDevice]?
     var isDiscovering = false
+
+    // Transport
+    @ObservationIgnored let transport = MIDITransport()
+    @ObservationIgnored var transportQueue: Task<Void, Never>?
+    @ObservationIgnored var clockWatch: Task<Void, Never>?
+    @ObservationIgnored var takeStartedPlayback = false
+    var transportState = MIDITransport.State()
+    var otherClockHeard = false
+    /// The pattern last asked for over program change; the devices do not report theirs.
+    var patternSlot: Int?
+    var clockMaster: Bool = AppModel.stored(AppModel.clockMasterKey, or: false) {
+        didSet { Self.remember(clockMaster, Self.clockMasterKey); transportChanged() }
+    }
+    var rytmProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.rytmProgramKey, or: 13)) {
+        didSet { Self.remember(Int(rytmProgramChannel), Self.rytmProgramKey) }
+    }
+    var a4ProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.a4ProgramKey, or: 13)) {
+        didSet { Self.remember(Int(a4ProgramChannel), Self.a4ProgramKey) }
+    }
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
     var statusMessage: String = "Rytm + Analog Four Live-Studio bereit"
@@ -1198,6 +1222,9 @@ final class AppModel {
                 Task { @MainActor in self?.handleReceivedSysEx(sysex) }
             }
             await RytmMIDIService.shared.setReadOnly(midiReadOnly)
+            recorder.sequencer = { [weak self] in await self?.driveSequencers(forTake: $0) }
+            AppDelegate.model = self
+            transportChanged()
             let outs = await RytmMIDIService.shared.availableOutputs()
             let ins = await RytmMIDIService.shared.availableInputs()
             self.midiOutputs = outs

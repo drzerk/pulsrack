@@ -38,6 +38,8 @@ Or in `claude_desktop_config.json` / `mcp_config.json`:
 - Pulsrack starts in read-only mode ("Nur Lesen"): nothing but read requests reaches a device. Only the user can turn it off, in the app. Do not work around it.
 - `pulsrack midi discover`, then `pulsrack midi status --json`, shows which Elektron devices answered and their OS version.
 
+- `pulsrack transport status --json` reads; `pulsrack transport set` (tempo, play/stop/continue, `--pattern A01..H16`) moves real hardware, so run it only when the user asks.
+
 ## Main Commands
 
 | Command | Does |

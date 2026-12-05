@@ -111,6 +111,7 @@ struct PulsrackApp: App {
             }
 
             DeviceCommands(model: model)
+            TransportCommands(model: model)
 
             CommandMenu("Studio") {
                 ForEach(SidebarItem.allCases) { item in
@@ -161,6 +162,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    static weak var model: AppModel?
+
+    /// A running clock or sequencer is stopped first; then the app quits. Cancelling and quitting again
+    /// keeps the main queue free while Stop goes out.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let model = Self.model, model.transportState.isPlaying || model.transportState.isClockRunning else { return .terminateNow }
+        model.onTransport { model in
+            await model.transport.halt()
+            model.transportState = await model.transport.state
+            sender.terminate(nil)
+        }
+        return .terminateCancel
+    }
 
     /// Saves what must survive the quit.
     static var onQuit: (() -> Void)?

@@ -26,6 +26,8 @@ struct TopBar: View {
             .fixedSize()
             .help(model.midiReadOnly ? "Pulsrack ändert nichts an den Geräten (⌥⌘W)" : "Pulsrack darf an die Geräte senden (⌥⌘W)")
 
+            TransportControls()
+
             ControlGroup {
                 Button("Kit holen") { model.requestKitFromRytmWorkbuffer() }
                     .help("Das Kit im Arbeitsspeicher des Rytm lesen (⇧⌘G)")

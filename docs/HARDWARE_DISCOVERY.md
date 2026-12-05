@@ -31,4 +31,5 @@ Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder 
 2. „Nur Lesen“ angeschaltet lassen.
 3. Geräte erkennen. Erwartet: zwei bestätigte Einträge mit OS-Version.
 4. Beim Rytm „Anschlüsse übernehmen“, dann „Kit holen“.
-5. Ergebnis hier mit Datum eintragen.
+5. Takt: wie in `MIDI_PROTOCOL.md` einstellen, „Nur Lesen“ aus, „Pulsrack gibt den Takt“ an, Start, Stopp, dann Pattern A02 wählen. Vorher das Projekt am Gerät speichern und die Lautstärke niedrig stellen.
+6. Ergebnis hier mit Datum eintragen.

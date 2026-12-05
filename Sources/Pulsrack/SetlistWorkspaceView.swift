@@ -236,6 +236,10 @@ struct PerformView: View {
                 Button { model.stepSetlist(-1) } label: { Label("Zurück", systemImage: "chevron.left").frame(width: 120) }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled(index == 0)
+                Button { model.togglePlayback() } label: {
+                    Label(model.transportState.isPlaying ? "Stopp" : "Start", systemImage: model.transportState.isPlaying ? "stop.fill" : "play.fill")
+                        .frame(width: 120)
+                }
                 Button { model.pushKitToRytmWorkbuffer() } label: { Text("Kit senden").frame(width: 120) }
                     .disabled(model.isSysExBusy)
                 Button { model.pushPatternToRytmWorkbuffer() } label: { Text("Pattern senden").frame(width: 120) }

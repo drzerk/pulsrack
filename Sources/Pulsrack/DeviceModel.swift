@@ -21,7 +21,12 @@ extension AppModel {
     func readOnlyChanged() {
         let on = midiReadOnly
         if !Store.isOverridden { UserDefaults.standard.set(on, forKey: Self.readOnlyKey) }
-        Task { await RytmMIDIService.shared.setReadOnly(on) }
+        onTransport { model in
+            // Stop and end the clock while that may still be sent.
+            if model.midiReadOnly { await model.transport.halt() }
+            await RytmMIDIService.shared.setReadOnly(model.midiReadOnly)
+            await model.applyTransport()
+        }
         statusMessage = on
             ? "„Nur Lesen“ an: Pulsrack fragt nur ab und ändert nichts an den Geräten."
             : "„Nur Lesen“ aus: Pulsrack darf an die Geräte senden."
