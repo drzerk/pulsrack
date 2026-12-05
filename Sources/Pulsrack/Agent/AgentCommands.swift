@@ -682,7 +682,30 @@ enum AgentCommands {
                 "selectedInputID": model.midiProfile.selectedInputID as Any,
                 "outputs": model.midiOutputs.map { ["id": Int($0.id), "name": $0.name, "overbridge": $0.isOverbridgePort] },
                 "inputs": model.midiInputs.map { ["id": Int($0.id), "name": $0.name] },
+                "readOnly": model.midiReadOnly,
+                "searching": model.isDiscovering,
+                "devices": (model.discoveredDevices ?? []).map { d in
+                    [
+                        "port": d.portName,
+                        "kind": d.kind.rawValue,
+                        "confirmed": d.isConfirmed,
+                        "name": d.name ?? "",
+                        "os": d.osVersion ?? "",
+                        "dumps": FirmwareSupport.of(d.kind, version: d.osVersion).text,
+                    ] as JSONObject
+                },
+                "searched": model.discoveredDevices != nil,
             ] as JSONObject
+        },
+
+        AgentCommand(
+            name: "midi discover",
+            summary: "Ask the Elektron ports for model and OS version (read requests only). Read the result with `midi status`.",
+            example: "pulsrack midi discover --json",
+            readOnly: true
+        ) { _, model in
+            model.discoverDevices()
+            return ["started": true, "next": "pulsrack midi status --json"] as JSONObject
         },
 
         AgentCommand(
@@ -703,6 +726,10 @@ enum AgentCommands {
                     throw AgentError.notFound("no MIDI output matching \"\(outQuery)\". Run `pulsrack midi status --json`")
                 }
                 model.midiProfile.selectedOutputID = match.id
+            }
+            let writes = try args.optionalInt("trigger-track") != nil || (args.bool("push") == true && args.confirmed)
+            if writes && model.midiReadOnly {
+                throw AgentError.usage("Pulsrack is in read-only mode (\"Nur Lesen\"). Only the user can turn it off, in the app. Nothing was sent.")
             }
             if let trig = try args.optionalInt("trigger-track") {
                 guard (1...12).contains(trig) else { throw AgentError.usage("--trigger-track must be 1..12") }

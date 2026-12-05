@@ -110,6 +110,8 @@ struct PulsrackApp: App {
                 Button("Gezeigte Sounds exportieren (.syx)…") { FilePanels.exportSounds(from: model) }
             }
 
+            DeviceCommands(model: model)
+
             CommandMenu("Studio") {
                 ForEach(SidebarItem.allCases) { item in
                     Button(item.title) { model.sidebar = item }

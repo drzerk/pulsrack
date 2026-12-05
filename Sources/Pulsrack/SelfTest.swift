@@ -370,6 +370,18 @@ enum SelfTest {
             check("Pages cannot close the input the rack uses", model.recorder.isNeededByRack)
             model.recorder.isNeededByRack = false
 
+            // Read-only and the device search, against a stand-in device.
+            check("A test store starts in read-only mode", model.midiReadOnly)
+            model.statusMessage = ""
+            model.pushKitToRytmWorkbuffer()
+            check("Read-only refuses to send a Kit and says why", model.statusMessage == AppModel.readOnlyRefusal && !model.isSysExBusy)
+            let port = MIDIEndpointDescriptor(id: 7, name: "Elektron Analog Rytm MKII", isOverbridgePort: false)
+            await model.discover(inputs: [port], outputs: [port]) { _, _, _ in nil }
+            check("A silent port stays unconfirmed",
+                  model.discoveredDevices?.count == 1 && model.discoveredDevices?.first?.isConfirmed == false && !model.isSysExBusy)
+            check("The hardware profile is written beside the test store",
+                  FileManager.default.fileExists(atPath: model.hardwareProfileURL.path) && model.hardwareProfileURL.path.contains("/tmp/"))
+
             // Real Collider.imazingapp import verification
             let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
             if FileManager.default.isReadableFile(atPath: archiveURL.path) {

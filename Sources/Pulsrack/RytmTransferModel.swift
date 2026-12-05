@@ -52,7 +52,7 @@ extension AppModel {
 
     /// Reads first, keeps that answer as a backup file, then writes only what differs.
     private func send(_ object: ElektronSysEx.Object) {
-        guard canTransfer else { return }
+        guard mayWrite, canTransfer else { return }
         isSysExBusy = true
         statusMessage = "\(object.title) wird zuerst am Rytm gelesen…"
         keepVersions(reason: "Vor dem Senden")
@@ -131,6 +131,8 @@ extension AppModel {
 
     /// The answer to a request, or a dump sent from the device's own menu.
     func handleReceivedSysEx(_ data: Data) {
+        // Answers to the device search are read there.
+        guard !ElektronIdentity.belongs(data) else { return }
         guard let dump = ElektronSysEx.parse(data) else {
             statusMessage = "SysEx empfangen, das Pulsrack nicht lesen kann. Nichts geändert."
             return

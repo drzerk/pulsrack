@@ -429,6 +429,13 @@ final class AppModel {
         }
     }
     var a4MIDIOutputID: Int32?
+    /// While on, only questions go to the devices. The MIDI service enforces it.
+    var midiReadOnly: Bool = AppModel.storedReadOnly {
+        didSet { if oldValue != midiReadOnly { readOnlyChanged() } }
+    }
+    /// Nil until the devices were searched for.
+    var discoveredDevices: [DiscoveredDevice]?
+    var isDiscovering = false
     var midiOutputs: [MIDIEndpointDescriptor] = []
     var midiInputs: [MIDIEndpointDescriptor] = []
     var statusMessage: String = "Rytm + Analog Four Live-Studio bereit"
@@ -1190,6 +1197,7 @@ final class AppModel {
             await RytmMIDIService.shared.start { [weak self] sysex in
                 Task { @MainActor in self?.handleReceivedSysEx(sysex) }
             }
+            await RytmMIDIService.shared.setReadOnly(midiReadOnly)
             let outs = await RytmMIDIService.shared.availableOutputs()
             let ins = await RytmMIDIService.shared.availableInputs()
             self.midiOutputs = outs

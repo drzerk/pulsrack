@@ -144,7 +144,7 @@ extension AppModel {
 
     /// Plays the sound on a track's working memory, after saving the sound that was there.
     func sendSelectedSoundToRytm() {
-        guard let sound = selectedSound?.sound, canTransfer else { return }
+        guard let sound = selectedSound?.sound, mayWrite, canTransfer else { return }
         let track = selectedDrumTrack
         guard sound.fits(track.role) else {
             statusMessage = "\(sound.machine.name) läuft nicht auf Spur \(track.trackNumber) \(track.role.code). Nichts gesendet."

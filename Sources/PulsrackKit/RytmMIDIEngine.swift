@@ -299,8 +299,16 @@ public actor RytmMIDIService {
     private var lastSentValues: [String: [UInt8]] = [:]
     private let incoming = IncomingSysEx()
     private var onSysExReceived: (@Sendable (Data) -> Void)?
+    /// "Nur Lesen": only questions leave the Mac. On until the app says otherwise.
+    public private(set) var isReadOnly = true
 
     public init() {}
+
+    public func setReadOnly(_ on: Bool) {
+        isReadOnly = on
+        // What was dropped while locked must not count as already sent.
+        lastSentValues = [:]
+    }
 
     public func start(onSysEx: (@Sendable (Data) -> Void)? = nil) {
         self.onSysExReceived = onSysEx
@@ -345,7 +353,7 @@ public actor RytmMIDIService {
     }
 
     public func sendBytes(_ bytes: [UInt8], dedupeKey: String? = nil, to destinationID: Int32?) {
-        guard !bytes.isEmpty, let destID = destinationID else { return }
+        guard !bytes.isEmpty, let destID = destinationID, MIDIWriteGate.allows(Data(bytes), readOnly: isReadOnly) else { return }
         if let key = dedupeKey, lastSentValues[key] == bytes { return }
         if let key = dedupeKey { lastSentValues[key] = bytes }
         start(onSysEx: onSysExReceived)
@@ -362,7 +370,7 @@ public actor RytmMIDIService {
 
     /// Sends a SysEx frame via heap-pinned `MIDISysexSendRequest` and awaits hardware drain + pacing.
     public func sendSysEx(_ data: Data, to destinationID: Int32?, pacingMs: Int = 40) async -> Bool {
-        guard !data.isEmpty, let destID = destinationID else { return false }
+        guard !data.isEmpty, let destID = destinationID, MIDIWriteGate.allows(data, readOnly: isReadOnly) else { return false }
         start(onSysEx: onSysExReceived)
         guard let endpoint = Self.findEndpoint(uniqueID: destID, isDestination: true) else { return false }
 
@@ -374,6 +382,31 @@ public actor RytmMIDIService {
             try? await Task.sleep(for: .milliseconds(pacingMs))
         }
         return ok
+    }
+
+    /// Sends a read request to a port and returns the first reply `accept` takes. Listens on a port of
+    /// its own, so the input the app is connected to stays as it is.
+    public func ask(_ request: Data, pair: MIDIPortPair, patience: Duration = .milliseconds(1500),
+                    accept: @escaping @Sendable (Data) -> Bool) async -> Data? {
+        guard MIDIWriteGate.isReadRequest(request) else { return nil }
+        start(onSysEx: onSysExReceived)
+        guard let source = Self.findEndpoint(uniqueID: pair.inputID, isDestination: false) else { return nil }
+        let (replies, continuation) = AsyncStream.makeStream(of: Data.self)
+        let incoming = IncomingSysEx()
+        var port: MIDIPortRef = 0
+        MIDIInputPortCreateWithProtocol(client, "PulsrackAsk" as CFString, ._1_0, &port) { eventListPtr, _ in
+            for frame in incoming.feed(Self.words(from: eventListPtr)) where accept(frame) { continuation.yield(frame) }
+        }
+        defer { MIDIPortDispose(port) }
+        guard MIDIPortConnectSource(port, source, nil) == noErr,
+              await sendSysEx(request, to: pair.outputID, pacingMs: 0) else { return nil }
+        let timeout = Task {
+            try? await Task.sleep(for: patience)
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        for await reply in replies { return reply }
+        return nil
     }
 
     private func deliver(_ frame: Data) {
