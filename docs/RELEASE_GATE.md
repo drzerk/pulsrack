@@ -4,7 +4,7 @@ Stand: 2026-12-05. Die App ist eine private Beta. Jede Zeile braucht ein protoko
 
 ## Geräte und Daten
 
-- [ ] Rytm MKI und MKII: Modell und OS erkennen, Kit/Pattern/Sound lesen, schreiben, erneut lesen; vorherige Dumps aus „Backups“ wiederherstellen. Mindestens OS 1.72 und das aktuelle OS 1.74 prüfen. Auf unbekanntem Format bleibt Schreiben gesperrt.
+- [ ] Rytm MKI und MKII: Modell und OS erkennen, Kit/Pattern/Sound lesen, schreiben, erneut lesen; vorherige Dumps aus „Backups“ wiederherstellen. Mindestens OS 1.72 und das aktuelle OS 1.74 prüfen. Bei erkanntem, ungeprüftem OS bleibt Schreiben gesperrt.
 - [ ] Four MKII: Noten, Transport, Program Change und Sound-CCs am Gerät abhören und prüfen. Das Senden von Four-Sounds hat derzeit keine Lesebestätigung und wird deshalb nur als MIDI-Übergabe gemeldet.
 - [ ] USB-MIDI und DIN-MIDI, jeweils mit und ohne Overbridge, testen. Geräte während Lesen, Schreiben und Spielen trennen und wieder verbinden. Eine fehlende Antwort darf nie als Erfolg erscheinen.
 - [ ] Datenmigration einer echten älteren Sitzung, Import des Collider-Archivs und Wiederherstellung aus Sicherungen auf einer Kopie der Nutzerdaten prüfen.
