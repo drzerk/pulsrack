@@ -146,3 +146,29 @@ private final class Sink: Sendable {
         #expect(await transport.state == .init())
     }
 }
+
+extension TransportOverCoreMIDI {
+    @Test func theFourPlaysAlongAndFallsSilentOnStop() async throws {
+        let device = VirtualDevice()
+        let service = RytmMIDIService()
+        await service.setReadOnly(false)
+        let transport = MIDITransport(service: service)
+        await transport.setDestinations([device.id])
+        await transport.setTempo(136)
+        let part = LiveShow.parts()[4]
+        await transport.setFour(LiveShow.fourPattern(for: part, root: .f, scale: .minor, base: RytmPattern(name: "x")), output: device.id)
+        await transport.setClock(true)
+        await transport.play()
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(await transport.bar() == 0)
+        await transport.stop()
+        try await Task.sleep(for: .milliseconds(200))
+        let afterStop = device.bytes.count { $0 & 0xF0 == 0x90 }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(afterStop > 0)
+        #expect(device.bytes.count { $0 & 0xF0 == 0x90 } == afterStop)
+        let lastOn = try #require(device.bytes.lastIndex { $0 & 0xF0 == 0x90 })
+        #expect(device.bytes.suffix(from: lastOn).contains { $0 & 0xF0 == 0x80 })
+        await transport.halt()
+    }
+}

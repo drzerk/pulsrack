@@ -235,11 +235,18 @@ enum AgentCommands {
             summary: "Create a new setlist that takes the current Kit and Pattern through a whole live arc. Existing sets stay.",
             params: [
                 .init(name: "title", help: "name of the setlist"),
-                .init(name: "arc", help: "classic (one arc, 7 parts, default) or waves (a long set in rising waves, 25 parts with bar lengths)"),
+                .init(name: "arc", help: "classic (one arc, 7 parts, default), waves (25 parts, drums) or show (eight phases for Rytm and Four with bar lengths)"),
+                .init(name: "minutes", kind: .integer, help: "length of a show, 40..180 (default 80)"),
             ],
             example: "pulsrack set build --title \"Warehouse\" --arc waves --json"
         ) { args, model in
             let wanted = args.string("arc") ?? "classic"
+            if wanted.lowercased() == "show" {
+                let minutes = try args.int("minutes", default: 80)
+                guard (40...180).contains(minutes) else { throw AgentError.usage("--minutes must be 40..180") }
+                guard model.buildShowFromCurrent(title: args.string("title"), minutes: Double(minutes)) != nil else { throw AgentError.invalid(model.statusMessage) }
+                return setJSON(model)
+            }
             guard let arc = LiveArcKind(rawValue: wanted.lowercased()) else { throw AgentError.usage("--arc must be classic or waves, not \"\(wanted)\"") }
             guard model.buildSetFromCurrent(title: args.string("title"), arc: arc) != nil else { throw AgentError.invalid(model.statusMessage) }
             return setJSON(model)
@@ -1062,7 +1069,8 @@ private func setJSON(_ model: AppModel) -> JSONObject {
         "title": model.activeSetlist?.title ?? "",
         "entries": entries.map { entry in
             ["title": entry.title, "note": entry.note, "bpm": Int(entry.pattern.bpm.rounded()), "kit": entry.kit.name,
-             "tracks": LiveArc.playing(entry.pattern).sorted()] as JSONObject
+             "tracks": LiveArc.playing(entry.pattern).sorted(), "bars": entry.bars ?? 0,
+             "fourVoices": entry.a4Pattern.map { LiveShow.playingVoices($0).sorted() } ?? []] as JSONObject
         },
         "review": model.setReview,
     ]

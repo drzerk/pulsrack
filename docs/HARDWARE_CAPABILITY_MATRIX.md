@@ -47,6 +47,7 @@ Pulsrack: **ja** eingebaut, **teil**, **nein**.
 | Synth-, FX-, CV-Track-Parameter | CC, NRPN | bed | teil (Synth und FX) | E2 D |
 | Performance-Parameter A–J | CC 3, 4, 8, 9, 11, 64–68 | bed | offen | E2 D |
 | Mute, Pegel | CC 94, 95 | bed | teil | E2 D |
+| Sequenz von Pulsrack spielen lassen | Note im Takt | bed (RECEIVE NOTES) | ja, mit eigener Clock | E2 |
 | Arpeggiator, Parameter Locks, Sound Locks am Sequencer | lokal; im Pattern-Dump offen | offen | nur in der App | E2 |
 | Sounds per SysEx | Dump | exp | nein (Import von Bibliotheken offen) | C3 |
 | Kits und Patterns per SysEx | Dump | offen | nein | C4 |

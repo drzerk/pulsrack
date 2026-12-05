@@ -60,6 +60,17 @@ enum Snapshot {
                     capture(to: "\(dir)/stage-\(mode).png")
                     model.isPerforming = false
                 }
+                if only?.contains("show") ?? false {
+                    if model.activeSetlist?.entries.first?.a4Pattern == nil { model.buildShowFromCurrent() }
+                    model.sidebar = .setlist
+                    if let entries = model.activeSetlist?.entries { model.loadSetEntry(entries[8].id) }
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/show-\(mode).png")
+                    model.startPerforming()
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/showstage-\(mode).png")
+                    model.isPerforming = false
+                }
                 if only?.contains("automix") ?? true {
                     model.sidebar = .mixer
                     model.showAutoMix = true

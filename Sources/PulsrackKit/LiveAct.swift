@@ -11,6 +11,15 @@ public struct LivePhase: Sendable, Equatable {
     public var note: String
     /// How long the part lasts, if the arc says.
     public var bars: Int? = nil
+
+    public init(name: String, energy: Int, tracks: Set<Int>, bpmOffset: Double, note: String, bars: Int? = nil) {
+        self.name = name
+        self.energy = energy
+        self.tracks = tracks
+        self.bpmOffset = bpmOffset
+        self.note = note
+        self.bars = bars
+    }
 }
 
 /// The shapes a set can be built in.
@@ -116,7 +125,8 @@ public enum LiveArc {
     }
 
     /// What in this order of entries would weaken a set. Empty if nothing stands out.
-    public static func review(_ entries: [(title: String, pattern: RytmPattern)]) -> [String] {
+    /// `four` says per entry what the Analog Four plays; a change there is a change too.
+    public static func review(_ entries: [(title: String, pattern: RytmPattern)], four: [A4Pattern?] = []) -> [String] {
         var out: [String] = []
         let sounding = entries.map { playing($0.pattern) }
         for (i, entry) in entries.enumerated() where sounding[i].isEmpty {
@@ -128,7 +138,8 @@ public enum LiveArc {
             if abs(jump) > 4 { out.append("\(name): Tempo springt um \(Int(abs(jump).rounded())) BPM.") }
             let isDrop = !before.contains(kick) && here.contains(kick)
             let added = here.subtracting(before).count
-            if !here.isEmpty && here == before && jump == 0 { out.append("\(name) klingt wie der Teil davor. Der Idee fehlen Spuren für diesen Schritt.") }
+            let fourMoves = four.indices.contains(i) && four[i]?.tracks != four[i - 1]?.tracks
+            if !here.isEmpty && here == before && jump == 0 && !fourMoves { out.append("\(name) klingt wie der Teil davor. Der Idee fehlen Spuren für diesen Schritt.") }
             if !isDrop && !before.isEmpty && added > 4 { out.append("\(name): \(added) neue Spuren auf einmal. Bring sie nacheinander.") }
             if !here.isEmpty && !before.isEmpty && !here.contains(kick) && !before.contains(kick) {
                 out.append("\(name): zweiter Teil in Folge ohne Kick. Der Floor verliert den Halt.")

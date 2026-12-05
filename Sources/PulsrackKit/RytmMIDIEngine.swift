@@ -369,19 +369,31 @@ public actor RytmMIDIService {
         }
     }
 
-    /// Hands single-byte messages to CoreMIDI to be sent at their host times.
-    public func send(_ messages: [(byte: UInt8, hostTime: UInt64)], to destinationIDs: [Int32]) {
+    /// A short message and when CoreMIDI shall send it.
+    public struct Timed: Sendable {
+        public var bytes: [UInt8]
+        public var hostTime: UInt64
+        public var destination: Int32
+
+        public init(bytes: [UInt8], hostTime: UInt64, destination: Int32) {
+            self.bytes = bytes
+            self.hostTime = hostTime
+            self.destination = destination
+        }
+    }
+
+    /// Hands clock, transport and note messages to CoreMIDI to be sent at their host times.
+    public func send(_ messages: [Timed]) {
         guard !isReadOnly else { return }
         start(onSysEx: onSysExReceived)
-        for destinationID in destinationIDs {
-            guard let endpoint = Self.findEndpoint(uniqueID: destinationID, isDestination: true) else { continue }
-            for message in messages {
-                var list = MIDIPacketList()
-                let packet = MIDIPacketListInit(&list)
-                var byte = message.byte
-                _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, 1, &byte)
-                MIDISend(outPort, endpoint, &list)
-            }
+        var endpoints: [Int32: MIDIEndpointRef] = [:]
+        for message in messages where (1 ... 3).contains(message.bytes.count) {
+            guard let endpoint = endpoints[message.destination] ?? Self.findEndpoint(uniqueID: message.destination, isDestination: true) else { continue }
+            endpoints[message.destination] = endpoint
+            var list = MIDIPacketList()
+            let packet = MIDIPacketListInit(&list)
+            _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, message.bytes.count, message.bytes)
+            MIDISend(outPort, endpoint, &list)
         }
     }
 

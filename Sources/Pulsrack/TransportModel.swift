@@ -6,6 +6,7 @@ extension AppModel {
     static let clockMasterKey = "transport.clockMaster"
     static let rytmProgramKey = "transport.rytmProgramChannel"
     static let a4ProgramKey = "transport.a4ProgramChannel"
+    static let playsFourKey = "transport.playsFour"
 
     static func stored<T>(_ key: String, or fallback: T) -> T {
         Store.isOverridden ? fallback : UserDefaults.standard.object(forKey: key) as? T ?? fallback
@@ -26,12 +27,14 @@ extension AppModel {
             await step(self)
             transportState = await transport.state
             watchForOtherClock()
+            watchBars()
         }
     }
 
     /// Brings destinations, tempo and clock in line with what is set now.
     func applyTransport() async {
         await transport.setDestinations(transportOutputs)
+        await transport.setFour(playsFour ? liveA4Pattern : nil, output: a4MIDIOutputID)
         await transport.setTempo(livePattern.bpm)
         await transport.setClock(clockMaster && !midiReadOnly)
     }
@@ -125,6 +128,55 @@ extension AppModel {
                 guard !Task.isCancelled else { return }
                 self?.otherClockHeard = heard
             }
+        }
+    }
+
+    private func watchBars() {
+        guard transportState.isPlaying, transportState.isClockRunning else {
+            barWatch?.cancel()
+            barWatch = nil
+            songBar = nil
+            entryBar = 0
+            return
+        }
+        guard barWatch == nil else { return }
+        barWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard let bar = await self?.transport.bar(), !Task.isCancelled else { continue }
+                if self?.songBar != bar { self?.songBar = bar }
+            }
+        }
+    }
+
+    /// Where the shown set entry stands, against its length.
+    func entryProgress(bars: Int?, at now: Date) -> String? {
+        guard let bars else { return nil }
+        if let songBar {
+            let done = max(0, songBar - entryBar)
+            return done < bars ? "Takt \(done + 1) von \(bars) · Wechsel in \(bars - done)" : "Wechsel fällig: \(done - bars) Takte drüber"
+        }
+        let length = Int((Double(bars) * 240 / MIDITempo.clamp(livePattern.bpm)).rounded())
+        let done = max(0, Int(now.timeIntervalSince(entryShownAt)))
+        func clock(_ s: Int) -> String { "\(s / 60):\(String(format: "%02d", s % 60))" }
+        return "\(clock(done)) von \(clock(length)) seit dem Laden · \(bars) Takte"
+    }
+
+    /// Sets every value of the Four's four synth Tracks. What was there cannot be read back first.
+    func sendFourSounds() {
+        guard mayWrite else { return }
+        guard let output = a4MIDIOutputID else {
+            statusMessage = "Wähle den Four als MIDI-Ausgang (⌘,)."
+            return
+        }
+        let messages = (0 ..< 4).flatMap { A4Tools.allMessages(liveA4Kit, track: $0) }
+        statusMessage = "Four-Sounds werden gesendet…"
+        Task {
+            for bytes in messages {
+                await RytmMIDIService.shared.sendBytes(bytes, to: output)
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            statusMessage = "Four-Sounds gesendet. Das Kit am Four neu zu laden stellt den gespeicherten Stand wieder her."
         }
     }
 

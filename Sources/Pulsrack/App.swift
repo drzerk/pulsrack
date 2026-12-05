@@ -73,6 +73,10 @@ struct PulsrackApp: App {
                     if model.buildSetFromCurrent(arc: .waves) != nil { model.sidebar = .setlist }
                 }
                 .keyboardShortcut("b", modifiers: [.command, .option, .shift])
+                Button("Show für Rytm und Four bauen (80 Minuten)") {
+                    if model.buildShowFromCurrent() != nil { model.sidebar = .setlist }
+                }
+                .keyboardShortcut("n", modifiers: [.command, .option])
                 Button("Bühnenansicht") { model.startPerforming() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Version jetzt sichern") { model.keepVersions(reason: "Von Hand gesichert") }

@@ -192,6 +192,10 @@ final class SetlistDocument {
 /// One song of a set. It keeps its own copy of the Kit and Pattern, so later edits elsewhere cannot break a show.
 struct SetEntry: Codable, Identifiable, Equatable {
     var id = UUID()
+    /// What the Analog Four plays and sounds like, and how long the part lasts. Optional: sets saved before have none.
+    var a4Kit: A4Kit?
+    var a4Pattern: A4Pattern?
+    var bars: Int?
     var title: String
     var note: String = ""
     var kit: RytmKit
@@ -325,7 +329,9 @@ final class AppModel {
 
     // Analog Four Live Buffers
     var liveA4Kit: A4Kit = A4Generator.applyFlavor(.dubChord, to: A4Kit(name: "A4 Dub Chords"), root: .f, seed: 21)
-    var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0)
+    var liveA4Pattern: A4Pattern = A4Pattern(name: "A4 Pattern A01", bpm: 132.0) {
+        didSet { if playsFour, oldValue != liveA4Pattern { transportChanged() } }
+    }
     var selectedA4TrackNumber: Int = 1 // 1..6
     var selectedA4Flavor: A4Flavor = .dubChord
     var a4Section: A4Section = .osc1
@@ -457,6 +463,15 @@ final class AppModel {
     var rytmProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.rytmProgramKey, or: 13)) {
         didSet { Self.remember(Int(rytmProgramChannel), Self.rytmProgramKey) }
     }
+    /// Pulsrack plays the Four's notes along with its clock.
+    var playsFour: Bool = AppModel.stored(AppModel.playsFourKey, or: false) {
+        didSet { Self.remember(playsFour, Self.playsFourKey); transportChanged() }
+    }
+    /// The bar since Start, while Pulsrack counts, and the bar at which the shown set entry began.
+    var songBar: Int?
+    var entryBar = 0
+    var entryShownAt = Date.now
+    @ObservationIgnored var barWatch: Task<Void, Never>?
     var a4ProgramChannel: UInt8 = UInt8(AppModel.stored(AppModel.a4ProgramKey, or: 13)) {
         didSet { Self.remember(Int(a4ProgramChannel), Self.a4ProgramKey) }
     }

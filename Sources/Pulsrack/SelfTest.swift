@@ -431,6 +431,32 @@ enum SelfTest {
             await model.transportQueue?.value
             check("The clock comes back after unlocking, without a Start", model.transportState.isClockRunning && !model.transportState.isPlaying)
 
+            // The show for both instruments, the Four played along with the clock.
+            model.midiReadOnly = true
+            await model.transportQueue?.value
+            let show = model.buildShowFromCurrent()
+            let entries = show?.entries ?? []
+            check("A show builds with Four parts and lengths", entries.count > 20 && entries.allSatisfy { $0.a4Pattern != nil && ($0.bars ?? 0) > 0 })
+            if entries.count > 4 {
+                model.loadSetEntry(entries[4].id)
+                check("Loading a part shows its Four Pattern", model.liveA4Pattern.tracks == entries[4].a4Pattern?.tracks)
+                let notes = sink.count(0x90)
+                model.sendFourSounds()
+                check("Four sounds are refused while locked", model.statusMessage == AppModel.readOnlyRefusal)
+                model.midiReadOnly = false
+                model.playsFour = true
+                model.startSequencers()
+                await model.transportQueue?.value
+                try? await Task.sleep(for: .milliseconds(1200))
+                check("Pulsrack plays the Four along with the clock", sink.count(0x90) > notes && model.songBar != nil)
+                model.stopSequencers()
+                await model.transportQueue?.value
+                try? await Task.sleep(for: .milliseconds(200))
+                let after = sink.count(0x90)
+                try? await Task.sleep(for: .milliseconds(300))
+                check("Stop silences the Four", sink.count(0x90) == after && sink.count(0x80) > 0)
+            }
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }

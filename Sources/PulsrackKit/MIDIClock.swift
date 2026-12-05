@@ -67,6 +67,8 @@ public actor MIDITransport {
     public struct State: Sendable, Equatable {
         public var isClockRunning = false
         public var isPlaying = false
+        /// Pulsrack plays the Four's notes: it needs its own clock and a Pattern.
+        public var playsFour = false
         public init() {}
     }
 
@@ -76,6 +78,11 @@ public actor MIDITransport {
     private var loop: Task<Void, Never>?
     private var activity: NSObjectProtocol?
     private var bpm = 120.0
+    private var four: FourPlayer?
+    private var fourOutput: Int32?
+    /// Clocks handed out since Start, while the sequencers run.
+    private var songClock = 0
+    private var isCounting = false
     public private(set) var state = State()
 
     /// How far ahead clocks are handed to CoreMIDI, which then sends them on time.
@@ -96,6 +103,26 @@ public actor MIDITransport {
         }
         destinations = next
         if next.isEmpty { await halt() }
+    }
+
+    /// The Four's notes, to be played along with the clock. Nil leaves the Four to its own sequencer.
+    public func setFour(_ pattern: A4Pattern?, output: Int32?) async {
+        if output != fourOutput || pattern == nil {
+            await releaseFour()
+            four = nil
+        }
+        fourOutput = output
+        if let pattern, output != nil {
+            if four == nil { four = FourPlayer(pattern: pattern) } else { four?.change(to: pattern) }
+        }
+        state.playsFour = four != nil
+    }
+
+    /// The bar since Start, from 0. Nil unless Pulsrack's clock counts a running sequencer.
+    public func bar() -> Int? {
+        guard isCounting, state.isPlaying, let schedule else { return nil }
+        let ahead = Int((max(0, schedule.next - Self.now()) / MIDITempo.tickInterval(bpm: schedule.bpm)).rounded())
+        return max(0, songClock - ahead) / FourPlayer.clocksPerBar
     }
 
     public func setTempo(_ value: Double) {
@@ -127,6 +154,8 @@ public actor MIDITransport {
         await takeBackScheduled()
         await sendNow(.stop)
         state.isPlaying = false
+        isCounting = false
+        await releaseFour()
     }
 
     /// Stops what plays and ends the clock: before locking, and before the app quits.
@@ -156,8 +185,10 @@ public actor MIDITransport {
         loop?.cancel()
         loop = nil
         schedule = nil
+        isCounting = false
         state.isClockRunning = false
         for id in destinations { await service.flush(id) }
+        await releaseFour()
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
     }
@@ -169,6 +200,12 @@ public actor MIDITransport {
         schedule = ClockSchedule(bpm: bpm, from: Self.now() + 0.005)
     }
 
+    private func releaseFour() async {
+        guard let fourOutput, let offs = four?.release(), !offs.isEmpty else { return }
+        await service.flush(fourOutput)
+        for bytes in offs { await service.sendBytes(bytes, to: fourOutput) }
+    }
+
     private func sendNow(_ message: TransportMessage) async {
         for id in destinations { await service.sendBytes([message.rawValue], to: id) }
     }
@@ -176,8 +213,23 @@ public actor MIDITransport {
     private func pump() async {
         let now = Self.now()
         guard let events = schedule?.due(now: now, horizon: now + Self.lookAhead), !events.isEmpty else { return }
+        var messages: [RytmMIDIService.Timed] = []
+        for event in events {
+            let time = Self.hostTime(event.time)
+            messages += destinations.map { .init(bytes: [event.message.rawValue], hostTime: time, destination: $0) }
+            switch event.message {
+            case .start: songClock = 0; isCounting = true
+            case .resume: isCounting = true
+            case .clock where isCounting:
+                if let fourOutput {
+                    messages += (four?.messages(atClock: songClock) ?? []).map { .init(bytes: $0, hostTime: time, destination: fourOutput) }
+                }
+                songClock += 1
+            default: break
+            }
+        }
         // In one call, so that a Stop cannot slip between a waiting Start and its clocks.
-        await service.send(events.map { (byte: $0.message.rawValue, hostTime: Self.hostTime($0.time)) }, to: destinations)
+        await service.send(messages)
     }
 
     private static let secondsPerHostTick: Double = {

@@ -42,6 +42,15 @@ extension AppModel {
         selectedKitDocID = nil
         liveKit = entry.kit
         livePattern = entry.pattern
+        // Shown and, if Pulsrack plays the Four, played from the next bar. Sounds are only sent on request.
+        if let kit = entry.a4Kit { liveA4Kit = kit }
+        if let pattern = entry.a4Pattern {
+            liveA4Pattern = pattern
+            liveA4Pattern.bpm = entry.pattern.bpm
+        }
+        entryShownAt = .now
+        // Counted from the next full bar, where the Four's new notes begin.
+        entryBar = songBar.map { $0 + 1 } ?? 0
         statusMessage = "Set: \(entry.title)"
     }
 
@@ -81,6 +90,9 @@ struct SetlistWorkspaceView: View {
                     .frame(maxWidth: 280)
                     Button("Neue Setlist") { model.createSetlist() }
                     Menu("Live-Set bauen", systemImage: "wand.and.stars") {
+                        Button("Show: 80 Minuten, Rytm und Four") { model.buildShowFromCurrent() }
+                        Button("Show: 120 Minuten, Rytm und Four") { model.buildShowFromCurrent(minutes: 120) }
+                        Divider()
                         Button("Ein Bogen: 7 Teile") { model.buildSetFromCurrent() }
                         Button("Wellen: langes Set, 25 Teile") { model.buildSetFromCurrent(arc: .waves) }
                     }
@@ -104,7 +116,8 @@ struct SetlistWorkspaceView: View {
                     } description: {
                         Text("Baue Kit und Pattern und füge sie hier hinzu. Jeder Eintrag behält seine eigene Kopie.")
                     } actions: {
-                        Button("Live-Set aus aktuellem Pattern bauen") { model.buildSetFromCurrent() }.buttonStyle(.borderedProminent)
+                        Button("Show bauen: 80 Minuten, Rytm und Four") { model.buildShowFromCurrent() }.buttonStyle(.borderedProminent)
+                        Button("Live-Set aus aktuellem Pattern bauen") { model.buildSetFromCurrent() }
                         Button("Wellen-Set bauen") { model.buildSetFromCurrent(arc: .waves) }
                         Button("Aktuelles Kit und Pattern hinzufügen") { model.addCurrentToSetlist() }
                     }
@@ -160,7 +173,7 @@ struct SetlistWorkspaceView: View {
                 }
                 if entries.count > 1 {
                     Section("Dramaturgie") {
-                        let hints = LiveArc.review(entries.map { ($0.title, $0.pattern) })
+                        let hints = AppModel.review(entries)
                         if hints.isEmpty {
                             Label("Der Bogen passt", systemImage: "checkmark.circle")
                         } else {
@@ -172,6 +185,18 @@ struct SetlistWorkspaceView: View {
                     Section("Eintrag") {
                         TextField("Titel", text: binding(entry.id, \.title))
                         TextField("Bühnennotizen", text: binding(entry.id, \.note), axis: .vertical).lineLimit(3...8)
+                    }
+                    if entry.a4Kit != nil {
+                        Section("Analog Four") {
+                            Toggle("Pulsrack spielt den Four", isOn: Bindable(model).playsFour)
+                            Button("Four-Sounds senden") {
+                                model.loadSetEntry(entry.id)
+                                model.sendFourSounds()
+                            }
+                            Text("Überschreibt die Sounds der Spuren 1–4 im Arbeitsspeicher. Vorher das Projekt am Four speichern.")
+                                .font(.studio)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Section {
                         Button("Laden") { model.loadSetEntry(entry.id) }
@@ -228,10 +253,18 @@ struct PerformView: View {
                 Text(entry.title).font(.system(size: 72, weight: .bold)).lineLimit(2).minimumScaleFactor(0.4).multilineTextAlignment(.center)
                 Text("\(entry.kit.name) · \(Int(entry.pattern.bpm.rounded())) BPM").font(.system(size: 32)).foregroundStyle(.secondary)
                 Text(entry.note).font(.system(size: 24)).multilineTextAlignment(.center).lineLimit(6)
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    if let progress = model.entryProgress(bars: entry.bars, at: context.date) {
+                        Text(progress).font(.system(size: 32, weight: .semibold).monospacedDigit())
+                    }
+                }
             }
             Spacer()
             Text(entries.indices.contains(index + 1) ? "Als Nächstes: \(entries[index + 1].title)" : "Letzter Eintrag")
                 .font(.title).foregroundStyle(.secondary)
+            if entries.indices.contains(index + 1) {
+                Text(entries[index + 1].changes(after: entries[index])).font(.title2)
+            }
             HStack(spacing: Space.lg) {
                 Button { model.stepSetlist(-1) } label: { Label("Zurück", systemImage: "chevron.left").frame(width: 120) }
                     .keyboardShortcut(.leftArrow, modifiers: [])

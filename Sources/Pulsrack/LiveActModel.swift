@@ -24,8 +24,44 @@ extension AppModel {
         return list
     }
 
+    /// A show for both instruments: the Rytm from the current Kit and Pattern, the Four generated in the current key.
+    @discardableResult
+    func buildShowFromCurrent(title: String? = nil, minutes: Double = 80) -> SetlistDocument? {
+        let base = livePattern
+        guard !LiveArc.playing(base).isEmpty else {
+            statusMessage = "Das Pattern hat noch keine Trigs. Baue zuerst eine Idee, aus der die Show entsteht."
+            return nil
+        }
+        let parts = LiveShow.parts(minutes: minutes)
+        let fourKit = LiveShow.fourKit(root: musicalRoot)
+        var start = 0.0
+        let entries = parts.map { part in
+            let phase = LivePhase(name: part.name, energy: part.energy, tracks: part.drums, bpmOffset: 0, note: part.goal)
+            var pattern = LiveArc.pattern(base, for: phase)
+            pattern.bpm = part.bpm
+            let at = Int(start.rounded())
+            start += Double(part.bars) * 240 / part.bpm
+            let head = "Phase \(part.phase) · \(part.bars) Takte · ab \(at / 60):\(String(format: "%02d", at % 60))"
+            return SetEntry(a4Kit: fourKit, a4Pattern: LiveShow.fourPattern(for: part, root: musicalRoot, scale: musicalScale, base: base),
+                            bars: part.bars, title: part.name, note: "\(head)\n\(part.notes)", kit: liveKit, pattern: pattern)
+        }
+        let list = createSetlist()
+        let total = Int(LiveShow.minutes(parts).rounded())
+        list.title = KitTitle.clean(title ?? "", fallback: "Show \(total) min \(liveKit.name)")
+        list.entries = entries
+        saveLibrary()
+        setEntrySelection = entries.first?.id
+        let conflicts = LiveShow.voiceConflicts(base)
+        statusMessage = "„\(list.title)“ mit \(entries.count) Teilen angelegt" + (conflicts.isEmpty ? "" : ". Achtung: \(conflicts[0])")
+        return list
+    }
+
     var setReview: [String] {
-        LiveArc.review((activeSetlist?.entries ?? []).map { ($0.title, $0.pattern) })
+        Self.review(activeSetlist?.entries ?? [])
+    }
+
+    static func review(_ entries: [SetEntry]) -> [String] {
+        LiveArc.review(entries.map { ($0.title, $0.pattern) }, four: entries.map(\.a4Pattern))
     }
 }
 
@@ -96,5 +132,13 @@ struct CoPilotBriefSettings: View {
                 .lineLimit(lines)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+extension SetEntry {
+    /// What to switch on and off when moving from `before` to this entry.
+    func changes(after before: SetEntry) -> String {
+        LiveShow.changes(drums: (LiveArc.playing(before.pattern), LiveArc.playing(pattern)),
+                         voices: (before.a4Pattern.map(LiveShow.playingVoices) ?? [], a4Pattern.map(LiveShow.playingVoices) ?? []))
     }
 }

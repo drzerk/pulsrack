@@ -40,6 +40,8 @@ Or in `claude_desktop_config.json` / `mcp_config.json`:
 
 - `pulsrack transport status --json` reads; `pulsrack transport set` (tempo, play/stop/continue, `--pattern A01..H16`) moves real hardware, so run it only when the user asks.
 
+- `pulsrack set build --arc show --minutes 80` builds the set for both instruments (see `docs/PERFORMANCE_GUIDE.md`).
+
 ## Main Commands
 
 | Command | Does |

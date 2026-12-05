@@ -72,6 +72,12 @@ struct TransportSettings: View {
                 Label(AppModel.otherClockWarning, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
+            Toggle("Pulsrack spielt den Four (Noten auf Kanal 1–4)", isOn: $model.playsFour)
+            if model.playsFour {
+                Text("Nur wenn Pulsrack den Takt gibt. Wähle am Four ein leeres Pattern, sonst spielt beides. Tracks 1–4 auf MIDI-Kanal 1–4, RECEIVE NOTES an.")
+                    .font(.studio)
+                    .foregroundStyle(.secondary)
+            }
             Stepper("Program Change zum Rytm: Kanal \(Int(model.rytmProgramChannel) + 1)", value: $model.rytmProgramChannel, in: 0 ... 15)
                 .monospacedDigit()
             Stepper("Program Change zum Four: Kanal \(Int(model.a4ProgramChannel) + 1)", value: $model.a4ProgramChannel, in: 0 ... 15)
