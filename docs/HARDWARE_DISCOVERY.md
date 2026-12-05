@@ -23,7 +23,12 @@ Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder 
 |---|---|
 | Verpackung, Anfragen, Antworten, stumme Anschlüsse | simuliert (Unit-Tests, Selbsttest) |
 | „Nur Lesen“ lässt nur Anfragen durch | Unit-Tests, ohne Gerät |
-| Antwort eines echten Rytm oder Four | **offen** |
+| Antwort eines echten Analog Four MKII | **bestätigt an Hardware** |
+| Antwort eines echten Rytm | **offen** |
+
+## Hardwaretest 2026-12-05
+
+Analog Four MKII per USB, „Nur Lesen“ an, Overbridge Engine lief nebenher. `pulsrack midi discover` bekam Antwort: Name „Analog Four“, Gerätenummer 14, OS **1.55B** (aktuell laut Elektron: 1.56). Gerätenummer 14 passt zu Elektroids Liste. Gesendet wurden nur die zwei Lesefragen.
 
 ## Erster Test an der Hardware
 
