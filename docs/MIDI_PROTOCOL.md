@@ -28,4 +28,4 @@ Sperrt alles oben. Läuft der Transport beim Sperren, sendet Pulsrack zuerst Sto
 
 ## Ungemessen
 
-Jitter und Stabilität an echter Hardware. Zu prüfen: Tempoanzeige beider Geräte bei 136 BPM, gleichzeitiger Start, 80 Minuten ohne Auseinanderlaufen, Verhalten beim Abziehen des Kabels.
+An der Rytm wurden 120 BPM, Start, Stopp und Program Change A08/A07 am 2026-12-08 beobachtet. Offen: Jitter und Stabilität, Tempoanzeige beider Geräte bei 136 BPM, gleichzeitiger Start, 80 Minuten ohne Auseinanderlaufen und Verhalten beim Abziehen des Kabels.
