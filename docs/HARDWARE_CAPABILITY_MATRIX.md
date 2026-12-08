@@ -1,6 +1,6 @@
 # Was sich wie steuern lässt
 
-Stand 2026-12-05. An echter Hardware bisher nur eines bestätigt: die Abfrage von Modell und OS-Version am Four (2026-12-05). Quellen-IDs stehen in `SOURCE_REGISTRY.md`.
+Stand 2026-12-08. An echter Hardware bestätigt: Modell und OS-Version am Four (2026-12-05) und Rytm MKII (2026-12-08), außerdem das Lesen des aktiven Rytm-Kits (2026-12-08). Quellen-IDs stehen in `SOURCE_REGISTRY.md`.
 
 Status: **dok** dokumentiert und extern steuerbar · **bed** nur unter Bedingungen · **les** nur lesbar · **lokal** nur am Gerät (kein externer Weg in den Quellen) · **exp** undokumentiert · **offen** noch nicht verifiziert.
 
@@ -16,7 +16,7 @@ Pulsrack: **ja** eingebaut, **teil**, **nein**.
 | Start, Stop, Continue, Song Position | Echtzeit-MIDI | bed (TRANSPORT RECEIVE) | teil (ohne Song Position) | E1, E2 |
 | Pattern wählen | Program Change | bed (PRG CH RECEIVE) | ja | E1, E2 |
 | Kit, Sound, Pattern, Song, Global übertragen | SysEx Dump, am Gerät ausgelöst | dok, Format undokumentiert | siehe unten | E1, E2 |
-| Modell und OS-Version abfragen | SysEx | exp, nur Lesen; Four bestätigt, Rytm offen | ja | C2 |
+| Modell und OS-Version abfragen | SysEx | exp, nur Lesen; Four und Rytm bestätigt | ja | C2 |
 | Samples übertragen | Transfer | dok | nein | E1 |
 | Mehrspur-Audio | Overbridge oder USB Audio | bed (USB Config) | teil (Aufnahme über CoreAudio) | E1, E2 |
 | Steuer-API von Overbridge | – | offen | nein | – |

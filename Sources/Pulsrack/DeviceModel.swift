@@ -38,7 +38,6 @@ extension AppModel {
         // Never on real ports from a test run.
         guard !Store.isOverridden else { return }
         Task {
-            await RytmMIDIService.shared.start(onSysEx: nil)
             await discover(inputs: await RytmMIDIService.shared.availableInputs(),
                            outputs: await RytmMIDIService.shared.availableOutputs()) {
                 await RytmMIDIService.shared.ask($0, pair: $1, accept: $2)

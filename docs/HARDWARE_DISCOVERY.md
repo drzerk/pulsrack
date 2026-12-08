@@ -24,7 +24,8 @@ Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder 
 | Verpackung, Anfragen, Antworten, stumme Anschlüsse | simuliert (Unit-Tests, Selbsttest) |
 | „Nur Lesen“ lässt nur Anfragen durch | Unit-Tests, ohne Gerät |
 | Antwort eines echten Analog Four MKII | **bestätigt an Hardware** |
-| Antwort eines echten Rytm | **offen** |
+| Antwort eines echten Rytm MKII (OS 1.72) | **bestätigt an Hardware** |
+| Kit aus dem Rytm-Arbeitsspeicher lesen | **bestätigt an Hardware** |
 
 ## Hardwaretest 2026-12-05
 
@@ -38,3 +39,7 @@ Analog Four MKII per USB, „Nur Lesen“ an, Overbridge Engine lief nebenher. `
 4. Beim Rytm „Anschlüsse übernehmen“, dann „Kit holen“.
 5. Takt: wie in `MIDI_PROTOCOL.md` einstellen, „Nur Lesen“ aus, „Pulsrack gibt den Takt“ an, Start, Stopp, dann Pattern A02 wählen. Vorher das Projekt am Gerät speichern und die Lautstärke niedrig stellen.
 6. Ergebnis hier mit Datum eintragen.
+
+## Hardwaretest 2026-12-08
+
+Analog Rytm MKII per USB, „Nur Lesen“ an. `pulsrack midi discover` bestätigte Name „Analog Rytm“ und OS **1.72**. Danach antwortete die Rytm auf `pulsrack midi sync --pull` mit dem aktiven Kit „KIT 7“ (Dump-Format OS 1.70). Es wurde nichts an die Rytm geschrieben.
