@@ -122,6 +122,24 @@ struct PulsrackKitTests {
         #expect(decoded?.tracks[0].machine == .syRaw)
     }
 
+    @Test("Rytm pad and CC/NRPN sound edits decode on the correct track")
+    func incomingRytmMIDI() {
+        let profile = RytmMIDIProfile()
+        var input = RytmMIDIInput()
+        #expect(input.receive([0x90, 0, 108], profile: profile) == .pad(track: 1))
+        #expect(input.receive([0x9B, 11, 100], profile: profile) == .pad(track: 12))
+        #expect(input.receive([0x90, 0, 0], profile: profile) == nil)
+        #expect(input.receive([0xB0, 99, 1], profile: profile) == nil)
+        #expect(input.receive([0xB0, 98, 20], profile: profile) == nil)
+        #expect(input.receive([0xB0, 6, 90], profile: profile) == .parameter(track: 1, page: .filter, slot: 4, rawValue: 90))
+        #expect(input.receive([0xB1, 6, 40], profile: profile) == nil)
+        #expect(input.receive([0xB1, 74, 77], profile: profile) == .parameter(track: 2, page: .filter, slot: 4, rawValue: 77))
+        #expect(input.receive([0xB0, 16, 64], profile: profile) == .parameter(track: 1, page: .synth, slot: 0, rawValue: 64))
+        #expect(input.receive([0xB0, 99, 2], profile: profile) == nil)
+        #expect(input.receive([0xB0, 98, 0], profile: profile) == nil)
+        #expect(input.receive([0xB0, 6, 91], profile: profile) == nil)
+    }
+
     @Test("Real Collider.imazingapp archive imports all 18 Kits and 8 Snapshot Banks with full fidelity")
     func importRealColliderArchive() throws {
         let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")

@@ -77,6 +77,14 @@ public enum RytmMIDICodec {
         case patternRequest = 0x64
     }
 
+    static let trackCC: [(RytmPageKind, [UInt8])] = [
+        (.synth, [16, 17, 18, 19, 20, 21, 22, 23]),
+        (.sample, [24, 25, 26, 27, 28, 29, 30, 31]),
+        (.filter, [70, 71, 72, 73, 74, 75, 76, 77]),
+        (.amp, [78, 79, 80, 81, 82, 83, 10, 7]),
+        (.lfo, [102, 103, 104, 105, 106, 107, 108, 109]),
+    ]
+
     // MARK: - NRPN & CC Message Builders
 
     /// Builds a 4-CC NRPN packet (`CC 99` MSB, `CC 98` LSB, `CC 6` Data MSB, `CC 38` Data LSB).
@@ -152,15 +160,8 @@ public enum RytmMIDICodec {
             }
         }
 
-        // Standard 7-bit CC fallback per Analog Rytm manual Appendix B
-        let ccTable: [RytmPageKind: [UInt8]] = [
-            .synth: [16, 17, 18, 19, 20, 21, 22, 23],
-            .sample: [24, 25, 26, 27, 28, 29, 30, 31],
-            .filter: [70, 71, 72, 73, 74, 75, 76, 77],
-            .amp: [78, 79, 80, 81, 82, 83, 10, 7],
-            .lfo: [102, 103, 104, 105, 106, 107, 108, 109],
-        ]
-        if let list = ccTable[page], list.indices.contains(parameterIndex) {
+        // Standard 7-bit CC fallback per Analog Rytm manual Appendix C
+        if let list = trackCC.first(where: { $0.0 == page })?.1, list.indices.contains(parameterIndex) {
             return ccBytes(channel: ch, controller: list[parameterIndex], value: midiVal)
         }
         return []
@@ -285,6 +286,51 @@ public enum RytmMIDICodec {
     public static func importKitSysEx(_ data: Data) -> RytmKit? {
         guard let frame = decodeSysExMessage(data), frame.kind == .kit else { return nil }
         return try? JSONDecoder().decode(RytmKit.self, from: frame.payload)
+    }
+}
+
+/// Decodes pad presses and track sound edits from the Rytm's MIDI output.
+public struct RytmMIDIInput: Sendable {
+    public enum Event: Sendable, Equatable {
+        case pad(track: Int)
+        case parameter(track: Int, page: RytmPageKind, slot: Int, rawValue: Int)
+    }
+
+    private var nrpnMSB: [UInt8?] = Array(repeating: nil, count: 16)
+    private var nrpnLSB: [UInt8?] = Array(repeating: nil, count: 16)
+
+    public init() {}
+
+    public mutating func receive(_ bytes: [UInt8], profile: RytmMIDIProfile) -> Event? {
+        guard bytes.count == 3, bytes[0] & 0x80 != 0, bytes[1] < 128, bytes[2] < 128 else { return nil }
+        let kind = bytes[0] & 0xF0
+        let channel = Int(bytes[0] & 0x0F)
+        if kind == 0x90, bytes[2] > 0, bytes[1] < 12 {
+            return .pad(track: Int(bytes[1]) + 1)
+        }
+        guard kind == 0xB0 else { return nil }
+        let controller = bytes[1]
+        if controller == 99 { nrpnMSB[channel] = bytes[2]; nrpnLSB[channel] = nil; return nil }
+        if controller == 98 { nrpnLSB[channel] = bytes[2]; return nil }
+        let track = channel - Int(profile.trackBaseChannel) + 1
+        guard (1...12).contains(track) else { return nil }
+        if controller == 6 {
+            guard nrpnMSB[channel] == 1, let slot = nrpnLSB[channel], slot < 40 else { return nil }
+            let page: RytmPageKind = switch slot / 8 {
+            case 0: .synth
+            case 1: .sample
+            case 2: .filter
+            case 3: .amp
+            default: .lfo
+            }
+            return .parameter(track: track, page: page, slot: Int(slot % 8), rawValue: Int(bytes[2]))
+        }
+        for (page, controllers) in RytmMIDICodec.trackCC {
+            if let slot = controllers.firstIndex(of: controller) {
+                return .parameter(track: track, page: page, slot: slot, rawValue: Int(bytes[2]))
+            }
+        }
+        return nil
     }
 }
 

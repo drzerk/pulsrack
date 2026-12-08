@@ -428,6 +428,7 @@ final class AppModel {
     var xyFXY: Double = 0.40
 
     // MIDI & Status
+    @ObservationIgnored private var incomingMIDI = RytmMIDIInput()
     var midiProfile: RytmMIDIProfile = RytmMIDIProfile() {
         didSet {
             if oldValue.selectedOutputID != midiProfile.selectedOutputID { transportChanged() }
@@ -1237,6 +1238,9 @@ final class AppModel {
                 Task { @MainActor in self?.handleReceivedSysEx(sysex) }
             }
             await RytmMIDIService.shared.setReadOnly(midiReadOnly)
+            await RytmMIDIService.shared.listen("rytm") { [weak self] _, bytes in
+                Task { @MainActor in self?.handleIncomingMIDI(bytes) }
+            }
             recorder.sequencer = { [weak self] in await self?.driveSequencers(forTake: $0) }
             AppDelegate.model = self
             transportChanged()
@@ -1258,6 +1262,30 @@ final class AppModel {
             }
             // Also for an input the last session brought back.
             await RytmMIDIService.shared.connectInput(uniqueID: midiProfile.selectedInputID)
+        }
+    }
+
+    private func handleIncomingMIDI(_ bytes: [UInt8]) {
+        guard let event = incomingMIDI.receive(bytes, profile: midiProfile) else { return }
+        switch event {
+        case .pad(let track):
+            selectedTrackNumber = track
+        case .parameter(let track, let pageKind, let slot, let rawValue):
+            let index = track - 1
+            guard liveKit.tracks.indices.contains(index),
+                  var page = liveKit.tracks[index].sound.page(for: pageKind) else { return }
+            let paramIndex = pageKind == .synth
+                ? liveKit.tracks[index].machine.synthParameters.firstIndex(where: { $0.slot == slot })
+                : slot
+            guard let paramIndex, page.parameters.indices.contains(paramIndex) else { return }
+            page.parameters[paramIndex].setClamped(page.parameters[paramIndex].shown(fromRaw: rawValue))
+            liveKit.tracks[index].sound.setPage(page)
+            selectedTrackNumber = track
+            activeHardwarePage = pageKind
+            kitSubTab = .trk
+            selectedParam = SelectedParamFocus(trackNumber: track, pageKind: pageKind, paramIndex: paramIndex)
+            statusMessage = "Rytm bearbeitet T\(track) · \(page.parameters[paramIndex].shortName): \(page.parameters[paramIndex].value)"
+            persistActiveKitIfBound()
         }
     }
 
@@ -1287,12 +1315,12 @@ final class AppModel {
         Task {
             for t in targets {
                 let ch = profile.channel(forTrack: t)
-                await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOnBytes(channel: ch, note: 60, velocity: velocity), to: dest)
+                await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOnBytes(channel: ch, note: UInt8(t - 1), velocity: velocity), to: dest)
             }
             try? await Task.sleep(for: .milliseconds(90))
             for t in targets {
                 let ch = profile.channel(forTrack: t)
-                await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOffBytes(channel: ch, note: 60), to: dest)
+                await RytmMIDIService.shared.sendBytes(RytmMIDICodec.noteOffBytes(channel: ch, note: UInt8(t - 1)), to: dest)
             }
         }
     }
