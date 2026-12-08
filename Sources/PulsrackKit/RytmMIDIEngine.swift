@@ -78,6 +78,7 @@ public enum RytmMIDICodec {
     }
 
     static let trackCC: [(RytmPageKind, [UInt8])] = [
+        (.trig, [3, 4, 5, 11, 12, 13, 14]),
         (.synth, [16, 17, 18, 19, 20, 21, 22, 23]),
         (.sample, [24, 25, 26, 27, 28, 29, 30, 31]),
         (.filter, [70, 71, 72, 73, 74, 75, 76, 77]),
@@ -147,6 +148,9 @@ public enum RytmMIDICodec {
         // Synth knobs are addressed by their place in the sound data, not by their place on screen.
         let parameterIndex = page == .synth ? synthSlot ?? parameterIndex : parameterIndex
         if profile.useNRPN {
+            if page == .trig, (0..<7).contains(parameterIndex) {
+                return nrpnBytes(channel: ch, paramMSB: 3, paramLSB: UInt8(parameterIndex), valueMSB: midiVal)
+            }
             let nrpnLSB: UInt8? = switch page {
             case .synth: UInt8(parameterIndex & 0x07)
             case .sample: 8 + UInt8(parameterIndex & 0x07)
@@ -315,7 +319,11 @@ public struct RytmMIDIInput: Sendable {
         let track = channel - Int(profile.trackBaseChannel) + 1
         guard (1...12).contains(track) else { return nil }
         if controller == 6 {
-            guard nrpnMSB[channel] == 1, let slot = nrpnLSB[channel], slot < 40 else { return nil }
+            guard let msb = nrpnMSB[channel], let slot = nrpnLSB[channel] else { return nil }
+            if msb == 3, slot < 7 {
+                return .parameter(track: track, page: .trig, slot: Int(slot), rawValue: Int(bytes[2]))
+            }
+            guard msb == 1, slot < 40 else { return nil }
             let page: RytmPageKind = switch slot / 8 {
             case 0: .synth
             case 1: .sample

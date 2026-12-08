@@ -135,6 +135,12 @@ struct PulsrackKitTests {
         #expect(input.receive([0xB1, 6, 40], profile: profile) == nil)
         #expect(input.receive([0xB1, 74, 77], profile: profile) == .parameter(track: 2, page: .filter, slot: 4, rawValue: 77))
         #expect(input.receive([0xB0, 16, 64], profile: profile) == .parameter(track: 1, page: .synth, slot: 0, rawValue: 64))
+        #expect(input.receive([0xB2, 11, 1], profile: profile) == .parameter(track: 3, page: .trig, slot: 3, rawValue: 1))
+        #expect(input.receive([0xB0, 99, 3], profile: profile) == nil)
+        #expect(input.receive([0xB0, 98, 1], profile: profile) == nil)
+        #expect(input.receive([0xB0, 6, 105], profile: profile) == .parameter(track: 1, page: .trig, slot: 1, rawValue: 105))
+        #expect(RytmMIDICodec.parameterMessages(page: .trig, parameterIndex: 3, rawValue: 1, minValue: 0,
+                                                trackNumber: 3, profile: profile) == [0xB2, 99, 3, 0xB2, 98, 3, 0xB2, 6, 1, 0xB2, 38, 0])
         #expect(input.receive([0xB0, 99, 2], profile: profile) == nil)
         #expect(input.receive([0xB0, 98, 0], profile: profile) == nil)
         #expect(input.receive([0xB0, 6, 91], profile: profile) == nil)
