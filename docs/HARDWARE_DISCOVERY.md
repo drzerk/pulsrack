@@ -28,6 +28,7 @@ Menü Geräte > Geräte erkennen (⌥⌘E), Einstellungen > MIDI & Gerät, oder 
 | Kit aus dem Rytm-Arbeitsspeicher lesen | **bestätigt an Hardware** |
 | Pattern aus dem Rytm-Arbeitsspeicher lesen | **bestätigt an Hardware** |
 | Kit in den Rytm-Arbeitsspeicher schreiben und zurücklesen | **bestätigt an Hardware** |
+| Pattern in den Rytm-Arbeitsspeicher schreiben und zurücklesen | **bestätigt an Hardware** |
 | Clock 120 BPM, Start und Stopp an der Rytm | **am Gerät beobachtet** |
 | Pattern A08 wählen und A07 wiederherstellen | **am Gerät beobachtet** |
 
@@ -57,3 +58,7 @@ Beim anschließenden Transportcheck hörte Pulsrack Clock von der Rytm, während
 ## Hardwaretest 2026-12-08, Transport
 
 Nach CLOCK SEND und TRANSPORT SEND aus sowie CLOCK RECEIVE und TRANSPORT RECEIVE an der Rytm hörte Pulsrack keine zweite Clock mehr. Pulsrack sendete bei 120 BPM Start und Stopp; die Rytm startete, stoppte und zeigte 120 BPM (am Gerät beobachtet). Program Change wählte A08; die Rytm zeigte A08. Danach wurde der vorherige Platz A07 angefordert und an der Rytm bestätigt. Zum Schluss: Pulsrack gestoppt, Clock aus, „Nur Lesen“ wieder an. Jitter, Langzeitstabilität und Kabelabzug bleiben offen.
+
+## Hardwaretest 2026-12-08, Pattern-Schreiben
+
+A07 wurde bei ausgeschalteter Clock erneut gelesen. Ein unverändertes „Pattern senden“ legte zuerst den 14988-Byte-Original-Dump in „Backups“ ab und meldete korrekt, dass nichts zu schreiben ist. Der Dump enthält 10 P-Lock-Spuren mit 30 Werten. Danach wurde das Microtiming des aktiven BD-Trigs auf Schritt 1 lokal von 0 auf 1 gesetzt, in den Rytm-Arbeitsspeicher geschrieben und erneut gelesen. Im Rohdump änderte sich genau ein Byte (Offset 308, 192 → 193); der komplette P-Lock-Bereich blieb bytegleich. Nach Rücksetzen auf 0, erneutem Schreiben und Lesen war der ganze Pattern-Dump wieder bytegleich mit dem Original (SHA-256 `a694f3c77644456860cd28f103227b0e28b720919282ea8799161261bc135600`). Pulsrack steht auf A07, Stopp, Clock aus und „Nur Lesen“ an. Das gezielte Bearbeiten einzelner P-Lock-Werte am Gerät bleibt ungeprüft.

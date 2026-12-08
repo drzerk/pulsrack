@@ -1,6 +1,6 @@
 # Was sich wie steuern lässt
 
-Stand 2026-12-08. An echter Hardware bestätigt: Modell und OS-Version am Four (2026-12-05) und Rytm MKII (2026-12-08), außerdem das Lesen des aktiven Rytm-Kits und Patterns sowie das Schreiben und Rücklesen eines Rytm-Kits (2026-12-08). Quellen-IDs stehen in `SOURCE_REGISTRY.md`.
+Stand 2026-12-08. An echter Hardware bestätigt: Modell und OS-Version am Four (2026-12-05) und Rytm MKII (2026-12-08), außerdem das Lesen des aktiven Rytm-Kits und Patterns sowie das Schreiben und Rücklesen eines Rytm-Kits und Patterns (2026-12-08). Quellen-IDs stehen in `SOURCE_REGISTRY.md`.
 
 Status: **dok** dokumentiert und extern steuerbar · **bed** nur unter Bedingungen · **les** nur lesbar · **lokal** nur am Gerät (kein externer Weg in den Quellen) · **exp** undokumentiert · **offen** noch nicht verifiziert.
 
@@ -33,9 +33,9 @@ Pulsrack: **ja** eingebaut, **teil**, **nein**.
 | 12 Performance-Makros | CC 35–37, 39–47 | bed | ja | E1 C |
 | Euclid-Parameter | CC 86–91, 117 | bed | offen | E1 C |
 | Arbeitsspeicher: Kit, Pattern, Sound holen | SysEx-Anfrage | exp, les | ja, OS 1.50–1.72; Kit und Pattern am Gerät gelesen | C1 |
-| Arbeitsspeicher: Kit, Pattern, Sound schreiben | SysEx | exp | ja, mit Sicherung davor; Kit am Gerät bestätigt | C1 |
+| Arbeitsspeicher: Kit, Pattern, Sound schreiben | SysEx | exp | ja, mit Sicherung davor; Kit und Pattern am Gerät bestätigt | C1 |
 | Gespeicherte Plätze lesen | SysEx-Anfrage | exp, les | teil (Sound-Pool) | C1 |
-| Trigs, P-Locks, Bedingungen, Microtiming, Retrig | nur im Pattern-Dump | exp | ja (Format C1) | C1 |
+| Trigs, P-Locks, Bedingungen, Microtiming, Retrig | nur im Pattern-Dump | exp | ja (Format C1); Microtiming und P-Lock-Erhalt am Rytm bestätigt | C1 |
 | Sound Locks, Song Mode | Dump oder lokal | offen | nein | E1 |
 | Stimmen: 3/4, 7/8, 9/10, 11/12 teilen sich eine | Hardware | dok | offen | E1 |
 | Globale Stimmung | – | nicht gefunden | nein | E1 |
