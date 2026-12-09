@@ -162,6 +162,9 @@ struct AISettingsView: View {
 
             if ai.provider != .ollama {
                 SecureField("API-Key (\(ai.provider.envKeyName))", text: $ai.apiKey)
+                if ai.provider == .openai {
+                    Link("Bei OpenAI anmelden und API-Key erstellen", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                }
                 Text(ai.keyProblem ?? "Der API-Key liegt im macOS-Schlüsselbund.")
                     .font(.studio)
                     .foregroundStyle(.secondary)

@@ -263,6 +263,10 @@ struct AICoPilotDrawerView: View {
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .font(.studio)
+                if ai.provider == .openai {
+                    Link("Bei OpenAI anmelden und API-Key erstellen", destination: URL(string: "https://platform.openai.com/api-keys")!)
+                        .controlSize(.small)
+                }
             }
 
             // Instant Live-Act Macro Chips

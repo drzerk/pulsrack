@@ -45,6 +45,13 @@ enum Snapshot {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
+                if only?.contains("copilot") == true {
+                    model.sidebar = .kit
+                    model.showAICoPilot = true
+                    try? await Task.sleep(for: .seconds(2))
+                    capture(to: "\(dir)/copilot-\(mode).png")
+                    model.showAICoPilot = false
+                }
                 for (name, show) in [("setup", { model.showSetupAssistant = $0 }), ("help", { model.showHelp = $0 })] as [(String, (Bool) -> Void)] {
                     guard only?.contains(name) ?? true else { continue }
                     show(true)
