@@ -449,6 +449,35 @@ struct MixerWorkspaceView: View {
         @Bindable var model = model
 
         VStack(spacing: Space.xs) {
+            HStack(spacing: Space.sm) {
+                Picker("Audio-Eingang", selection: Binding(
+                    get: { model.recorder.deviceID ?? 0 },
+                    set: { model.recorder.select($0) }
+                )) {
+                    ForEach(model.recorder.devices) { device in
+                        Text("\(device.name) (\(device.channelNames.count) Kanäle)").tag(device.id)
+                    }
+                }
+                .frame(maxWidth: 320)
+                .disabled(model.recorder.isRecording)
+                Button("Eingänge suchen", systemImage: "arrow.clockwise") {
+                    Task {
+                        model.recorder.refresh()
+                        await model.recorder.startMonitoring()
+                    }
+                }
+                    .labelStyle(.iconOnly)
+                    .disabled(model.recorder.isRecording)
+                Text(model.recorder.isMonitoring && !model.recorder.lanes.contains(where: { !AutoMix.tracks(inLane: $0.name).isEmpty })
+                     ? "SUM zeigt den Eingang. Einzelspuren brauchen Overbridge-Audio."
+                     : model.recorder.message)
+                    .font(.studioSmall)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .gridProbe("mixer-input", area: "mixer-page")
+
             // TOP HALF: 12 Crimson-to-Cyan Gradient Level Columns
             HStack(spacing: 2) {
                 ForEach(model.liveKit.tracks) { track in
@@ -585,11 +614,9 @@ struct MixerWorkspaceView: View {
         .padding(Space.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
-            // Starts by itself only once permission is given, never as a surprise question.
-            if !Store.isOverridden, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized {
-                model.recorder.refresh()
-                await model.recorder.startMonitoring()
-            }
+            guard !Store.isOverridden else { return }
+            model.recorder.refresh()
+            await model.recorder.startMonitoring()
         }
         .onDisappear { if !model.showAutoMix { model.recorder.stopMonitoring() } }
         .gridArea("mixer-page", inset: Space.sm)
