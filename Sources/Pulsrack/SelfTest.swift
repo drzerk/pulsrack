@@ -389,6 +389,7 @@ enum SelfTest {
             check("A dump nobody asked for is ignored during a transfer",
                   model.liveKit == liveBefore && model.statusMessage == "Während einer Übertragung empfangen. Nichts geändert.")
             model.isSysExBusy = false
+            await checkSending(model, check)
             let port = MIDIEndpointDescriptor(id: 7, name: "Elektron Analog Rytm MKII", isOverbridgePort: false)
             await model.discover(inputs: [port], outputs: [port]) { _, _, _ in nil }
             check("A silent port stays unconfirmed",
@@ -485,6 +486,83 @@ enum SelfTest {
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         NSApp.terminate(nil)
     }
+}
+
+/// A Rytm made of memory: it answers requests and keeps what is written.
+@MainActor final class StandInRytm {
+    var kit = [UInt8](repeating: 0, count: 2610)
+    var sound: [UInt8] = [0xBE, 0xEF, 0xBA, 0xCE] + [UInt8](repeating: 0, count: 158)
+    var writes = 0
+
+    func take(_ data: Data, into model: AppModel) {
+        if let dump = ElektronSysEx.parse(data) {
+            writes += 1
+            if dump.object == .kit { kit = dump.raw } else { sound = dump.raw }
+            return
+        }
+        let bytes = [UInt8](data)
+        guard bytes.count > 9, let object = ElektronSysEx.Object(rawValue: bytes[6] &- 0x68) else { return }
+        let answer = ElektronSysEx.Dump(object: object, isWorking: true, number: bytes[9], raw: object == .kit ? kit : sound)
+        Task { model.handleReceivedSysEx(ElektronSysEx.encode(answer)) }
+    }
+
+    /// As if someone turned a knob on the device.
+    func turnKnob() { kit[kit.count - 1] &+= 1; sound[sound.count - 1] &+= 1 }
+}
+
+/// Sending, against the stand-in: nothing here reaches a real device.
+@MainActor private func checkSending(_ model: AppModel, _ check: (String, Bool, String) -> Void) async {
+    let rytm = StandInRytm()
+    model.remember(nil, for: ElektronSysEx.Object.kit.title)
+    let output = model.midiProfile.selectedOutputID, input = model.midiProfile.selectedInputID
+    model.standIn = { rytm.take($0, into: model); return true }
+    model.midiProfile.selectedOutputID = 7
+    model.midiProfile.selectedInputID = 7
+    model.midiReadOnly = false
+    func settle() async { while model.isSysExBusy { try? await Task.sleep(for: .milliseconds(50)) } }
+
+    model.pushKitToRytmWorkbuffer()
+    model.pushKitToRytmWorkbuffer()
+    check("A second send while one runs is refused", model.isSysExBusy, "")
+    await settle()
+    check("A send is read back and confirmed", model.statusMessage.hasSuffix("gesendet und geprüft. Vorher gesichert.") && rytm.writes == 1, "")
+
+    rytm.turnKnob()
+    let locked = model.liveKit.isLocked
+    model.liveKit.isLocked = true
+    model.requestKitFromRytmWorkbuffer()
+    await settle()
+    model.liveKit.isLocked = false
+    model.liveKit.tracks[0].level = model.liveKit.tracks[0].level == 50 ? 51 : 50
+    model.overwriteQuestion = nil
+    model.pushKitToRytmWorkbuffer()
+    await settle()
+    check("A Kit fetched into a locked one is not counted as seen", model.overwriteQuestion == .kit && rytm.writes == 1, "")
+    model.liveKit.isLocked = locked
+    model.overwriteQuestion = nil
+
+    model.addSounds([PoolSound(track: model.liveKit.tracks[0], origin: "Selbsttest")])
+    model.selectedTrackNumber = 1
+    model.selectedSoundID = model.allSounds().first { $0.sound?.fits(model.selectedDrumTrack.role) == true }?.persistentModelID
+    model.sendSelectedSoundToRytm()
+    await settle()
+    let writes = rytm.writes
+    rytm.turnKnob()
+    if var other = model.selectedSound?.sound {
+        other.name = "ANDERS"
+        model.sendSound(other, toTrack: 1)
+    }
+    await settle()
+    check("A Sound changed on the Rytm is not overwritten without asking", model.overwriteQuestion == .sound && rytm.writes == writes, "")
+    model.sendAnyway(.sound)
+    await settle()
+    check("Saying yes sends the Sound", rytm.writes == writes + 1, "")
+
+    model.overwriteQuestion = nil
+    model.midiReadOnly = true
+    model.standIn = nil
+    model.midiProfile.selectedOutputID = output
+    model.midiProfile.selectedInputID = input
 }
 
 /// A MIDI destination of the self-test's own, standing where an instrument would.

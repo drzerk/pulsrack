@@ -33,6 +33,11 @@ public enum ElektronSysEx {
             self.number = number
             self.raw = raw
         }
+
+        /// Whether this dump answers that request. Only a sound's working memory is numbered, by track.
+        public func answers(_ object: Object, isWorking: Bool, number: UInt8) -> Bool {
+            self.object == object && self.isWorking == isWorking && ((isWorking && object != .sound) || self.number == number)
+        }
     }
 
     /// Asks for what is in working memory, unsaved changes included. For a sound, `number` is the track (0...11).

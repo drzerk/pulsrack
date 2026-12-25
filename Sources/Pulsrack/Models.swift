@@ -484,12 +484,14 @@ final class AppModel {
     var overwriteQuestion: ElektronSysEx.Object?
     /// Shown when a send had to be taken back.
     var sendAlert: String?
+    /// How SysEx leaves the app. The self-test puts a stand-in Rytm here.
+    @ObservationIgnored var standIn: (@MainActor (Data) async -> Bool)?
     /// Where the content the last send replaced was saved.
     @ObservationIgnored var keptNote = ""
     /// What was sent to the Rytm, newest first.
     var sendRecords: [SendRecord] = []
-    /// What the Rytm's working memory held when Pulsrack last read or wrote it.
-    @ObservationIgnored var seenRaw: [ElektronSysEx.Object: [UInt8]] = [:]
+    /// The Sound and track a "geändert" question is about.
+    @ObservationIgnored var soundQuestion: (sound: PoolSound, track: Int)?
     /// A dump Pulsrack asked for and is waiting on.
     @ObservationIgnored var pendingDump: PendingDump?
     /// Requests that ran out of time, whose answers may still arrive.

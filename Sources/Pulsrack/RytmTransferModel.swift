@@ -23,7 +23,13 @@ extension AppModel {
     func requestPatternFromRytmWorkbuffer() { receive(.pattern) }
     func pushKitToRytmWorkbuffer() { send(.kit) }
     func pushPatternToRytmWorkbuffer() { send(.pattern) }
-    func sendAnyway(_ object: ElektronSysEx.Object) { send(object, overwrite: true) }
+    func sendAnyway(_ object: ElektronSysEx.Object) {
+        guard object == .sound else { return send(object, overwrite: true) }
+        if let question = soundQuestion { sendSound(question.sound, toTrack: question.track, overwrite: true) }
+    }
+
+    func seen(_ key: String) -> [UInt8]? { SeenStore.seen(key, in: backupFolder) }
+    func remember(_ raw: [UInt8]?, for key: String) { SeenStore.remember(raw, for: key, in: backupFolder) }
 
     var canTransfer: Bool {
         guard pendingDump == nil else {
@@ -77,11 +83,11 @@ extension AppModel {
                     return
                 }
                 guard next.raw != current.raw else {
-                    seenRaw[object] = current.raw
+                    remember(current.raw, for: object.title)
                     statusMessage = "Der Rytm hat \(object.title) schon in diesem Stand."
                     return
                 }
-                if !overwrite, VerifiedWrite.changedSinceSeen(current, next: next, seen: seenRaw[object]) {
+                if !overwrite, VerifiedWrite.changedSinceSeen(current, next: next, seen: seen(object.title)) {
                     statusMessage = "Am Rytm wurde etwas geändert. Nichts gesendet."
                     overwriteQuestion = object
                     return
@@ -105,8 +111,7 @@ extension AppModel {
         var kept: (file: String, differing: Int)?
         keptNote = ""
         let outcome = await VerifiedWrite.run(previous: previous, next: next, send: { dump in
-            await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(dump), to: self.midiProfile.selectedOutputID,
-                                                   pacingMs: self.midiProfile.sysexPacingMs)
+            await self.transmit(ElektronSysEx.encode(dump), to: self.midiProfile.selectedOutputID, pacingMs: self.midiProfile.sysexPacingMs)
         }, read: {
             try? await Task.sleep(for: .milliseconds(500))
             return await self.fetchWorking(next.object, number: number)
@@ -118,15 +123,14 @@ extension AppModel {
         })
         if let kept { keptNote = " Was der Rytm stattdessen hatte (\(kept.differing) Bytes anders), liegt in „Backups“: \(kept.file)" }
         // A sound is part of the working Kit, so what was seen of the Kit no longer holds.
-        if next.object == .sound, outcome != .sendFailed { seenRaw[.kit] = nil }
-        // Sounds differ per track, so only Kit and Pattern are remembered.
-        if next.object != .sound {
-            switch outcome {
-            case .verified: seenRaw[next.object] = next.raw
-            case .restored: seenRaw[next.object] = previous.raw
-            case .restoreFailed, .notRestored: seenRaw[next.object] = nil
-            case .sendFailed, .unverified: break
-            }
+        if next.object == .sound, outcome != .sendFailed { remember(nil, for: ElektronSysEx.Object.kit.title) }
+        let key = next.object == .sound ? "Sound \(next.number)" : next.object.title
+        switch outcome {
+        case .verified: remember(next.raw, for: key)
+        case .restored: remember(previous.raw, for: key)
+        // Unknown: the next send asks.
+        case .unverified, .restoreFailed, .notRestored: remember([], for: key)
+        case .sendFailed: break
         }
         return outcome
     }
@@ -152,6 +156,11 @@ extension AppModel {
         statusMessage = "Pulsrack kennt dieses Format von \(object.title) nicht (OS 1.50 bis 1.72 gehen). Nichts gesendet."
     }
 
+    func transmit(_ data: Data, to output: Int32?, pacingMs: Int) async -> Bool {
+        if let standIn { return await standIn(data) }
+        return await RytmMIDIService.shared.sendSysEx(data, to: output, pacingMs: pacingMs)
+    }
+
     func fetchWorking(_ object: ElektronSysEx.Object, number: UInt8 = 0) async -> ElektronSysEx.Dump? {
         await fetch(ElektronSysEx.workingRequest(object, number: number), object: object, isWorking: true, number: number)
     }
@@ -168,7 +177,7 @@ extension AppModel {
             pendingDump = pending
             let destination = midiProfile.selectedOutputID
             Task {
-                _ = await RytmMIDIService.shared.sendSysEx(request, to: destination, pacingMs: 0)
+                _ = await transmit(request, to: destination, pacingMs: 0)
                 try? await Task.sleep(for: patience)
                 guard pendingDump?.id == pending.id else { return }
                 lateAnswers.append(LateAnswer(object: object, isWorking: isWorking, number: number, until: .now + 90))
@@ -194,7 +203,7 @@ extension AppModel {
         // An answer that comes after Pulsrack gave up must not replace anything.
         lateAnswers.removeAll { $0.until < .now }
         if let late = lateAnswers.firstIndex(where: {
-            $0.object == dump.object && $0.isWorking == dump.isWorking && (dump.isWorking || $0.number == dump.number)
+            dump.answers($0.object, isWorking: $0.isWorking, number: $0.number)
         }) {
             lateAnswers.remove(at: late)
             statusMessage = "Verspätete Antwort vom Rytm verworfen. Nichts geändert."
@@ -217,8 +226,8 @@ extension AppModel {
         case .kit:
             guard let device = RytmDeviceKit(raw: dump.raw) else { return unreadable(dump.object) }
             deviceKit = dump
-            if dump.isWorking { seenRaw[.kit] = dump.raw }
             guard !liveKit.isLocked else { statusMessage = "Das Kit ist gesperrt. Nichts geändert."; return }
+            if dump.isWorking { remember(dump.raw, for: dump.object.title) }
             keepVersion(kit: liveKit, reason: "Vor einem Kit vom Rytm")
             pushUndoSnapshot()
             // A received Kit is new; it must not overwrite the library Kit that was open.
@@ -227,7 +236,7 @@ extension AppModel {
             statusMessage = "Kit „\(liveKit.name)“ empfangen (\(device.formatName))"
         case .pattern:
             guard let device = RytmDevicePattern(raw: dump.raw) else { return unreadable(dump.object) }
-            if dump.isWorking { seenRaw[.pattern] = dump.raw }
+            if dump.isWorking { remember(dump.raw, for: dump.object.title) }
             keepVersion(pattern: livePattern, reason: "Vor einem Pattern vom Rytm")
             pushUndoSnapshot()
             livePattern = device.pattern(name: dump.isWorking ? "Rytm-Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
@@ -255,7 +264,7 @@ extension AppModel {
 
     func undoLastSend() {
         loadSendRecords()
-        guard let last = sendRecords.first else { statusMessage = "Noch nichts gesendet."; return }
+        guard let last = SendLog.lastToUndo(sendRecords) else { statusMessage = "Nichts zurückzuholen."; return }
         undoSend(last)
     }
 

@@ -144,8 +144,13 @@ extension AppModel {
 
     /// Plays the sound on a track's working memory, after saving the sound that was there.
     func sendSelectedSoundToRytm() {
-        guard let sound = selectedSound?.sound, mayWrite, canTransfer else { return }
-        let track = selectedDrumTrack
+        guard let sound = selectedSound?.sound else { return }
+        sendSound(sound, toTrack: selectedDrumTrack.trackNumber)
+    }
+
+    func sendSound(_ sound: PoolSound, toTrack number: Int, overwrite: Bool = false) {
+        guard mayWrite, canTransfer, liveKit.tracks.indices.contains(number - 1) else { return }
+        let track = liveKit.tracks[number - 1]
         guard sound.fits(track.role) else {
             statusMessage = "\(sound.machine.name) läuft nicht auf Spur \(track.trackNumber) \(track.role.code). Nichts gesendet."
             return
@@ -161,6 +166,15 @@ extension AppModel {
             guard let there = RytmDeviceSound(raw: current.raw) else { return refuseFormat(.sound) }
             // The sound's own device data is the most complete; across formats, write over what is there.
             let base = sound.deviceRaw.flatMap { $0.count == current.raw.count ? RytmDeviceSound(raw: $0) : nil } ?? there
+            var next = current
+            next.number = UInt8(track.trackNumber - 1)
+            next.raw = base.writing(sound).raw
+            if !overwrite, VerifiedWrite.changedSinceSeen(current, next: next, seen: seen("Sound \(next.number)")) {
+                statusMessage = "Am Rytm wurde etwas geändert. Nichts gesendet."
+                soundQuestion = (sound, track.trackNumber)
+                overwriteQuestion = .sound
+                return
+            }
             let backup: URL
             do {
                 backup = try backUp(current)
@@ -170,9 +184,6 @@ extension AppModel {
             }
             var previous = current
             previous.number = UInt8(track.trackNumber - 1)
-            var next = current
-            next.number = UInt8(track.trackNumber - 1)
-            next.raw = base.writing(sound).raw
             let outcome = await verifiedSend(previous: previous, next: next)
             report(outcome, sent: "„\(sound.name)“ an Spur \(track.trackNumber)")
             log(outcome, object: .sound, number: UInt8(track.trackNumber - 1), backup: backup)

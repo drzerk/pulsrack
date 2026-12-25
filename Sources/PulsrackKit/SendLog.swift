@@ -28,8 +28,17 @@ public enum SendLog {
         (try? JSONDecoder().decode([SendRecord].self, from: Data(contentsOf: file(folder)))) ?? []
     }
 
+    /// The newest send that left something other than before on the device.
+    public static func lastToUndo(_ records: [SendRecord]) -> SendRecord? {
+        records.first { $0.outcome != .sendFailed && $0.outcome != .restored }
+    }
+
     public static func append(_ record: SendRecord, in folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A log that cannot be read is set aside, so its entries are not lost.
+        if let data = try? Data(contentsOf: file(folder)), (try? JSONDecoder().decode([SendRecord].self, from: data)) == nil {
+            try? FileManager.default.moveItem(at: file(folder), to: folder.appending(path: "sends-damaged-\(UUID().uuidString).json"))
+        }
         let all = [record] + read(in: folder).prefix(199)
         try JSONEncoder().encode(all).write(to: file(folder), options: .atomic)
     }
