@@ -60,6 +60,17 @@ enum Snapshot {
                     show(false)
                     try? await Task.sleep(for: .seconds(0.8))
                 }
+                if only?.contains("dialogs") ?? true {
+                    model.sidebar = .kit
+                    for (name, show) in [("ask", { model.overwriteQuestion = $0 ? .kit : nil }),
+                                         ("alert", { model.sendAlert = $0 ? "Der Rytm hatte etwas anderes. Der vorherige Stand wurde zurückgeschrieben. Was der Rytm stattdessen hatte (3 Bytes anders), liegt in „Backups“: Beispiel.syx" : nil })] as [(String, (Bool) -> Void)] {
+                        show(true)
+                        try? await Task.sleep(for: .seconds(1.2))
+                        capture(to: "\(dir)/dialog-\(name)-\(mode).png", window: NSApp.windows.first { $0.isSheet && $0.isVisible })
+                        show(false)
+                        try? await Task.sleep(for: .seconds(0.8))
+                    }
+                }
                 if only?.contains("stage") ?? true {
                     model.sidebar = .setlist
                     model.startPerforming()
