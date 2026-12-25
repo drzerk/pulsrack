@@ -209,8 +209,142 @@ Acceptance:
 - [snap] Every workspace (`kit`, `pattern`, `scenes`, `mixer`) and Settings tab renders cleanly in both Light and Dark mode with zero clipping, off-grid edges, or inactive window focus bugs.
 Status: done
 
+## M7: Safe writes (from the Elektrovault reference and PatchwERK)
+
+### S-017 Back up the target before every write
+As the user, when I send a Kit or Pattern to the Rytm, Pulsrack first saves what is in the target so I can get it back.
+Screens: elektrovault/INDEX.md S13
+Acceptance:
+- [unit] A send without a successful backup read does not write.
+- [manual] On the Rytm MKII the saved bytes restore the previous state.
+UX:
+- Surface: the existing send action; no new window.
+- Words: "Vorher gesichert"; on failure "Nicht gesendet: Sichern fehlgeschlagen".
+Status: todo
+
+### S-018 Verify a write by reading it back
+As the user, I see whether the device really holds what I sent.
+Screens: elektrovault/INDEX.md S13
+Depends: S-017
+Acceptance:
+- [unit] A differing read-back writes the saved bytes back and reports it.
+- [unit] A target that changed since I last saw it is not overwritten without asking.
+- [manual] Verified once on hardware for Kit and Pattern.
+UX:
+- Surface: status line at the send action; an alert only on mismatch.
+Status: todo
+
+### S-019 Undo the last send from a device history
+As the user, I open the list of sends and put the previous content back.
+Screens: elektrovault/INDEX.md S13
+Depends: S-017
+Acceptance:
+- [self] Each send adds an entry with time, target and backup.
+- [snap] History page lists device sends apart from library versions.
+UX:
+- Surface: a section on the existing History page.
+- Words: "Zurückholen".
+Status: todo
+
+## M8: Projects and patterns at a glance
+
+### S-020 See all patterns of a project by bank
+As the user, I browse banks A to H with 16 slots each and see what is in every slot.
+Screens: elektrovault/INDEX.md S3 S4
+Depends: S-017
+Acceptance:
+- [snap] Grid and sortable list, light and dark.
+- [unit] Reading a project never writes to the device.
+UX:
+- Surface: page in the Library, grid or list switch.
+- Empty state: "Noch kein Projekt gelesen" with a read button.
+Status: todo
+
+### S-021 Mark a pattern's state
+As the user, I mark a pattern as Idee, In Arbeit, Fertig or Live-bereit and filter by it.
+Screens: elektrovault/INDEX.md S3 S7
+Depends: S-020
+Acceptance:
+- [unit] State survives a new read of the device and a restart.
+- [snap] Filter chips and a Live-bereit collection.
+UX:
+- Surface: inline control in the inspector and context menu.
+Status: todo
+
+### S-022 Notice patterns changed on the device
+As the user, after reading again I see which patterns changed, and nothing of mine is overwritten.
+Screens: elektrovault/INDEX.md S3
+Depends: S-020
+Acceptance:
+- [unit] A changed pattern is marked and keeps my name, state and notes.
+UX:
+- Surface: a mark on the slot and one banner with "Markierungen löschen".
+Status: todo
+
+### S-023 Give a pattern a name, key and notes
+As the user, I write down what a pattern is and what to turn when I play it.
+Screens: elektrovault/INDEX.md S5 S6
+Depends: S-020
+Acceptance:
+- [self] Name, key and notes persist and are searchable.
+UX:
+- Surface: existing inspector.
+Status: todo
+
+## M9: Stage
+
+### S-024 Put one Rytm and one Four pattern into a set step
+As the user, a setlist step holds both instruments, with a note.
+Screens: elektrovault/INDEX.md S8
+Depends: S-020
+Acceptance:
+- [unit] Existing setlists load unchanged.
+- [snap] Step shows both instruments.
+Status: todo
+
+### S-025 Find patterns that fit
+As the user, I see which patterns on the other instrument fit in tempo and key.
+Screens: elektrovault/INDEX.md S5 S9
+Depends: S-023 S-024
+Acceptance:
+- [unit] Fit: at most 8 BPM apart and a compatible key.
+Status: todo
+
+### S-026 Perform the set from the keyboard
+As the user, I step through the set, see now and next, and send with Space.
+Screens: elektrovault/INDEX.md S10
+Depends: S-024
+Acceptance:
+- [snap] Perform view shows now, next and the list.
+- [unit] Nothing is sent without a cued step.
+- [manual] Both instruments change pattern together.
+Status: todo
+
+### S-027 Control the set from my phone
+As the user, I move to the next step from my phone on the same network.
+Screens: elektrovault/INDEX.md S10
+Depends: S-026
+Acceptance:
+- [unit] Requests without the pairing code are refused.
+- [manual] Works over a phone hotspot.
+Status: todo
+
+## M10: Sound pool
+
+### S-028 Group sounds my way
+As the user, I add nicknames, tags and groups to sounds and see which patterns use them.
+Screens: elektrovault/INDEX.md S12
+Depends: S-020
+Acceptance:
+- [unit] Nothing is renamed on the device.
+- [snap] Grouping by type, machine, tag and group.
+Status: todo
+
 ## Dropped
 
 - **Multitrack USB audio streaming & AU/VST plugin hosting**: Handled natively by Elektron Overbridge; Collider focuses on generative sound design, patterns, macros, and MIDI/SysEx control.
 - **Raw `.wav` sample waveform upload & audio slicing to `+Drive`**: Handled by Elektron Transfer.
 - **User accounts, cloud login, analytics, and telemetry**: Personal macOS studio instrument; 100% local data and offline-capable.
+- **Elektrovault sign-in, account and cloud sync**: local app, no accounts (S1, S2 account box).
+- **Elektrovault Digitone, Digitakt and Octatrack support**: the studio here is Rytm MKII and Four MKII (assumption, S2 S11).
+- **In-app updates and feedback form**: only for the vendor.
