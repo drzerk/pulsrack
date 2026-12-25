@@ -101,5 +101,6 @@ Kit, Pattern and Sound sends read the target, write a `.syx` backup and send not
 
 - [ ] **Step 1:** User saves the Rytm project, connects by USB and turns "Nur Lesen" off.
 - [ ] **Step 2:** Send one Kit, one Pattern, one Sound. Expected each: "Gesendet und geprüft." If a good send reports a mismatch, stop, compare the two dumps and exclude only the bytes the device demonstrably changes itself.
+- [ ] **Step 2b:** Send a Sound to track 2 and confirm it reports "gesendet und geprüft" (late answers are told apart by the track number the Rytm echoes; not yet seen on hardware).
 - [ ] **Step 3:** "Zurückholen" for each. Expected: the Rytm sounds as before.
 - [ ] **Step 4:** Set S-017, S-018, S-019 to `done` in `docs/STORIES.md` and note the result in `docs/HARDWARE_CAPABILITY_MATRIX.md`. Commit `Verified sending confirmed on the Rytm MKII`

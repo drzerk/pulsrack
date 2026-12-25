@@ -68,7 +68,7 @@ enum Snapshot {
                         try? await Task.sleep(for: .seconds(1.2))
                         capture(to: "\(dir)/dialog-\(name)-\(mode).png", window: NSApp.windows.first { $0.isSheet && $0.isVisible })
                         show(false)
-                        try? await Task.sleep(for: .seconds(0.8))
+                        try? await Task.sleep(for: .seconds(3))
                     }
                 }
                 if only?.contains("stage") ?? true {
