@@ -484,6 +484,8 @@ final class AppModel {
     var overwriteQuestion: ElektronSysEx.Object?
     /// Shown when a send had to be taken back.
     var sendAlert: String?
+    /// Where the content the last send replaced was saved.
+    @ObservationIgnored var keptNote = ""
     /// What was sent to the Rytm, newest first.
     var sendRecords: [SendRecord] = []
     /// What the Rytm's working memory held when Pulsrack last read or wrote it.

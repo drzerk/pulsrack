@@ -88,7 +88,7 @@ struct HistoryWorkspaceView: View {
         case .sendFailed: "Nicht gesendet"
         case .unverified: "Nicht geprüft"
         case .restored: "Zurückgeschrieben"
-        case .restoreFailed: "Unklar"
+        case .restoreFailed, .notRestored: "Unklar"
         }
     }
 

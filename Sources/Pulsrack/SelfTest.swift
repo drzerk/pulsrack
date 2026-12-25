@@ -380,6 +380,15 @@ enum SelfTest {
             model.statusMessage = ""
             model.undoSend(SendRecord(object: ElektronSysEx.Object.kit.rawValue, number: 0, backupFile: "none.syx", outcome: .verified))
             check("Read-only refuses to take back a send", model.statusMessage == AppModel.readOnlyRefusal && !model.isSysExBusy)
+            let liveBefore = model.liveKit
+            var unasked = [UInt8](repeating: 0, count: 2610)
+            unasked[3] = 6
+            model.isSysExBusy = true
+            model.statusMessage = ""
+            model.handleReceivedSysEx(ElektronSysEx.encode(ElektronSysEx.Dump(object: .kit, isWorking: true, number: 0, raw: unasked)))
+            check("A dump nobody asked for is ignored during a transfer",
+                  model.liveKit == liveBefore && model.statusMessage == "Während einer Übertragung empfangen. Nichts geändert.")
+            model.isSysExBusy = false
             let port = MIDIEndpointDescriptor(id: 7, name: "Elektron Analog Rytm MKII", isOverbridgePort: false)
             await model.discover(inputs: [port], outputs: [port]) { _, _, _ in nil }
             check("A silent port stays unconfirmed",

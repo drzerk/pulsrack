@@ -64,13 +64,7 @@ extension AppModel {
                 statusMessage = "Keine Antwort vom Rytm. Nichts gesendet."
                 return
             }
-            if !overwrite, VerifiedWrite.changedSinceSeen(current, seen: seenRaw[object]) {
-                statusMessage = "Am Rytm wurde etwas geändert. Nichts gesendet."
-                overwriteQuestion = object
-                return
-            }
             do {
-                let backup = try backUp(current)
                 var next = current
                 switch object {
                 case .kit:
@@ -87,6 +81,12 @@ extension AppModel {
                     statusMessage = "Der Rytm hat \(object.title) schon in diesem Stand."
                     return
                 }
+                if !overwrite, VerifiedWrite.changedSinceSeen(current, next: next, seen: seenRaw[object]) {
+                    statusMessage = "Am Rytm wurde etwas geändert. Nichts gesendet."
+                    overwriteQuestion = object
+                    return
+                }
+                let backup = try backUp(current)
                 let outcome = await verifiedSend(previous: current, next: next)
                 if object == .kit, outcome == .verified { deviceKit = next }
                 report(outcome, sent: object.title)
@@ -102,19 +102,29 @@ extension AppModel {
     /// Writes `next`, reads it back and puts `previous` back if the Rytm holds something else.
     func verifiedSend(previous: ElektronSysEx.Dump, next: ElektronSysEx.Dump) async -> VerifiedWrite.Outcome {
         let number = next.object == .sound ? next.number : 0
+        var kept: (file: String, differing: Int)?
+        keptNote = ""
         let outcome = await VerifiedWrite.run(previous: previous, next: next, send: { dump in
             await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(dump), to: self.midiProfile.selectedOutputID,
                                                    pacingMs: self.midiProfile.sysexPacingMs)
         }, read: {
             try? await Task.sleep(for: .milliseconds(500))
             return await self.fetchWorking(next.object, number: number)
+        }, keep: { there in
+            guard let url = try? self.backUp(there) else { return false }
+            let differing = zip(there.raw, next.raw).filter(!=).count + abs(there.raw.count - next.raw.count)
+            kept = (url.lastPathComponent, differing)
+            return true
         })
+        if let kept { keptNote = " Was der Rytm stattdessen hatte (\(kept.differing) Bytes anders), liegt in „Backups“: \(kept.file)" }
+        // A sound is part of the working Kit, so what was seen of the Kit no longer holds.
+        if next.object == .sound, outcome != .sendFailed { seenRaw[.kit] = nil }
         // Sounds differ per track, so only Kit and Pattern are remembered.
         if next.object != .sound {
             switch outcome {
             case .verified: seenRaw[next.object] = next.raw
             case .restored: seenRaw[next.object] = previous.raw
-            case .restoreFailed: seenRaw[next.object] = nil
+            case .restoreFailed, .notRestored: seenRaw[next.object] = nil
             case .sendFailed, .unverified: break
             }
         }
@@ -127,10 +137,13 @@ extension AppModel {
         case .sendFailed: statusMessage = "\(what) konnte nicht gesendet werden."
         case .unverified: statusMessage = "\(what) gesendet, aber nicht geprüft: keine Antwort vom Rytm. Vorher gesichert."
         case .restored:
-            statusMessage = "Der Rytm hatte etwas anderes. Der vorherige Stand wurde zurückgeschrieben."
+            statusMessage = "Der Rytm hatte etwas anderes. Der vorherige Stand wurde zurückgeschrieben." + keptNote
             sendAlert = statusMessage
         case .restoreFailed:
-            statusMessage = "Zurückschreiben nicht bestätigt. Die Sicherung liegt in „Backups“."
+            statusMessage = "Zurückschreiben nicht bestätigt. Die Sicherung liegt in „Backups“." + keptNote
+            sendAlert = statusMessage
+        case .notRestored:
+            statusMessage = "Nicht zurückgeschrieben: Der Stand am Rytm konnte nicht gesichert werden. Die Sicherung von vorher liegt in „Backups“."
             sendAlert = statusMessage
         }
     }
@@ -191,6 +204,9 @@ extension AppModel {
             if dump.object == pending.object, dump.isWorking == pending.isWorking, dump.isWorking || dump.number == pending.number {
                 finishPending(pending.id, with: dump)
             }
+        } else if isSysExBusy {
+            // Most likely a late answer: it must not replace the Kit or Pattern on screen.
+            statusMessage = "Während einer Übertragung empfangen. Nichts geändert."
         } else {
             load(dump)
         }
@@ -263,6 +279,10 @@ extension AppModel {
             if old.object == .sound {
                 current.number = number
                 old.number = number
+            }
+            guard VerifiedWrite.canPutBack(old, over: current) else {
+                statusMessage = "Diese Sicherung passt nicht zum jetzigen Format am Rytm. Nichts gesendet."
+                return
             }
             do {
                 let backup = try backUp(current)
