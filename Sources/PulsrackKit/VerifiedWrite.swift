@@ -4,6 +4,11 @@ public enum VerifiedWrite {
         case verified, sendFailed, unverified, restored, restoreFailed
     }
 
+    /// True when the device no longer holds what Pulsrack last saw there.
+    public static func changedSinceSeen(_ current: ElektronSysEx.Dump, seen: [UInt8]?) -> Bool {
+        seen.map { $0 != current.raw } ?? false
+    }
+
     public static func run(previous: ElektronSysEx.Dump, next: ElektronSysEx.Dump,
                            isolation: isolated (any Actor)? = #isolation,
                            send: (ElektronSysEx.Dump) async -> Bool,

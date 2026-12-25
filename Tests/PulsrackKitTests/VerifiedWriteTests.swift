@@ -58,3 +58,9 @@ private func run(_ device: StandIn) async -> VerifiedWrite.Outcome {
     let device = StandIn([[9], [9]])
     #expect(await run(device) == .restoreFailed)
 }
+
+@Test func changedOnlyWhenSeenAndDifferent() {
+    #expect(!VerifiedWrite.changedSinceSeen(dump([1]), seen: nil))
+    #expect(!VerifiedWrite.changedSinceSeen(dump([1]), seen: [1]))
+    #expect(VerifiedWrite.changedSinceSeen(dump([1]), seen: [2]))
+}

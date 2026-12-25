@@ -35,6 +35,20 @@ struct ContentView: View {
         .sheet(isPresented: Bindable(model).showAutoMix) { AutoMixView() }
         .sheet(isPresented: Bindable(model).showSetupAssistant) { SetupAssistant() }
         .sheet(isPresented: Bindable(model).showHelp) { HelpSheet() }
+        .confirmationDialog("Am Rytm wurde etwas geändert",
+                            isPresented: Binding(get: { model.overwriteQuestion != nil }, set: { if !$0 { model.overwriteQuestion = nil } }),
+                            presenting: model.overwriteQuestion) { object in
+            Button("Trotzdem senden", role: .destructive) { model.sendAnyway(object) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { object in
+            Text("Beim Senden wird das \(object.title) im Arbeitsspeicher ersetzt. Der jetzige Stand wird vorher gesichert.")
+        }
+        .alert("Senden nicht bestätigt",
+               isPresented: Binding(get: { model.sendAlert != nil }, set: { if !$0 { model.sendAlert = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.sendAlert ?? "")
+        }
         .task {
             AgentRouter.model = model
             AgentSocket.listen { AgentRouter.handle($0) }

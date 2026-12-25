@@ -164,17 +164,15 @@ extension AppModel {
             do {
                 try backUp(current)
             } catch {
-                statusMessage = "Sicherung fehlgeschlagen (\(error.localizedDescription)). Nichts gesendet."
+                statusMessage = "Nicht gesendet: Sichern fehlgeschlagen (\(error.localizedDescription))."
                 return
             }
+            var previous = current
+            previous.number = UInt8(track.trackNumber - 1)
             var next = current
             next.number = UInt8(track.trackNumber - 1)
             next.raw = base.writing(sound).raw
-            let sent = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(next), to: midiProfile.selectedOutputID,
-                                                              pacingMs: midiProfile.sysexPacingMs)
-            statusMessage = sent
-                ? "„\(sound.name)“ an Spur \(track.trackNumber) gesendet. Der vorherige Sound liegt in „Backups“."
-                : "Der Sound konnte nicht gesendet werden."
+            report(await verifiedSend(previous: previous, next: next), sent: "„\(sound.name)“ an Spur \(track.trackNumber)")
         }
     }
 }

@@ -480,6 +480,12 @@ final class AppModel {
     var midiInputs: [MIDIEndpointDescriptor] = []
     var statusMessage: String = "Rytm + Analog Four Live-Studio bereit"
     var isSysExBusy: Bool = false
+    /// Set when the Rytm changed since Pulsrack last saw it; a send then waits for a yes.
+    var overwriteQuestion: ElektronSysEx.Object?
+    /// Shown when a send had to be taken back.
+    var sendAlert: String?
+    /// What the Rytm's working memory held when Pulsrack last read or wrote it.
+    @ObservationIgnored var seenRaw: [ElektronSysEx.Object: [UInt8]] = [:]
     /// A dump Pulsrack asked for and is waiting on.
     @ObservationIgnored var pendingDump: PendingDump?
     /// Requests that ran out of time, whose answers may still arrive.

@@ -23,6 +23,7 @@ extension AppModel {
     func requestPatternFromRytmWorkbuffer() { receive(.pattern) }
     func pushKitToRytmWorkbuffer() { send(.kit) }
     func pushPatternToRytmWorkbuffer() { send(.pattern) }
+    func sendAnyway(_ object: ElektronSysEx.Object) { send(object, overwrite: true) }
 
     var canTransfer: Bool {
         guard pendingDump == nil else {
@@ -51,7 +52,7 @@ extension AppModel {
     }
 
     /// Reads first, keeps that answer as a backup file, then writes only what differs.
-    private func send(_ object: ElektronSysEx.Object) {
+    private func send(_ object: ElektronSysEx.Object, overwrite: Bool = false) {
         guard mayWrite, canTransfer else { return }
         isSysExBusy = true
         statusMessage = "\(object.title) wird zuerst am Rytm gelesen…"
@@ -63,6 +64,11 @@ extension AppModel {
                 statusMessage = "Keine Antwort vom Rytm. Nichts gesendet."
                 return
             }
+            if !overwrite, VerifiedWrite.changedSinceSeen(current, seen: seenRaw[object]) {
+                statusMessage = "Am Rytm wurde etwas geändert. Nichts gesendet."
+                overwriteQuestion = object
+                return
+            }
             do {
                 try backUp(current)
                 var next = current
@@ -70,7 +76,6 @@ extension AppModel {
                 case .kit:
                     guard let device = RytmDeviceKit(raw: current.raw) else { return refuseFormat(object) }
                     next.raw = device.writing(kit).raw
-                    deviceKit = next
                 case .pattern:
                     guard let device = RytmDevicePattern(raw: current.raw) else { return refuseFormat(object) }
                     next.raw = try device.writing(pattern).raw
@@ -78,19 +83,54 @@ extension AppModel {
                     return
                 }
                 guard next.raw != current.raw else {
+                    seenRaw[object] = current.raw
                     statusMessage = "Der Rytm hat \(object.title) schon in diesem Stand."
                     return
                 }
-                let sent = await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(next), to: midiProfile.selectedOutputID,
-                                                                  pacingMs: midiProfile.sysexPacingMs)
-                statusMessage = sent
-                    ? "\(object.title) in den Arbeitsspeicher des Rytm gesendet. Der vorherige Stand liegt in „Backups“."
-                    : "\(object.title) konnte nicht gesendet werden."
+                let outcome = await verifiedSend(previous: current, next: next)
+                if object == .kit, outcome == .verified { deviceKit = next }
+                report(outcome, sent: object.title)
             } catch RytmDevicePattern.Refusal.tooManyLocks(let needed) {
                 statusMessage = "Dieses Pattern braucht \(needed) P-Lock-Spuren; der Rytm hat 72. Nichts gesendet."
             } catch {
-                statusMessage = "Sicherung fehlgeschlagen (\(error.localizedDescription)). Nichts gesendet."
+                statusMessage = "Nicht gesendet: Sichern fehlgeschlagen (\(error.localizedDescription))."
             }
+        }
+    }
+
+    /// Writes `next`, reads it back and puts `previous` back if the Rytm holds something else.
+    func verifiedSend(previous: ElektronSysEx.Dump, next: ElektronSysEx.Dump) async -> VerifiedWrite.Outcome {
+        let number = next.object == .sound ? next.number : 0
+        let outcome = await VerifiedWrite.run(previous: previous, next: next, send: { dump in
+            await RytmMIDIService.shared.sendSysEx(ElektronSysEx.encode(dump), to: self.midiProfile.selectedOutputID,
+                                                   pacingMs: self.midiProfile.sysexPacingMs)
+        }, read: {
+            try? await Task.sleep(for: .milliseconds(500))
+            return await self.fetchWorking(next.object, number: number)
+        })
+        // Sounds differ per track, so only Kit and Pattern are remembered.
+        if next.object != .sound {
+            switch outcome {
+            case .verified: seenRaw[next.object] = next.raw
+            case .restored: seenRaw[next.object] = previous.raw
+            case .restoreFailed: seenRaw[next.object] = nil
+            case .sendFailed, .unverified: break
+            }
+        }
+        return outcome
+    }
+
+    func report(_ outcome: VerifiedWrite.Outcome, sent what: String) {
+        switch outcome {
+        case .verified: statusMessage = "\(what) gesendet und geprüft. Vorher gesichert."
+        case .sendFailed: statusMessage = "\(what) konnte nicht gesendet werden."
+        case .unverified: statusMessage = "\(what) gesendet, aber nicht geprüft: keine Antwort vom Rytm. Vorher gesichert."
+        case .restored:
+            statusMessage = "Der Rytm hatte etwas anderes. Der vorherige Stand wurde zurückgeschrieben."
+            sendAlert = statusMessage
+        case .restoreFailed:
+            statusMessage = "Zurückschreiben nicht bestätigt. Die Sicherung liegt in „Backups“."
+            sendAlert = statusMessage
         }
     }
 
@@ -160,6 +200,7 @@ extension AppModel {
         case .kit:
             guard let device = RytmDeviceKit(raw: dump.raw) else { return unreadable(dump.object) }
             deviceKit = dump
+            if dump.isWorking { seenRaw[.kit] = dump.raw }
             guard !liveKit.isLocked else { statusMessage = "Das Kit ist gesperrt. Nichts geändert."; return }
             keepVersion(kit: liveKit, reason: "Vor einem Kit vom Rytm")
             pushUndoSnapshot()
@@ -169,6 +210,7 @@ extension AppModel {
             statusMessage = "Kit „\(liveKit.name)“ empfangen (\(device.formatName))"
         case .pattern:
             guard let device = RytmDevicePattern(raw: dump.raw) else { return unreadable(dump.object) }
+            if dump.isWorking { seenRaw[.pattern] = dump.raw }
             keepVersion(pattern: livePattern, reason: "Vor einem Pattern vom Rytm")
             pushUndoSnapshot()
             livePattern = device.pattern(name: dump.isWorking ? "Rytm-Pattern" : ProjectSlotItem.slotCode(for: Int(dump.number)))
