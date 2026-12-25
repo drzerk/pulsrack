@@ -70,7 +70,7 @@ extension AppModel {
                 return
             }
             do {
-                try backUp(current)
+                let backup = try backUp(current)
                 var next = current
                 switch object {
                 case .kit:
@@ -90,6 +90,7 @@ extension AppModel {
                 let outcome = await verifiedSend(previous: current, next: next)
                 if object == .kit, outcome == .verified { deviceKit = next }
                 report(outcome, sent: object.title)
+                log(outcome, object: object, number: 0, backup: backup)
             } catch RytmDevicePattern.Refusal.tooManyLocks(let needed) {
                 statusMessage = "Dieses Pattern braucht \(needed) P-Lock-Spuren; der Rytm hat 72. Nichts gesendet."
             } catch {
@@ -223,6 +224,55 @@ extension AppModel {
 
     private func unreadable(_ object: ElektronSysEx.Object) {
         statusMessage = "Pulsrack kennt dieses Format von \(object.title) nicht. Nichts geändert."
+    }
+
+    func loadSendRecords() { sendRecords = SendLog.read(in: backupFolder) }
+
+    func backupURL(of record: SendRecord) -> URL { backupFolder.appending(path: record.backupFile) }
+
+    /// A log that cannot be written does not change what happened to the send.
+    func log(_ outcome: VerifiedWrite.Outcome, object: ElektronSysEx.Object, number: UInt8, backup: URL) {
+        try? SendLog.append(SendRecord(object: object.rawValue, number: number, backupFile: backup.lastPathComponent, outcome: outcome),
+                            in: backupFolder)
+        loadSendRecords()
+    }
+
+    func undoLastSend() {
+        loadSendRecords()
+        guard let last = sendRecords.first else { statusMessage = "Noch nichts gesendet."; return }
+        undoSend(last)
+    }
+
+    /// Puts back what was there before a send. It reads and backs up first, like every send.
+    func undoSend(_ record: SendRecord) {
+        guard mayWrite, canTransfer else { return }
+        guard let data = try? Data(contentsOf: backupURL(of: record)), var old = ElektronSysEx.parse(data),
+              old.object.rawValue == record.object else {
+            statusMessage = "Sicherung nicht gefunden. Nichts gesendet."
+            return
+        }
+        isSysExBusy = true
+        statusMessage = "\(old.object.title) wird zuerst am Rytm gelesen…"
+        Task {
+            defer { isSysExBusy = false }
+            let number = old.object == .sound ? record.number : 0
+            guard var current = await fetchWorking(old.object, number: number) else {
+                statusMessage = "Keine Antwort vom Rytm. Nichts gesendet."
+                return
+            }
+            if old.object == .sound {
+                current.number = number
+                old.number = number
+            }
+            do {
+                let backup = try backUp(current)
+                let outcome = await verifiedSend(previous: current, next: old)
+                report(outcome, sent: old.object.title)
+                log(outcome, object: old.object, number: number, backup: backup)
+            } catch {
+                statusMessage = "Nicht gesendet: Sichern fehlgeschlagen (\(error.localizedDescription))."
+            }
+        }
     }
 
     private var backupFolder: URL {

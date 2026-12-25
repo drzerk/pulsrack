@@ -161,8 +161,9 @@ extension AppModel {
             guard let there = RytmDeviceSound(raw: current.raw) else { return refuseFormat(.sound) }
             // The sound's own device data is the most complete; across formats, write over what is there.
             let base = sound.deviceRaw.flatMap { $0.count == current.raw.count ? RytmDeviceSound(raw: $0) : nil } ?? there
+            let backup: URL
             do {
-                try backUp(current)
+                backup = try backUp(current)
             } catch {
                 statusMessage = "Nicht gesendet: Sichern fehlgeschlagen (\(error.localizedDescription))."
                 return
@@ -172,7 +173,9 @@ extension AppModel {
             var next = current
             next.number = UInt8(track.trackNumber - 1)
             next.raw = base.writing(sound).raw
-            report(await verifiedSend(previous: previous, next: next), sent: "„\(sound.name)“ an Spur \(track.trackNumber)")
+            let outcome = await verifiedSend(previous: previous, next: next)
+            report(outcome, sent: "„\(sound.name)“ an Spur \(track.trackNumber)")
+            log(outcome, object: .sound, number: UInt8(track.trackNumber - 1), backup: backup)
         }
     }
 }

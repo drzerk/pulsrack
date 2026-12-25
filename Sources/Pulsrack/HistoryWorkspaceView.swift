@@ -18,6 +18,7 @@ struct HistoryWorkspaceView: View {
         @Bindable var model = model
         HStack(spacing: Space.xs) {
             VStack(spacing: 0) {
+                sends
                 HStack {
                     Text("VERSIONEN · \(shown.count)").font(.studio.weight(.heavy).monospacedDigit())
                     Spacer()
@@ -55,6 +56,40 @@ struct HistoryWorkspaceView: View {
         }
         .padding(Space.sm)
         .gridArea("history-page", inset: Space.sm)
+        .onAppear { model.loadSendRecords() }
+    }
+
+    @ViewBuilder
+    private var sends: some View {
+        if !model.sendRecords.isEmpty {
+            Text("AN DEN RYTM GESENDET · \(model.sendRecords.count)")
+                .font(.studio.weight(.heavy).monospacedDigit())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Space.sm)
+                .background(StudioSurface.cardHeader)
+            Table(model.sendRecords) {
+                TableColumn("Wann") { Text($0.date.formatted(date: .abbreviated, time: .standard)).monospacedDigit() }
+                TableColumn("Art") { Text(ElektronSysEx.Object(rawValue: $0.object)?.title ?? "?") }.width(64)
+                TableColumn("Ergebnis") { Text(result($0.outcome)).foregroundStyle(.secondary) }
+                TableColumn("") { record in
+                    Button("Zurückholen") { model.undoSend(record) }
+                        .controlSize(.mini)
+                        .disabled(model.isSysExBusy || !FileManager.default.fileExists(atPath: model.backupURL(of: record).path))
+                }
+                .width(96)
+            }
+            .frame(height: 140)
+        }
+    }
+
+    private func result(_ outcome: VerifiedWrite.Outcome) -> String {
+        switch outcome {
+        case .verified: "Geprüft"
+        case .sendFailed: "Nicht gesendet"
+        case .unverified: "Nicht geprüft"
+        case .restored: "Zurückgeschrieben"
+        case .restoreFailed: "Unklar"
+        }
     }
 
     @ViewBuilder

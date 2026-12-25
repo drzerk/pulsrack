@@ -377,6 +377,9 @@ enum SelfTest {
             model.statusMessage = ""
             model.pushKitToRytmWorkbuffer()
             check("Read-only refuses to send a Kit and says why", model.statusMessage == AppModel.readOnlyRefusal && !model.isSysExBusy)
+            model.statusMessage = ""
+            model.undoSend(SendRecord(object: ElektronSysEx.Object.kit.rawValue, number: 0, backupFile: "none.syx", outcome: .verified))
+            check("Read-only refuses to take back a send", model.statusMessage == AppModel.readOnlyRefusal && !model.isSysExBusy)
             let port = MIDIEndpointDescriptor(id: 7, name: "Elektron Analog Rytm MKII", isOverbridgePort: false)
             await model.discover(inputs: [port], outputs: [port]) { _, _, _ in nil }
             check("A silent port stays unconfirmed",

@@ -146,6 +146,8 @@ struct PulsrackApp: App {
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                 Button("Kit vom Rytm holen") { model.requestKitFromRytmWorkbuffer() }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
+                Button("Letztes Senden zurückholen") { model.undoLastSend() }
+                    .keyboardShortcut("z", modifiers: [.command, .option])
             }
         }
 

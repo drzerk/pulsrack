@@ -66,6 +66,12 @@ enum SeedData {
         model.keepVersion(kit: model.liveKit, reason: "Kept by hand")
         model.liveKit.tracks[1].level = 96
         model.historySelection = model.versions().first?.persistentModelID
+        // Two sends for the History page: one can be taken back, one has lost its backup file.
+        if Store.isOverridden,
+           let backup = try? model.backUp(ElektronSysEx.Dump(object: .kit, isWorking: true, number: 0, raw: [0])) {
+            model.log(.verified, object: .pattern, number: 0, backup: backup.appendingPathExtension("missing"))
+            model.log(.verified, object: .kit, number: 0, backup: backup)
+        }
         if let row = model.libraryRows().first {
             model.updateLibraryItem(row.id, tags: "techno, live", rating: 4, favorite: true)
             model.librarySelection = row.id
