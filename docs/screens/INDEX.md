@@ -1,6 +1,6 @@
 # Collider Reference Index & Archive Schema
 
-Reverse-engineered from [Collider.imazingapp](file:///Users/a/Documents/elektron%20collider/Collider.imazingapp) (`com.marcoskohler.Collider`, item ID `1024379666`) and verified against public Collider documentation.
+Reverse-engineered from an exported `Collider.imazingapp` backup (`com.marcoskohler.Collider`, item ID `1024379666`) and verified against public Collider documentation.
 
 ## 1. Screen & Mode Map (iPad Reference → Native macOS Workspace)
 

@@ -6,3 +6,7 @@ xcuserdata/
 .DS_Store
 .env*
 /shots/
+.superpowers/
+*.imazingapp
+*.pulsrackproj
+*.log

@@ -268,7 +268,7 @@ enum AgentCommands {
             params: [
                 .init(name: "path", required: true, help: "path to .imazingapp, preset folder, or .syx file"),
             ],
-            example: "pulsrack archive import --path \"/Users/a/Documents/elektron collider/Collider.imazingapp\" --json"
+            example: "pulsrack archive import --path \"~/Downloads/Collider.imazingapp\" --json"
         ) { args, model in
             let url = URL(fileURLWithPath: (try args.required("path") as NSString).expandingTildeInPath)
             FilePanels.importURL(url, into: model)

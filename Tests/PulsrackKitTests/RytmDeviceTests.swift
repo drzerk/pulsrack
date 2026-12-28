@@ -2,13 +2,19 @@ import Foundation
 import Testing
 @testable import PulsrackKit
 
-/// A private project dump on this Mac, never in git. Tests that need it are skipped without it.
-private let projectDump = URL(filePath: NSHomeDirectory())
-    .appending(path: "Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES/Rytm_Berlin_Techno_Template/Berlin_Techno_Template_Project.syx")
-private var hasDump: Bool { FileManager.default.fileExists(atPath: projectDump.path) }
+/// Optional local project `.syx` dump (`PULSRACK_TEST_SYX_DUMP=/path/to/Project.syx`), never in git.
+/// Corpus tests are skipped automatically when unset.
+private var projectDump: URL? {
+    guard let path = ProcessInfo.processInfo.environment["PULSRACK_TEST_SYX_DUMP"],
+          !path.isEmpty,
+          FileManager.default.fileExists(atPath: path) else { return nil }
+    return URL(filePath: path)
+}
+private var hasDump: Bool { projectDump != nil }
 
 private func dumps(_ object: ElektronSysEx.Object) throws -> [(frame: Data, dump: ElektronSysEx.Dump)] {
-    ProjectOrganizer.splitSysExFrames(try Data(contentsOf: projectDump)).compactMap { frame in
+    let dumpURL = try #require(projectDump)
+    return ProjectOrganizer.splitSysExFrames(try Data(contentsOf: dumpURL)).compactMap { frame in
         ElektronSysEx.parse(frame).flatMap { $0.object == object ? (frame, $0) : nil }
     }
 }
@@ -200,11 +206,11 @@ func writtenPatternValuesComeBack(size: Int) throws {
 }
 
 @Test(.enabled(if: hasDump)) func aRealProjectDumpImports() throws {
-    let project = ProjectOrganizer.importSysExBundle(try Data(contentsOf: projectDump), fallbackName: "Berlin")
-    #expect(project.rytmKits.count == 128)
-    #expect(project.rytmKits[0].name == "KIT 1")
-    let first = try #require(project.slots[0].rytmPattern)
-    #expect(first.bpm == 132)
-    #expect(first.tracks[0].steps[0].isEnabled && first.tracks[0].steps[4].isEnabled)
-    #expect(project.slots[0].rytmKitID == project.rytmKits[0].id)
+    let dumpURL = try #require(projectDump)
+    let project = ProjectOrganizer.importSysExBundle(try Data(contentsOf: dumpURL), fallbackName: "Imported")
+    #expect(!project.rytmKits.isEmpty)
+    #expect(!project.rytmKits[0].name.isEmpty)
+    let first = try #require(project.slots.compactMap(\.rytmPattern).first)
+    #expect((30.0...300.0).contains(first.bpm))
+    #expect(project.slots[0].rytmKitID != nil)
 }

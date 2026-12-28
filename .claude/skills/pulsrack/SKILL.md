@@ -22,7 +22,7 @@ Or in `claude_desktop_config.json` / `mcp_config.json`:
 {
   "mcpServers": {
     "pulsrack": {
-      "command": "/Users/a/Applications/Pulsrack.app/Contents/MacOS/Pulsrack",
+      "command": "/Users/<you>/Applications/Pulsrack.app/Contents/MacOS/Pulsrack",
       "args": ["mcp"]
     }
   }

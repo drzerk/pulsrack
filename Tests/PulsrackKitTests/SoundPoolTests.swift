@@ -2,10 +2,22 @@ import Foundation
 import Testing
 @testable import PulsrackKit
 
-/// Private sound files on this Mac, never in git. Tests that need them are skipped without them.
-private let folder = URL(filePath: NSHomeDirectory()).appending(path: "Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES")
-private let projectDump = folder.appending(path: "Rytm_Berlin_Techno_Template/Berlin_Techno_Template_Project.syx")
-private var hasFiles: Bool { FileManager.default.fileExists(atPath: projectDump.path) }
+/// Optional local sound corpus (`PULSRACK_TEST_SOUNDS_DIR` and/or `PULSRACK_TEST_SYX_DUMP`), never in git.
+/// Corpus tests are skipped automatically when unset.
+private var soundsFolder: URL? {
+    guard let path = ProcessInfo.processInfo.environment["PULSRACK_TEST_SOUNDS_DIR"],
+          !path.isEmpty,
+          FileManager.default.fileExists(atPath: path) else { return nil }
+    return URL(filePath: path)
+}
+private var projectDump: URL? {
+    guard let path = ProcessInfo.processInfo.environment["PULSRACK_TEST_SYX_DUMP"],
+          !path.isEmpty,
+          FileManager.default.fileExists(atPath: path) else { return nil }
+    return URL(filePath: path)
+}
+private var hasSoundsFolder: Bool { soundsFolder != nil }
+private var hasProjectDump: Bool { projectDump != nil }
 
 private func blankSound(_ size: Int) -> [UInt8] {
     var raw = [UInt8](repeating: 0, count: size)
@@ -54,7 +66,8 @@ func writtenSoundComesBack(size: Int) throws {
     #expect(SoundFiles.unpack(Data([0xAC, 0x11, 0xD3, 0x03, 0xAC, 0x01, 0x0C, 0, 0, 0, 3, 0x0F, 9, 9])) == nil)
 }
 
-@Test(.enabled(if: hasFiles)) func everyPrivatePresetAndPoolSoundRoundTrips() throws {
+@Test(.enabled(if: hasSoundsFolder)) func everyPrivatePresetAndPoolSoundRoundTrips() throws {
+    let folder = try #require(soundsFolder)
     var presets = 0, pooled = 0
     let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
     for case let url as URL in files where SoundFiles.extensions.contains(url.pathExtension.lowercased()) {
@@ -72,13 +85,12 @@ func writtenSoundComesBack(size: Int) throws {
             #expect(RytmTrackRole.allCases.contains { sound.fits($0) }, "\(sound.name)")
         }
     }
-    print("SOUNDS presets \(presets), from syx \(pooled)")
-    #expect(presets > 50)
-    #expect(pooled > 0)
+    #expect(presets + pooled > 0)
 }
 
-@Test(.enabled(if: hasFiles)) func aKitsTrackSoundIsAPoolSound() throws {
-    let frames = ProjectOrganizer.splitSysExFrames(try Data(contentsOf: projectDump))
+@Test(.enabled(if: hasProjectDump)) func aKitsTrackSoundIsAPoolSound() throws {
+    let dumpURL = try #require(projectDump)
+    let frames = ProjectOrganizer.splitSysExFrames(try Data(contentsOf: dumpURL))
     let dump = try #require(frames.lazy.compactMap(ElektronSysEx.parse).first { $0.object == .kit })
     let kit = try #require(RytmDeviceKit(raw: dump.raw))
     for track in 0..<12 {

@@ -146,18 +146,15 @@ struct PulsrackKitTests {
         #expect(input.receive([0xB0, 6, 91], profile: profile) == nil)
     }
 
-    @Test("Real Collider.imazingapp archive imports all 18 Kits and 8 Snapshot Banks with full fidelity")
+    @Test("Optional local .imazingapp archive imports Kits and Snapshot Banks with full fidelity")
     func importRealColliderArchive() throws {
-        let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
+        guard let path = ProcessInfo.processInfo.environment["PULSRACK_TEST_ARCHIVE"],
+              !path.isEmpty else { return }
+        let archiveURL = URL(fileURLWithPath: path)
         guard FileManager.default.fileExists(atPath: archiveURL.path) else { return }
         let imported = try ColliderArchiveImporter.importFromURL(archiveURL)
-        #expect(imported.kits.count == 18)
-        #expect(imported.snapshotBanks.count == 8)
-        #expect(imported.standaloneTracks.count == 4)
-        #expect(imported.standaloneMFX.count == 2)
-        #expect(imported.limitMasterFilterResonance == true)
-        #expect(imported.snapshotBanks.first?.slots.compactMap { $0 }.count == 12)
-        #expect(imported.kits.contains { $0.name.contains("DVCO + 808") })
+        #expect(!imported.kits.isEmpty)
+        #expect(imported.kits.allSatisfy { $0.tracks.count == 12 })
     }
 
     @Test("Analog Four flavors and Cross-Project Slot+Kit transfer preserve linked Rytm & A4 Kits cleanly")

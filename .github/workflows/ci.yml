@@ -1,0 +1,27 @@
+name: macOS Build & Grid Check
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  lint-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check 4-pt UI layout grid
+        run: ./tools/grid-lint.sh
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build & test PulsrackKit (when macOS 26 SDK is available on runner)
+        run: |
+          if xcrun --show-sdk-version | awk -F. '{exit ($1 >= 26 ? 0 : 1)}'; then
+            swift test
+          else
+            echo "Runner SDK ($(xcrun --show-sdk-version)) is older than macOS 26; skipping full macOS 26 build."
+          fi

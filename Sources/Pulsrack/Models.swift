@@ -644,9 +644,10 @@ final class AppModel {
             return
         }
 
-        let defaultArchive = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
-        if FileManager.default.isReadableFile(atPath: defaultArchive.path),
-           let imported = try? ColliderArchiveImporter.importFromURL(defaultArchive),
+        if let archivePath = ProcessInfo.processInfo.environment["PULSRACK_SEED_ARCHIVE"],
+           !archivePath.isEmpty,
+           FileManager.default.isReadableFile(atPath: archivePath),
+           let imported = try? ColliderArchiveImporter.importFromURL(URL(fileURLWithPath: archivePath)),
            !imported.kits.isEmpty {
             insertImportedResult(imported)
             return

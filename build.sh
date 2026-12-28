@@ -55,7 +55,14 @@ fi
 mkdir -p "$app/Contents/Resources/de.lproj"
 echo '"CFBundleName" = "Pulsrack";' > "$app/Contents/Resources/de.lproj/InfoPlist.strings"
 xattr -cr "$app"
-codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
+sign_flags=(--force --sign "$identity")
+if [[ -f "$here/Pulsrack.entitlements" ]]; then
+  sign_flags+=(--entitlements "$here/Pulsrack.entitlements")
+fi
+if [[ "$identity" == "Developer ID Application:"* || "${HARDENED_RUNTIME:-0}" == "1" ]]; then
+  sign_flags+=(--options runtime --timestamp)
+fi
+codesign "${sign_flags[@]}" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"
 # The CLI & MCP entrypoint on PATH (bama agent-cli skill).
 mkdir -p "$HOME/.local/bin"

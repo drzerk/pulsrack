@@ -223,8 +223,10 @@ enum SelfTest {
             let hat = model.liveKit.tracks[9]
             model.loadSelectedSound()
             check("A kick does not load onto the open hat", model.liveKit.tracks[9] == hat)
-            let presetFolder = URL(fileURLWithPath: "/Users/a/Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES/BERLIN KIT AR/Berlin Kit Sounds")
-            if FileManager.default.isReadableFile(atPath: presetFolder.path) {
+            if let presetPath = ProcessInfo.processInfo.environment["PULSRACK_SEED_PRESETS"],
+               !presetPath.isEmpty,
+               FileManager.default.isReadableFile(atPath: presetPath) {
+                let presetFolder = URL(fileURLWithPath: presetPath)
                 let had = model.allSounds().count
                 model.importSounds(from: [presetFolder])
                 let now = model.allSounds().count
@@ -412,11 +414,12 @@ enum SelfTest {
             check("Tempo stays in range for both patterns", model.livePattern.bpm == 300 && model.liveA4Pattern.bpm == 300)
             model.setTempo(136)
 
-            // Real Collider.imazingapp import verification
-            let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
-            if FileManager.default.isReadableFile(atPath: archiveURL.path) {
-                model.importColliderArchive(from: archiveURL)
-                check("Collider.imazingapp imports all 18 Kits into library", kits().count >= 18)
+            // Optional local archive import verification (set PULSRACK_TEST_ARCHIVE=/path/to/Collider.imazingapp)
+            if let archivePath = ProcessInfo.processInfo.environment["PULSRACK_TEST_ARCHIVE"],
+               !archivePath.isEmpty,
+               FileManager.default.isReadableFile(atPath: archivePath) {
+                model.importColliderArchive(from: URL(fileURLWithPath: archivePath))
+                check("Archive import loads Kits into library", !kits().isEmpty)
             }
 
             // The transport against a destination of the test's own, and quitting while the clock runs.

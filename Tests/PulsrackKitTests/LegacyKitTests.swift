@@ -53,13 +53,13 @@ private func old(_ page: inout RytmPage, destinationMax: Int, value: Int) {
     #expect(new.tracks[1].machine == .syRaw)
 }
 
-private let archive = URL(filePath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
+private let archivePath = ProcessInfo.processInfo.environment["PULSRACK_TEST_ARCHIVE"] ?? ""
 
-@Test(.enabled(if: FileManager.default.fileExists(atPath: archive.path)))
+@Test(.enabled(if: !archivePath.isEmpty && FileManager.default.fileExists(atPath: archivePath)))
 func theWholeArchiveArrivesInDeviceNumbering() throws {
-    let result = try ColliderArchiveImporter.importFromURL(archive)
+    let result = try ColliderArchiveImporter.importFromURL(URL(fileURLWithPath: archivePath))
     let kits = result.kits + result.snapshotBanks.flatMap { $0.slots.compactMap { $0 } }
-    #expect(kits.count >= 18)
+    #expect(!kits.isEmpty)
     for kit in kits {
         #expect(!kit.needsUpgrade, "\(kit.name)")
         for track in kit.tracks {

@@ -14,10 +14,10 @@ enum SeedData {
         let context = model.container.mainContext
         guard ((try? context.fetchCount(FetchDescriptor<KitDocument>())) ?? 0) == 0 else { return }
 
-        // If the user's real Collider.imazingapp is readable, load its authentic presets into the snapshot store!
-        let archiveURL = URL(fileURLWithPath: "/Users/a/Documents/elektron collider/Collider.imazingapp")
-        if FileManager.default.isReadableFile(atPath: archiveURL.path),
-           let imported = try? ColliderArchiveImporter.importFromURL(archiveURL),
+        if let archivePath = ProcessInfo.processInfo.environment["PULSRACK_SEED_ARCHIVE"],
+           !archivePath.isEmpty,
+           FileManager.default.isReadableFile(atPath: archivePath),
+           let imported = try? ColliderArchiveImporter.importFromURL(URL(fileURLWithPath: archivePath)),
            !imported.kits.isEmpty {
             model.insertImportedResult(imported)
         } else {
@@ -44,10 +44,11 @@ enum SeedData {
             }
         }
 
-        // Real presets if this Mac has them, else the sounds of the seeded Kit.
-        let presets = URL(fileURLWithPath: "/Users/a/Documents/ELEKTRON PROJEKTE - ANOTHER MASCHINES/BERLIN KIT AR/Berlin Kit Sounds")
-        if FileManager.default.isReadableFile(atPath: presets.path) {
-            model.importSounds(from: [presets])
+        // Optional external preset folder via PULSRACK_SEED_PRESETS, else the sounds of the seeded Kit.
+        if let presetPath = ProcessInfo.processInfo.environment["PULSRACK_SEED_PRESETS"],
+           !presetPath.isEmpty,
+           FileManager.default.isReadableFile(atPath: presetPath) {
+            model.importSounds(from: [URL(fileURLWithPath: presetPath)])
         } else {
             model.addSounds(model.liveKit.tracks.map { PoolSound(track: $0, origin: model.liveKit.name) })
         }
