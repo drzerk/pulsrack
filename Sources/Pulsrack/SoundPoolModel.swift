@@ -23,7 +23,7 @@ extension AppModel {
 
     var selectedSound: SoundDocument? {
         guard let id = selectedSoundID else { return nil }
-        return allSounds().first { $0.persistentModelID == id }
+        return container.mainContext.model(for: id) as? SoundDocument
     }
 
     /// Adds what is not there yet. Returns how many were new.

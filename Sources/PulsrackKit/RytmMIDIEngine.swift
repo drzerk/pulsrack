@@ -281,7 +281,8 @@ public enum RytmMIDICodec {
         return msg
     }
 
-    /// Encodes a `RytmKit` into a self-contained `.syx` SysEx dump for saving/sharing and workbuffer transfer.
+    /// Encodes a `RytmKit` as JSON wrapped in a Pulsrack-internal `.syx` envelope for local file round-trips
+    /// when no hardware raw dump template is available. Live hardware transfers always use `ElektronSysEx` + `RytmDeviceKit`.
     public static func exportKitSysEx(_ kit: RytmKit, slot: UInt8 = 0, workbuffer: Bool = true) throws -> Data {
         let json = try JSONEncoder().encode(kit)
         return encodeSysExMessage(kind: .kit, slot: slot, workbuffer: workbuffer, payload: json)
@@ -414,11 +415,12 @@ public actor RytmMIDIService {
         start(onSysEx: onSysExReceived)
         guard let endpoint = Self.findEndpoint(uniqueID: destID, isDestination: true) else { return }
 
-        var packetBuffer = [UInt8](repeating: 0, count: 256)
+        let bufferSize = max(256, bytes.count + 64)
+        var packetBuffer = [UInt8](repeating: 0, count: bufferSize)
         packetBuffer.withUnsafeMutableBytes { rawBuf in
             guard let listPtr = rawBuf.baseAddress?.assumingMemoryBound(to: MIDIPacketList.self) else { return }
             let pkt = MIDIPacketListInit(listPtr)
-            _ = MIDIPacketListAdd(listPtr, 256, pkt, 0, bytes.count, bytes)
+            guard MIDIPacketListAdd(listPtr, bufferSize, pkt, 0, bytes.count, bytes) != nil else { return }
             MIDISend(outPort, endpoint, listPtr)
         }
     }
@@ -446,7 +448,7 @@ public actor RytmMIDIService {
             endpoints[message.destination] = endpoint
             var list = MIDIPacketList()
             let packet = MIDIPacketListInit(&list)
-            _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, message.bytes.count, message.bytes)
+            guard MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet, message.hostTime, message.bytes.count, message.bytes) != nil else { continue }
             MIDISend(outPort, endpoint, &list)
         }
     }

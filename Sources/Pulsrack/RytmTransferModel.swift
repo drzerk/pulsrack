@@ -253,7 +253,9 @@ extension AppModel {
 
     func loadSendRecords() { sendRecords = SendLog.read(in: backupFolder) }
 
-    func backupURL(of record: SendRecord) -> URL { backupFolder.appending(path: record.backupFile) }
+    func backupURL(of record: SendRecord) -> URL {
+        backupFolder.appending(path: (record.backupFile as NSString).lastPathComponent)
+    }
 
     /// A log that cannot be written does not change what happened to the send.
     func log(_ outcome: VerifiedWrite.Outcome, object: ElektronSysEx.Object, number: UInt8, backup: URL) {

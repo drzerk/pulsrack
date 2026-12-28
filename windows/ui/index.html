@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulsrack — Elektron Analog Rytm & Analog Four Studio</title>
+<style>
+:root[data-theme="dark"] {
+  --bg: #0c0d10;
+  --panel: #14161b;
+  --card: #1b1e25;
+  --card-hi: #242833;
+  --border: rgba(255,255,255,0.09);
+  --text: #eef0f5;
+  --muted: #939ab0;
+  --accent: #18b89a;
+  --accent-glow: rgba(24,184,154,0.26);
+  --amber: #e29d3e;
+  --crimson: #e05263;
+  --violet: #9d6bff;
+}
+:root[data-theme="light"] {
+  --bg: #eff1f5;
+  --panel: #ffffff;
+  --card: #f6f7fa;
+  --card-hi: #e9ecf2;
+  --border: rgba(15,20,32,0.12);
+  --text: #151821;
+  --muted: #5c6378;
+  --accent: #0e8f76;
+  --accent-glow: rgba(14,143,118,0.18);
+  --amber: #c27b18;
+  --crimson: #c9384a;
+  --violet: #7747d9;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background .2s, color .2s; }
+header {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; letter-spacing: 0.06em; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.led { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.pill {
+  padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+  color: var(--text); font-size: 12px; cursor: pointer; transition: transform .15s, border-color .15s, background .15s;
+}
+.pill:hover { border-color: var(--accent); transform: translateY(-1px); }
+.pill.active { background: var(--accent); color: #061310; font-weight: 600; border-color: var(--accent); }
+.pill.gate-locked { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+.pill.gate-open { border-color: var(--crimson); color: var(--crimson); font-weight: 600; }
+.spacer { flex: 1; }
+.shell { flex: 1; display: flex; overflow: hidden; }
+nav {
+  width: 88px; background: var(--panel); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 8px; gap: 6px;
+}
+.nav-btn {
+  padding: 10px 4px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; text-align: center;
+}
+.nav-btn.active { background: var(--card-hi); color: var(--accent); border-color: var(--border); }
+main { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: 340px 1fr; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
+.pad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.drum-pad {
+  aspect-ratio: 1.15; border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+  color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; transition: all .14s;
+}
+.drum-pad.selected {
+  border-color: var(--accent); background: var(--accent-glow);
+  box-shadow: inset 0 0 18px var(--accent-glow), 0 0 12px var(--accent-glow);
+}
+.drum-pad .role { font-weight: 700; font-size: 13px; }
+.drum-pad .mac { font-size: 10px; color: var(--muted); }
+.blocks-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.param-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.param-row label { width: 42px; font-weight: 600; color: var(--muted); }
+.param-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.param-row span { width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.flavors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.step-row { display: grid; grid-template-columns: 74px repeat(16, 1fr); gap: 5px; align-items: center; margin-bottom: 6px; }
+.step-led {
+  height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); cursor: pointer;
+}
+.step-led.on { background: var(--crimson); border-color: #ff8090; box-shadow: 0 0 8px rgba(224,82,99,0.55); }
+.mixer-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+.strip { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px; text-align: center; }
+.xy-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.xy-pad {
+  height: 170px; border-radius: 12px; background: radial-gradient(circle at center, var(--card-hi), var(--bg));
+  border: 1px solid var(--border); position: relative; cursor: crosshair; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 300; color: var(--muted); user-select: none;
+}
+.xy-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); position: absolute; pointer-events: none; box-shadow: 0 0 12px var(--accent); }
+.copilot-drawer {
+  width: 330px; background: var(--panel); border-left: 1px solid var(--border); padding: 14px;
+  display: none; flex-direction: column; gap: 10px;
+}
+.copilot-drawer.open { display: flex; }
+footer {
+  padding: 7px 16px; font-size: 12px; color: var(--muted); background: var(--panel);
+  border-top: 1px solid var(--border); display: flex; justify-content: space-between;
+}
+select, input[type=text], input[type=number] {
+  background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="led"></span> PULSRACK <span style="font-weight:400;color:var(--muted);font-size:12px">RYTM OS 1.70 + ANALOG FOUR</span></div>
+  <span id="kitBadge" class="pill">BERLIN WAREHOUSE</span>
+  <label style="font-size:12px;color:var(--muted)">BPM <input id="bpmInput" type="number" min="60" max="220" value="134" style="width:64px" onchange="setBPM(this.value)"></label>
+  <select id="midiOutSelect" onchange="setMIDIPort(this.value)"><option value="-1">MIDI Out: Keiner</option></select>
+  <div class="spacer"></div>
+  <button class="pill" onclick="exportSyx()">.syx Export</button>
+  <label class="pill" style="cursor:pointer">.syx / Projekt Import<input type="file" accept=".syx,.pulsrackproj,.json" style="display:none" onchange="importFile(this)"></label>
+  <button class="pill" onclick="sendKitToHardware()">Kit an Rytm senden</button>
+  <button id="gateBtn" class="pill gate-locked" onclick="toggleGate()">🔒 Nur Lesen</button>
+  <button class="pill" onclick="toggleTheme()" title="Hell / Dunkel / System (Ctrl+Shift+D)">☀/☾</button>
+  <button class="pill" onclick="toggleCoPilot()">✨ KI-Co-Pilot</button>
+</header>
+
+<div class="shell">
+  <nav id="navRail"></nav>
+  <main id="workspace"></main>
+  <aside id="copilot" class="copilot-drawer">
+    <h3 style="font-size:13px">✨ KI Live-Act Dirigent</h3>
+    <p style="font-size:12px;color:var(--muted)">Steuert Analog Rytm (34 Maschinen, Euklid) & Analog Four harmonisch gekoppelt — funktioniert auch komplett offline auf der Bühne.</p>
+    <div class="flavors">
+      <button class="pill" onclick="askAI('134 BPM Hypnotic Techno mit Subs & Berlin Lead')">Hypnotic Techno</button>
+      <button class="pill" onclick="askAI('Electro Acid 303 auf SY Raw')">Acid 303 + SY Raw</button>
+      <button class="pill" onclick="askAI('Dub Chords & Dilla 5/16 Hats')">Dub Chords</button>
+      <button class="pill" onclick="askAI('Live-Set mit 8 Wellen bauen')">80-Min Show</button>
+    </div>
+    <input id="aiInput" type="text" placeholder="z. B. Dub Techno in F-Moll mit 5/16 Hats..." onkeydown="if(event.key==='Enter')askAI(this.value)">
+    <button class="pill active" onclick="askAI(document.getElementById('aiInput').value)">Ausführen</button>
+    <div id="aiLog" style="flex:1;overflow-y:auto;font-size:12px;line-height:1.45;color:var(--text);background:var(--card);padding:10px;border-radius:10px"></div>
+  </aside>
+</div>
+
+<footer>
+  <span id="statusBar">Bereit · Nur Lesen aktiv</span>
+  <span>Tastenkürzel: Ctrl+1..7 Ansichten · Ctrl+K KI · Ctrl+Shift+D Design</span>
+</footer>
+
+<script>
+const TOKEN = "__PULSRACK_CSRF_TOKEN__";
+const PAGES = [
+  {id:"kit", label:"1 · Kit"},
+  {id:"mixer", label:"2 · Mixer"},
+  {id:"pattern", label:"3 · Pattern"},
+  {id:"a4", label:"4 · Four"},
+  {id:"projects", label:"5 · A↔B"},
+  {id:"setlist", label:"6 · Setlist"},
+  {id:"history", label:"7 · Verlauf"}
+];
+let currentPage = "kit";
+let app = null;
+let themeMode = localStorage.getItem("pulsrack-theme") || "dark";
+
+function applyTheme() {
+  const resolved = themeMode === "system"
+    ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : themeMode;
+  document.documentElement.setAttribute("data-theme", resolved);
+}
+function toggleTheme() {
+  themeMode = themeMode === "dark" ? "light" : themeMode === "light" ? "system" : "dark";
+  localStorage.setItem("pulsrack-theme", themeMode);
+  applyTheme();
+}
+applyTheme();
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: {"Content-Type":"application/json", "X-Pulsrack-Token": TOKEN},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.error || "Fehler"); return null; }
+  if (data.state) { app = data; render(); }
+  return data;
+}
+function act(command, args={}) { return api("/api/action", {command, args}); }
+
+function toggleGate() { act("midi config", {readOnly: String(!app.state.readOnly)}); }
+function setMIDIPort(v) { act("midi config", {outPort: String(v), readOnly: String(app.state.readOnly)}); }
+function setBPM(v) { act("pattern generate", {bpm: String(v)}); }
+function sendKitToHardware() { act("midi send kit", {}); }
+function toggleCoPilot() { document.getElementById("copilot").classList.toggle("open"); }
+
+async function askAI(prompt) {
+  if (!prompt) return;
+  await act("copilot prompt", {prompt});
+  const log = document.getElementById("aiLog");
+  log.innerHTML = `<div style="margin-bottom:8px"><b>Prompt:</b> ${prompt}<br><span style="color:var(--accent)">${app.state.statusMessage}</span></div>` + log.innerHTML;
+}
+
+async function exportSyx() {
+  const d = await api("/api/syx-export");
+  if (!d) return;
+  const bin = atob(d.base64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([arr], {type:"application/octet-stream"}));
+  a.download = d.filename;
+  a.click();
+}
+function importFile(inp) {
+  const f = inp.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const b64 = btoa(String.fromCharCode(...new Uint8Array(r.result)));
+    api("/api/syx-import", {filename: f.name, base64: b64});
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function render() {
+  if (!app) return;
+  const s = app.state;
+  document.getElementById("kitBadge").textContent = s.liveKit.name;
+  document.getElementById("bpmInput").value = Math.round(s.livePattern.bpm);
+  document.getElementById("statusBar").textContent = s.statusMessage + ` · Theme: ${themeMode.toUpperCase()}`;
+  const gate = document.getElementById("gateBtn");
+  gate.textContent = s.readOnly ? "🔒 Nur Lesen" : "⚡ Schreiben frei";
+  gate.className = "pill " + (s.readOnly ? "gate-locked" : "gate-open");
+
+  const sel = document.getElementById("midiOutSelect");
+  sel.innerHTML = `<option value="-1">MIDI Out: Keiner</option>` +
+    app.midiOutputs.map(p => `<option value="${p.id}" ${p.id===s.midiOutPort?"selected":""}>MIDI: ${p.name}</option>`).join("");
+
+  document.getElementById("navRail").innerHTML = PAGES.map(p =>
+    `<button class="nav-btn ${currentPage===p.id?"active":""}" onclick="currentPage='${p.id}';render()">${p.label}</button>`
+  ).join("");
+
+  const ws = document.getElementById("workspace");
+  if (currentPage === "kit") renderKit(ws, s);
+  else if (currentPage === "mixer") renderMixer(ws, s);
+  else if (currentPage === "pattern") renderPattern(ws, s);
+  else if (currentPage === "a4") renderA4(ws, s);
+  else if (currentPage === "projects") renderProjects(ws, s);
+  else if (currentPage === "setlist") renderSetlist(ws, s);
+  else renderHistory(ws, s);
+}
+
+function renderKit(ws, s) {
+  const tr = s.liveKit.tracks[s.selectedTrack - 1];
+  const cat = app.trackCatalog[s.selectedTrack - 1];
+  const pads = [8,9,10,11, 4,5,6,7, 0,1,2,3].map(idx => {
+    const t = s.liveKit.tracks[idx];
+    return `<button class="drum-pad ${t.number===s.selectedTrack?"selected":""}" onclick="act('select track',{track:'${t.number}'})">
+      <span class="role">${t.number} · ${t.role} ${t.locked?"🔒":""}</span>
+      <span class="mac">${t.machine}</span>
+    </button>`;
+  }).join("");
+  const macOpts = cat.allowedMachines.map(m => `<option ${m===tr.machine?"selected":""}>${m}</option>`).join("");
+  const block = (title, page, obj) => `<div class="card"><h3>${title}</h3>` +
+    Object.entries(obj).map(([k,v]) => `<div class="param-row"><label>${k}</label>
+      <input type="range" min="${k==='TUN'?-64:0}" max="127" value="${v}" onchange="act('params set',{track:'${tr.number}',page:'${page}',param:'${k}',value:this.value})">
+      <span>${v}</span></div>`).join("") + `</div>`;
+
+  ws.innerHTML = `<div class="grid-2">
+    <div class="card">
+      <h3>Analog Rytm MKII · 12 Drum Voices</h3>
+      <div class="pad-grid">${pads}</div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <select style="flex:1" onchange="act('tracks update',{track:'${tr.number}',machine:this.value})">${macOpts}</select>
+        <button class="pill ${tr.locked?'active':''}" onclick="act('tracks update',{track:'${tr.number}',lock:'${!tr.locked}'})">${tr.locked?'🔒 Gesperrt':'Sperren'}</button>
+      </div>
+      <h3 style="margin-top:14px">Kit Flavors & 12-Slot Morphing</h3>
+      <div class="flavors">
+        ${["Subs","Tonal","Snap","Dark","Dirty","Sparkle"].map(f => `<button class="pill" onclick="act('flavor roll',{flavor:'${f}'})">${f}</button>`).join("")}
+      </div>
+      <div class="param-row" style="margin-top:10px">
+        <label>K1↔K2</label>
+        <input type="range" min="0" max="100" value="0" oninput="act('snapshots morph',{'slot-a':'1','slot-b':'2',percent:this.value})">
+        <button class="pill" onclick="act('snapshots capture',{slot:'1'})">Save K1</button>
+        <button class="pill" onclick="act('snapshots capture',{slot:'2'})">Save K2</button>
+      </div>
+    </div>
+    <div class="blocks-6">
+      ${block("TRG · Trigger","trig",tr.trig)}
+      ${block("SYN · "+tr.machine,"synth",tr.synth)}
+      ${block("SMP · Sample","sample",tr.sample)}
+      ${block("FLT · Analog Filter","filter",tr.filter)}
+      ${block("AMP · Overdrive & Sends","amp",tr.amp)}
+      ${block("LFO · Modulation","lfo",tr.lfo)}
+    </div>
+  </div>`;
+}
+
+function renderMixer(ws, s) {
+  const strips = s.liveKit.tracks.map(t => `<div class="strip">
+    <div style="font-size:11px;font-weight:700">${t.role}</div>
+    <input type="range" min="0" max="127" value="${t.level}" style="writing-mode:vertical-lr;direction:rtl;height:120px;margin:8px 0"
+      onchange="act('tracks update',{track:'${t.number}',level:this.value})">
+    <div style="font-size:11px">${t.level}</div>
+    <button class="pill ${t.muted?'gate-open':''}" style="margin-top:6px;padding:3px 7px" onclick="act('tracks update',{track:'${t.number}',mute:'${!t.muted}'})">M</button>
+  </div>`).join("");
+  const xy = (id, label) => `<div class="xy-pad" onmousemove="if(event.buttons===1)moveXY(event,'${id}',this)" onclick="moveXY(event,'${id}',this)">
+    ${label}<div class="xy-dot" style="left:55%;top:45%"></div></div>`;
+  ws.innerHTML = `<div class="card"><h3>12-Channel Console</h3><div class="mixer-grid">${strips}</div></div>
+    <div class="xy-row">${xy("filter","Filter")}${xy("drive","Drive")}${xy("fx","FX")}</div>`;
+}
+function moveXY(ev, pad, el) {
+  const r = el.getBoundingClientRect();
+  const x = Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left)/r.width))*127);
+  const y = Math.round(Math.max(0, Math.min(1, 1 - (ev.clientY - r.top)/r.height))*127);
+  const dot = el.querySelector(".xy-dot");
+  dot.style.left = ((ev.clientX - r.left)/r.width*100) + "%";
+  dot.style.top = ((ev.clientY - r.top)/r.height*100) + "%";
+  act("xy pad", {pad, x:String(x), y:String(y)});
+}
+
+function renderPattern(ws, s) {
+  const rows = s.liveKit.tracks.map((t, ti) => {
+    const leds = Array.from({length:16}, (_, si) => {
+      const on = s.livePattern.tracks[ti].steps[si].enabled;
+      return `<button class="step-led ${on?'on':''}" onclick="act('pattern toggle',{track:'${t.number}',step:'${si+1}'})"></button>`;
+    }).join("");
+    return `<div class="step-row"><span style="font-size:11px;font-weight:700">${t.number} ${t.role}</span>${leds}</div>`;
+  }).join("");
+  ws.innerHTML = `<div class="card">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">64-Step Euclidean & Dilla Sequencer</h3>
+      <div class="spacer"></div>
+      <button class="pill" onclick="act('pattern generate',{track:String(app.state.selectedTrack),pulses:'5',steps:'16',humanize:'true'})">5/16 Euklid + Dilla (Spur ${s.selectedTrack})</button>
+      <button class="pill" onclick="act('pattern generate',{track:String(app.state.selectedTrack),pulses:'4',steps:'16'})">4/4 Straight</button>
+    </div>${rows}</div>`;
+}
+
+function renderA4(ws, s) {
+  const cards = s.liveA4.voices.map(v => `<div class="card">
+    <h3>Voice ${v.number} · ${v.name}</h3>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">OSC1: ${v.wave1} · OSC2: ${v.wave2}</div>
+    <div class="param-row"><label>CUT</label><input type="range" min="0" max="127" value="${v.cutoff}" disabled><span>${v.cutoff}</span></div>
+    <div class="param-row"><label>RES</label><input type="range" min="0" max="127" value="${v.reso}" disabled><span>${v.reso}</span></div>
+    <div class="param-row"><label>DEC</label><input type="range" min="0" max="127" value="${v.decay}" disabled><span>${v.decay}</span></div>
+    <div class="param-row"><label>REV</label><input type="range" min="0" max="127" value="${v.reverb}" disabled><span>${v.reverb}</span></div>
+  </div>`).join("");
+  ws.innerHTML = `<div class="card"><h3>Analog Four MKII · Harmonische Klangrezepte (${s.liveA4.root} ${s.liveA4.scale})</h3>
+    <div class="flavors">${["Acid 303","Dub Chords","Sub Bass","Berlin Lead","Warm Pad","FM Pluck"].map(f =>
+      `<button class="pill ${s.liveA4.flavor===f?'active':''}" onclick="act('a4 flavor',{flavor:'${f}'})">${f}</button>`).join("")}
+    </div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">${cards}</div>`;
+}
+
+function renderProjects(ws, s) {
+  const list = (slots, side) => slots.slice(0, 8).map((sl, i) =>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:12px">
+      <span><b>${sl.code}</b> · ${sl.filled ? sl.kitName + " + " + sl.a4Name : "Leer"}</span>
+      ${sl.filled ? `<button class="pill" onclick="act('project transfer',{direction:'${side}',sourceSlot:'${i}',targetSlot:'${i}'})">${side==='A2B'?'→ Projekt B':'← Projekt A'}</button>` : ''}
+    </div>`).join("");
+  ws.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card"><h3>Projekt A (Slots A01–A08)</h3>${list(s.projectA,"A2B")}</div>
+    <div class="card"><h3>Projekt B (Konfliktfreier Slot+Kit-Transfer)</h3>${list(s.projectB,"B2A")}</div>
+  </div>`;
+}
+
+function renderSetlist(ws, s) {
+  const rows = s.setlist.map(e => `<div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+    <div><b>${e.title}</b> (${e.bars} Takte · ${e.bpm} BPM)<div style="font-size:12px;color:var(--muted)">${e.notes}</div></div>
+    <span class="pill">${e.a4Kit.flavor}</span>
+  </div>`).join("");
+  ws.innerHTML = `<div class="card"><div style="display:flex;gap:8px;align-items:center">
+    <h3 style="margin:0">Live-Show & Setlist Generator</h3><div class="spacer"></div>
+    <button class="pill active" onclick="act('set build',{title:'80-Minuten Live Show',arc:'waves'})">80-Minuten Show für Rytm + Four bauen</button>
+    <button class="pill" onclick="act('set build',{title:'Club Set',arc:'classic'})">Klassischer 6-Phasen-Bogen</button>
+  </div></div><div>${rows || '<div class="card">Noch keine Setlist gebaut — klicke oben rechts auf „80-Minuten Show bauen“.</div>'}</div>`;
+}
+
+function renderHistory(ws, s) {
+  const rows = (s.sendHistory || []).map(r => `<div style="padding:8px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:12px">
+    <b>${r.timestamp}</b> · ${r.object} · <span style="color:var(--accent)">${r.outcome}</span> · Backup: <code>${r.backupFile}</code>
+  </div>`).join("");
+  ws.innerHTML = `<div class="card"><h3>Hardware-Sendeprotokoll & Automatische Backups</h3>${rows || '<p style="font-size:12px;color:var(--muted)">Noch keine Hardware-Übertragungen in dieser Sitzung.</p>'}</div>`;
+}
+
+window.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") { e.preventDefault(); toggleTheme(); }
+  if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCoPilot(); }
+  if (e.ctrlKey && e.key >= "1" && e.key <= "7") { e.preventDefault(); currentPage = PAGES[Number(e.key)-1].id; render(); }
+});
+
+api("/api/state");
+</script>
+</body>
+</html>

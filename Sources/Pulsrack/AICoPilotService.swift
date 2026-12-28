@@ -14,7 +14,7 @@ enum AIProviderKind: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .gemini: "gemini-2.5-flash"
         case .openai: "gpt-4o"
-        case .anthropic: "claude-sonnet-5-5"
+        case .anthropic: "claude-sonnet-4-5"
         case .ollama: "qwen2.5-coder:14b"
         }
     }
@@ -94,14 +94,16 @@ final class AICoPilotController {
     private init() {
         let savedProv = AIProviderKind(rawValue: UserDefaults.standard.string(forKey: "ai.provider") ?? "") ?? .gemini
         self.provider = savedProv
-        self.modelName = UserDefaults.standard.string(forKey: "ai.model.\(savedProv.rawValue)") ?? savedProv.defaultModel
+        let savedModel = UserDefaults.standard.string(forKey: "ai.model.\(savedProv.rawValue)")
+        self.modelName = (savedModel == "claude-sonnet-5-5" ? nil : savedModel) ?? savedProv.defaultModel
         self.endpointURL = UserDefaults.standard.string(forKey: "ai.endpoint.\(savedProv.rawValue)") ?? savedProv.defaultEndpoint
         self.apiKey = Self.storedKey(for: savedProv)
     }
 
     func switchProvider(_ next: AIProviderKind) {
         provider = next
-        modelName = UserDefaults.standard.string(forKey: "ai.model.\(next.rawValue)") ?? next.defaultModel
+        let savedModel = UserDefaults.standard.string(forKey: "ai.model.\(next.rawValue)")
+        modelName = (savedModel == "claude-sonnet-5-5" ? nil : savedModel) ?? next.defaultModel
         endpointURL = UserDefaults.standard.string(forKey: "ai.endpoint.\(next.rawValue)") ?? next.defaultEndpoint
         isLoadingKey = true
         apiKey = Self.storedKey(for: next)
@@ -213,6 +215,10 @@ final class AICoPilotController {
             guard let url = URL(string: "\(base)/models/\(modelName):generateContent") else {
                 throw URLError(.badURL)
             }
+            guard APIKeys.allowsTransport(to: url, hasAPIKey: !apiKey.isEmpty) else {
+                throw NSError(domain: "AICoPilot", code: NSURLErrorAppTransportSecurityRequiresSecureConnection,
+                              userInfo: [NSLocalizedDescriptionKey: "HTTPS erforderlich, wenn ein API-Key an einen entfernten Server gesendet wird."])
+            }
             request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -227,6 +233,10 @@ final class AICoPilotController {
 
         case .openai, .ollama:
             guard let url = URL(string: endpoint) else { throw URLError(.badURL) }
+            guard APIKeys.allowsTransport(to: url, hasAPIKey: !apiKey.isEmpty) else {
+                throw NSError(domain: "AICoPilot", code: NSURLErrorAppTransportSecurityRequiresSecureConnection,
+                              userInfo: [NSLocalizedDescriptionKey: "HTTPS erforderlich, wenn ein API-Key an einen entfernten Server gesendet wird."])
+            }
             request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -245,6 +255,10 @@ final class AICoPilotController {
 
         case .anthropic:
             guard let url = URL(string: endpoint) else { throw URLError(.badURL) }
+            guard APIKeys.allowsTransport(to: url, hasAPIKey: !apiKey.isEmpty) else {
+                throw NSError(domain: "AICoPilot", code: NSURLErrorAppTransportSecurityRequiresSecureConnection,
+                              userInfo: [NSLocalizedDescriptionKey: "HTTPS erforderlich, wenn ein API-Key an einen entfernten Server gesendet wird."])
+            }
             request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

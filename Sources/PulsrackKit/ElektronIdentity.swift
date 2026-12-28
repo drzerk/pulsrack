@@ -4,7 +4,8 @@ import Foundation
 ///
 /// Elektron does not document these two requests. The framing and the request numbers follow what the
 /// open-source program Elektroid (github.com/dagargo/elektroid, commit cc097859ef) sends and expects;
-/// the code here is written for Pulsrack. Both requests only read. Not yet tried on hardware.
+/// the code here is written for Pulsrack. Both requests only read and are verified on Analog Four MKII
+/// (OS 1.55B) and Analog Rytm MKII (OS 1.72); see `docs/HARDWARE_DISCOVERY.md`.
 ///
 ///     F0 00 20 3C 10 00 <packed message> F7
 ///     message: sequence (2) · answered sequence (2) · type · data

@@ -626,17 +626,19 @@ enum SimpleZipReader {
             cursor += 46 + nameLen + extraLen + commentLen
 
             guard !name.hasSuffix("/"), uncompSize > 0, uncompSize <= entryLimit, compSize <= entryLimit,
-                  localHeaderOffset + 30 <= data.count else { continue }
+                  localHeaderOffset + 30 <= data.count,
+                  data[localHeaderOffset] == 0x50, data[localHeaderOffset + 1] == 0x4B,
+                  data[localHeaderOffset + 2] == 0x03, data[localHeaderOffset + 3] == 0x04 else { continue }
             let lNameLen = Int(readLEUInt16(data, localHeaderOffset + 26))
             let lExtraLen = Int(readLEUInt16(data, localHeaderOffset + 28))
             let payloadStart = localHeaderOffset + 30 + lNameLen + lExtraLen
-            guard payloadStart + compSize <= data.count else { continue }
+            guard payloadStart >= localHeaderOffset, payloadStart + compSize <= data.count else { continue }
             let payload = data.subdata(in: payloadStart ..< (payloadStart + compSize))
 
             total += method == 0 ? compSize : uncompSize
             guard total <= totalLimit else { throw ColliderImportError.invalidArchive("Die Datei ist beschädigt.") }
 
-            if method == 0 {
+            if method == 0, compSize == uncompSize {
                 entries.append(ZipEntryData(path: name, data: payload))
             } else if method == 8, let inflated = inflateRaw(payload, expectedSize: uncompSize) {
                 entries.append(ZipEntryData(path: name, data: inflated))
@@ -646,16 +648,19 @@ enum SimpleZipReader {
     }
 
     private static func inflateRaw(_ src: Data, expectedSize: Int) -> Data? {
-        var dst = Data(count: max(expectedSize, 64))
+        guard expectedSize > 0, expectedSize <= entryLimit else { return nil }
+        // Allocate 1 extra byte so streams expanding past `expectedSize` are detected instead of truncated.
+        let capacity = expectedSize + 1
+        var dst = Data(count: max(capacity, 64))
         let written = dst.withUnsafeMutableBytes { dstPtr -> Int in
             src.withUnsafeBytes { srcPtr -> Int in
                 guard let sBase = srcPtr.baseAddress?.assumingMemoryBound(to: UInt8.self),
                       let dBase = dstPtr.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return 0 }
-                return compression_decode_buffer(dBase, expectedSize, sBase, src.count, nil, COMPRESSION_ZLIB)
+                return compression_decode_buffer(dBase, capacity, sBase, src.count, nil, COMPRESSION_ZLIB)
             }
         }
-        guard written > 0 else { return nil }
-        dst.count = written
+        guard written == expectedSize else { return nil }
+        dst.count = expectedSize
         return dst
     }
 

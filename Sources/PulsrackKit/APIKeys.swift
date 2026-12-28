@@ -75,4 +75,14 @@ public struct APIKeys: Sendable {
         if plain.isEmpty || vault.write(plain, account: provider) { defaults.removeObject(forKey: old) }
         return plain.isEmpty ? nil : plain
     }
+
+    /// True unless a non-empty API key would be sent over unencrypted `http://` to a non-loopback host.
+    public static func allowsTransport(to url: URL, hasAPIKey: Bool) -> Bool {
+        let scheme = url.scheme?.lowercased() ?? ""
+        guard hasAPIKey else { return scheme == "https" || scheme == "http" }
+        if scheme == "https" { return true }
+        guard scheme == "http" else { return false }
+        let host = url.host()?.lowercased() ?? ""
+        return ["127.0.0.1", "localhost", "::1", "[::1]"].contains(host)
+    }
 }

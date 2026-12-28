@@ -2,6 +2,8 @@ import Foundation
 
 /// Turns incoming Universal MIDI Packet words back into SysEx messages.
 public struct SysExAssembler: Sendable {
+    /// Upper bound (1 MB) on an in-flight SysEx frame so malformed/endless UMP Continue packets cannot grow unboundedly.
+    public static let maxFrameBytes = 1 << 20
     private var buffer: [UInt8] = []
 
     public init() {}
@@ -57,7 +59,12 @@ public struct SysExAssembler: Sendable {
             let bytes = [word >> 8, word, next >> 24, next >> 16, next >> 8, next].map { UInt8($0 & 0x7F) }
             if part <= 1 { buffer = [0xF0] }
             guard !buffer.isEmpty else { continue }
-            buffer += bytes.prefix(min(count, 6))
+            let slice = bytes.prefix(min(count, 6))
+            if buffer.count + slice.count + 1 > Self.maxFrameBytes {
+                buffer.removeAll(keepingCapacity: false)
+                continue
+            }
+            buffer += slice
             if part == 0 || part == 3 {
                 out.append(Data(buffer + [0xF7]))
                 buffer = []

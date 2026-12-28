@@ -1,4 +1,4 @@
-name: macOS Build & Grid Check
+name: macOS & Windows Build & Test
 
 on:
   push:
@@ -7,21 +7,46 @@ on:
     branches: [ master, main ]
 
 jobs:
-  lint-and-test:
+  macos-verify:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Check 4-pt UI layout grid
+      - name: Grid Lint (4-pt UI spacing check)
         run: ./tools/grid-lint.sh
 
-      - name: Swift version
-        run: swift --version
-
-      - name: Build & test PulsrackKit (when macOS 26 SDK is available on runner)
+      - name: Swift Toolchain Info & Conditional Test
         run: |
-          if xcrun --show-sdk-version | awk -F. '{exit ($1 >= 26 ? 0 : 1)}'; then
+          swift --version
+          SDK_VER=$(xcrun --show-sdk-version)
+          echo "macOS SDK version: $SDK_VER"
+          MAJOR=${SDK_VER%%.*}
+          if [ "$MAJOR" -ge 26 ]; then
             swift test
           else
-            echo "Runner SDK ($(xcrun --show-sdk-version)) is older than macOS 26; skipping full macOS 26 build."
+            echo "Runner SDK ($SDK_VER) is older than macOS 26 required by Package.swift; skipping swift test on hosted runner."
           fi
+
+  windows-build-and-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Run Windows MIDIWriteGate, SysEx & MCP Tests
+        run: go test -v ./...
+
+      - name: Build Windows x64 Binaries (Pulsrack.exe & pulsrack-cli.exe)
+        run: |
+          go build -ldflags="-s -w -H windowsgui" -o Pulsrack.exe .
+          go build -ldflags="-s -w" -o pulsrack-cli.exe .
+          ./pulsrack-cli.exe version

@@ -126,7 +126,7 @@ final class PluginRack {
                let plist = try? PropertyListSerialization.propertyList(from: state, format: nil) as? [String: Any] {
                 unit.auAudioUnit.fullState = plist
             }
-            if let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2) {
+            if let format = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 2) {
                 if unit.auAudioUnit.outputBusses.count > 0 { try unit.auAudioUnit.outputBusses[0].setFormat(format) }
                 if ref.type != kAudioUnitType_MusicDevice, unit.auAudioUnit.inputBusses.count > 0 {
                     try unit.auAudioUnit.inputBusses[0].setFormat(format)
@@ -151,12 +151,20 @@ final class PluginRack {
         }
         let controller: NSViewController = await withCheckedContinuation { continuation in
             unit.auAudioUnit.requestViewController { controller in
-                MainActor.assumeIsolated {
-                    if let controller { continuation.resume(returning: controller) } else {
+                nonisolated(unsafe) let received = controller
+                let finish: @MainActor () -> Void = {
+                    if let received {
+                        continuation.resume(returning: received)
+                    } else {
                         let generic = AUGenericViewController()
                         generic.auAudioUnit = unit.auAudioUnit
                         continuation.resume(returning: generic)
                     }
+                }
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated(finish)
+                } else {
+                    DispatchQueue.main.async { MainActor.assumeIsolated(finish) }
                 }
             }
         }

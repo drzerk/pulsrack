@@ -1,84 +1,141 @@
 # Pulsrack
 
-**Pulsrack** is a native macOS SwiftUI live-performance, generative sound-design, librarian, Audio Unit rack, and hardware-verified SysEx studio for the **Elektron Analog Rytm MKI/MKII (OS 1.70+)** and **Elektron Analog Four MKI/MKII**.
+**Pulsrack** is an open-source desktop studio, generative sound-design surface, cross-project librarian, live-show arranger, and **MCP-enabled AI hardware conductor** for the **Elektron Analog Rytm MKI/MKII (OS 1.50–1.72+)** and **Elektron Analog Four MKI/MKII** — available for **macOS** and **Windows**.
 
-Built with zero external dependencies in **Swift 6**, **SwiftUI**, **SwiftData**, **CoreMIDI**, and **AudioToolbox**—with a built-in Unix-socket CLI (`pulsrack`) and **JSON-RPC 2.0 MCP Server** (`pulsrack mcp`).
+> **Ausführliches deutsches Handbuch:** Eine vollständige Schritt-für-Schritt-Anleitung aller 13 Arbeitsbereiche, Hardware-Einstellungen und Tastenkürzel findest du in **[`docs/HANDBUCH.md`](docs/HANDBUCH.md)**.
+
+![Pulsrack Kit & 6-Block Voice Editor](docs/screenshots/kit-dark.png)
 
 ---
 
-## Highlights
+## Downloads (macOS & Windows)
 
-### 1. Hardware-First Safety ("Nur Lesen" & Verified SysEx Send)
-- **Read-Only Hardware Gate (`Nur Lesen`)**: Pulsrack starts with its `MIDIWriteGate` locked—only device identity and non-destructive read requests can reach connected hardware until you explicitly unlock writing in the UI.
-- **Backup, Conflict Check & Verified Readback**: Before writing a Kit, Pattern, or Sound to the Analog Rytm workbuffer, Pulsrack reads the live hardware state, saves an automatic `.syx` backup, warns if someone turned knobs on the hardware since the last pull, verifies the written dump by reading it back byte-for-byte, and records every transfer in **History** with one-click rollback.
+Pre-built binaries for both platforms are available on the **[GitHub Releases](https://github.com/drzerk/pulsrack/releases)** page:
+
+| Platform | Package | Architecture & Runtime |
+| --- | --- | --- |
+| **macOS** | `Pulsrack-v0.1.0-macOS.dmg` / `Pulsrack-v0.1.0-macOS.zip` | Native **Swift 6 + SwiftUI + SwiftData + CoreMIDI + CoreAudio + AudioToolbox** (`~13 MB`, zero external dependencies) |
+| **Windows 10 / 11 (x64)** | `Pulsrack-v0.1.0-Windows-x64.zip` (`Pulsrack.exe` + `pulsrack-cli.exe`) | Native single-file **x64 executable** (`~9 MB`, hardware MIDI via `winmm.dll`, zero runtime installation required) |
+
+---
+
+## Visual Tour
+
+| 64-Step Euclidean & Dilla Sequencer (`⌘4`) | 12-Channel Mixer & Triple 2D XY Vector Pads (`⌘2`) |
+| --- | --- |
+| ![Pattern Workspace](docs/screenshots/pattern-dark.png) | ![Mixer & XY Pads](docs/screenshots/mixer-dark.png) |
+
+| 12 Scenes & 12 Performance Macros (`⌘5`) | Live Matrix (`A01–H16`) & Stage Controls (`⌘6`) |
+| --- | --- |
+| ![Scenes & Performances](docs/screenshots/scenes-dark.png) | ![Live Performance Matrix](docs/screenshots/live-dark.png) |
+
+| `A↔B` Cross-Project Librarian (`⌘7`) | 5-Octave Chromatic Grid (`⌘3`) |
+| --- | --- |
+| ![Cross-Project Librarian](docs/screenshots/projects-dark.png) | ![Chromatic Grid](docs/screenshots/chromatic-dark.png) |
+
+| Embedded AI Live Co-Pilot (`⌘K`) | Live Setlist & Dramaturgy Review (`⌘B`) |
+| --- | --- |
+| ![AI Live Co-Pilot](docs/screenshots/copilot-dark.png) | ![Setlist & Live Show](docs/screenshots/setlist-dark.png) |
+
+*(Pulsrack supports instant Light, Dark, and System appearance switching via `⇧⌘D` / `Ctrl+Shift+D`: see [`docs/screenshots/kit-light.png`](docs/screenshots/kit-light.png).)*
+
+---
+
+## Core Capabilities
+
+### 1. Hardware-First Safety (`Nur Lesen` & Byte-Verified SysEx Transfers)
+- **Strict Read-Only Gate (`MIDIWriteGate`)**: On every launch, **Nur Lesen** (*Read-Only*) is active. `MIDIWriteGate` performs byte-exact validation so only non-destructive device identity (`0x01`/`0x02`) and dump read requests can leave the computer until you deliberately unlock writing in the UI.
+- **Read → Backup → Conflict Check → Write → Double Readback**: Before sending a Kit, Pattern, or Sound to the Analog Rytm workbuffer, Pulsrack reads the current hardware state, writes a timestamped `.syx` backup, alerts you if knobs were changed on the device since the last pull, verifies the new state byte-for-byte, and records every transfer in **History (`⌘Y`)** with one-click rollback (`⌥⌘Z`).
 
 ### 2. Analog Rytm MKI / MKII (OS 1.70+ — All 34 Synthesis Machines)
-- **Simultaneous 6-Block Voice Editor**: Edit `TRG`, `SYN` (including OS 1.70 `SY Raw`, `SY Chip`, `HH Lab`, `BD Acoustic`, `SD Acoustic`, and `SY Dual VCO`), `SMP`, `FLT`, `AMP`, and `LFO` on one screen without hardware menu-diving.
-- **Heuristic Flavors & Locks**: Roll musical *Kit Flavors* (*Subs*, *Tonal*, *Snap*, *Dark*, *Dirty*, *Sparkle*) with granular Parameter, Page, Track, and Per-Pad Locks plus a Filter Resonance safety cap.
-- **12-Slot Snapshots, Scenes & Performances**: Continuous A↔B Kit Snapshot morphing, 12 Scene pads, 12 Performance macros, and **Commit to Kit** (bakes live macro offsets permanently into the base Kit).
-- **64-Step Euclidean & Algorithmic Sequencer**: 32/64-step circular LED matrix, Bjorklund Euclidean generator, genre grooves, *Dilla Humanize* microtiming, step P-Locks, and Trig Conditions (`TRC`).
-- **12-Channel Console & Triple 2D XY Pads**: Dedicated `Filter`, `Drive`, and `FX` vector pads, live audio input meters, and `AutoMix` level balancing.
+- **Simultaneous 6-Block Voice Editor (`⌘1`)**: Edit `TRG`, `SYN` (all 34 OS 1.70 synthesis engines including `SY Raw`, `SY Chip`, `HH Lab`, `BD Acoustic`, `SD Acoustic`, and `SY Dual VCO` with per-track hardware allow-lists), `SMP`, `FLT`, `AMP`, and `LFO` on one unified screen—plus `MFX` (Delay, Reverb, Distortion, Compressor, FX LFO) and `MOD` (Velocity & Aftertouch matrices).
+- **Musical Kit Flavors & Granular Locks**: Roll heuristic *Flavors* (*Subs*, *Tonal*, *Snap*, *Dark*, *Dirty*, *Sparkle*) with Parameter, Page, Track, and Per-Pad Locks plus a Master Filter Resonance safety ceiling.
+- **12-Slot Snapshot Morphing, 12 Scenes & 12 Performances (`⌘5`)**: Continuous A↔B Kit Snapshot interpolation and **Commit to Kit (`⌘↩`)** to bake live macro offsets permanently into your base Kit.
+- **64-Step Euclidean & Algorithmic Sequencer (`⌘4`)**: Polymetric per-track step lengths (`1–64`), speed multipliers, Bjorklund Euclidean generator, genre groove templates, *Dilla Humanize* (`⇧⌘H`), Trig Conditions (`TRC`), and up to **72 binary P-Lock lanes**.
+- **12-Channel Console, Triple XY Vector Pads & Auto-Mix (`⌘2`)**: Live audio input meters, CoreAudio LUFS loudness balancing (`⌥⌘M`), and multi-track `Filter`, `Drive`, and `FX` vector pads.
 
-### 3. Analog Four MKI / MKII Dedicated Synth Workspace
-- Four analog synth voice strips (`OSC1`, `OSC2`, Dual Ladder/Multimode `FILT`, `AMP`, `ENV`, `ARP/LFO`) plus `FX` and `CV` tracks.
-- Harmonic recipes (*Acid 303*, *Dub Chords*, *Sub Bass*, *Berlin Lead*, *Warm Pad*, *FM Pluck*), snapshot morphing, modulation matrix, and scale-locked live sequencing synchronized with the Rytm.
+### 3. Analog Four MKI / MKII Synth Deck (`⇧⌘T`)
+- Four analog synth voices (`OSC1`, `OSC2`, Dual Filter `FILT`, `AMP`, `ENV`, `ARP/LFO`) + `FX` & `CV`, harmonic sound recipes (*Acid 303*, *Dub Chords*, *Sub Bass*, *Berlin Lead*, *Warm Pad*, *FM Pluck*), 12 snapshots, and scale-locked accompaniment synced to Pulsrack's master clock.
 
-### 4. Cross-Project `A↔B` Librarian, Setlists & Audio Unit Rack
-- **Conflict-Free Cross-Project Transfer**: Open **Project A** and **Project B** (`A01–H16`) side by side and copy or move Patterns **together with their linked Rytm & Analog Four Kits** without corrupting shared Kits.
-- **Broad Format Support**: Import and export `.syx` dumps, `.arsnd` Sound Pool presets, `.mid` drum/synth clips, `.pulsrackproj` projects, full library backups, and legacy *Collider* (`.imazingapp` / `NSKeyedArchiver`) archives.
-- **Live Show & AUv3/AU Plugin Rack**: Generate multi-part live sets (`LiveArc`), host macOS Audio Unit instruments and effects per channel, and record audio/MIDI takes.
+### 4. `A↔B` Cross-Project Librarian (`⌘7`), Sound Pool (`⌘8`), Setlists (`⌘B`) & AU Rack (`⌘U`)
+- **Conflict-Free Project Merging**: Open **Project A** and **Project B** (`A01–H16`) side by side and copy/move Pattern slots **together with their linked Rytm & Analog Four Kits** without breaking other patterns that share a Kit.
+- **Broad File Compatibility**: `.syx` (OS 1.50–1.72 Kits, Patterns, Sounds, full Project dumps), `.arsnd` Sound Pool presets, `.mid` clips, `.pulsrackproj`, rotating 30-generation `.pulsrackbackup` snapshots, and legacy iPad *Collider* (`.imazingapp` / `bplist00`) archives.
+- **80-Minute Dual-Rig Live Show & Stage View (`⇧⌘F`)**: Automatically expands one 12-track idea into a multi-phase live arc with dramaturgy checks and bar countdowns.
+- **Out-of-Process Audio Unit Rack & Stem Recorder** *(macOS)*: Host `AUv2`/`AUv3` instruments & dual FX per drum channel (`⌘U`) and record multi-channel WAV stems + `MIDI.mid` (`⌘9`).
 
-### 5. Integrated AI Co-Pilot & Live MCP Server (`pulsrack mcp`)
-- **In-App AI Co-Pilot**: Supports **Google Gemini**, **OpenAI**, **Anthropic Claude**, and local **Ollama / LM Studio** endpoints (API keys stored in the macOS Keychain, plus an offline deterministic Live Conductor).
-- **CLI & MCP Server**: Every UI action is exposed over a private `0600` Unix socket (`~/Library/Application Support/Pulsrack/agent.sock`) via `~/.local/bin/pulsrack` and `pulsrack mcp`.
+### 5. Embedded AI Co-Pilot (`⌘K`) & Live MCP Server (`pulsrack mcp`)
+- **Multi-Provider + Offline Stage Engine**: Supports **Google Gemini**, **OpenAI**, **Anthropic Claude**, and local **Ollama / LM Studio** (`http://127.0.0.1:11434`), with API keys stored in the macOS Keychain (and HTTPS enforced for non-loopback hosts) plus a zero-latency deterministic **Offline Live Conductor**.
+- **CLI & JSON-RPC 2.0 MCP Server**: Drive the live studio from Claude Code, Claude Desktop, OpenAI Codex, or shell scripts via `pulsrack` (macOS `0600` Unix socket) or `pulsrack-cli.exe mcp` (Windows stdio).
+
+---
+
+## Hardware Quickstart (Analog Rytm & Analog Four)
+
+1. On your **Analog Rytm** and **Analog Four**, open `GLOBAL > MIDI CONFIG`:
+   - **`USB CONFIG`**: `USB MIDI` or `USB AUDIO/MIDI` *(close Elektron Transfer and Overbridge editor windows during SysEx transfers)*.
+   - **`PORT CONFIG`**: `INPUT FROM` = `USB`, `OUTPUT TO` = `USB`, `OUTPUT CH` = `TRK CH`, `PARAM OUTPUT` = `NRPN`, `RECEIVE NOTES` = `ON`, `RECEIVE CC/NRPN` = `ON`.
+   - **`SYNC`** *(when Pulsrack acts as master clock via `⌥⌘K`)*: `CLOCK RECEIVE` = `ON`, `TRANSPORT RECEIVE` = `ON`, `PRG CH RECEIVE` = `ON`, `CLOCK SEND` = `OFF`, `TRANSPORT SEND` = `OFF`.
+2. In **Pulsrack**, keep **Nur Lesen** (*Read-Only*) enabled and run **Geräte > Geräte erkennen (`⌥⌘E`)** (or `pulsrack midi discover`).
+3. Click **Anschlüsse übernehmen** and pull your active hardware Kit non-destructively via **Kit vom Rytm holen (`⇧⌘G`)**.
 
 ---
 
 ## Hardware Verification Status
 
-Documented in [`docs/HARDWARE_DISCOVERY.md`](docs/HARDWARE_DISCOVERY.md) and [`docs/HARDWARE_CAPABILITY_MATRIX.md`](docs/HARDWARE_CAPABILITY_MATRIX.md):
+Verified against real Elektron hardware (full logs in [`docs/HARDWARE_DISCOVERY.md`](docs/HARDWARE_DISCOVERY.md) and [`docs/HARDWARE_CAPABILITY_MATRIX.md`](docs/HARDWARE_CAPABILITY_MATRIX.md)):
 
-| Capability | Verification |
+| Capability | Status |
 | --- | --- |
-| `MIDIWriteGate` Read-Only (`Nur Lesen`) isolation | Unit tests + Self-test |
-| Device identity & OS discovery on **Analog Four MKII** (OS 1.55B) | Verified on hardware |
-| Device identity & OS discovery on **Analog Rytm MKII** (OS 1.72) | Verified on hardware |
-| Pull & decode live Kit and 14,988-byte Pattern (with P-Locks) from Rytm RAM | Verified on hardware |
-| Backup → Write → Byte-identical Readback verification of Kit & Pattern on Rytm RAM | Verified on hardware |
-| MIDI Clock, Start/Stop Transport & Program Change (`A01–H16`) | Verified on hardware |
+| Byte-exact `MIDIWriteGate` Read-Only (`Nur Lesen`) isolation | Unit tests (macOS & Windows) + Self-test |
+| Device identity & firmware discovery on **Analog Four MKII** (OS 1.55B) | **Verified on hardware** |
+| Device identity & firmware discovery on **Analog Rytm MKII** (OS 1.72) | **Verified on hardware** |
+| Pull & decode live Kit and 14,988-byte Pattern (with 30 P-Locks) from Rytm RAM | **Verified on hardware** |
+| Backup → Write → Byte-identical Readback & Rollback of Kit & Pattern on Rytm RAM | **Verified on hardware** |
+| 120 BPM MIDI Clock, Start/Stop Transport & Program Change (`A01–H16`) | **Verified on hardware** |
 
 ---
 
-## Requirements & Build
+## Building & Testing from Source
 
-- **macOS 26.0+** and **Swift 6.2+** (no Xcode project or external packages required).
+### macOS (Swift 6.2+, macOS 26+)
 
 ```bash
-# Build release bundle, compile Liquid Glass icon, sign, install ~/Applications/Pulsrack.app,
-# link ~/.local/bin/pulsrack, and launch:
+# Build release bundle, compile Liquid Glass icon, sign with entitlements,
+# install ~/Applications/Pulsrack.app, and symlink ~/.local/bin/pulsrack:
 ./build.sh --open
 
-# Run PulsrackKit unit tests:
+# Run all 127 PulsrackKit unit & fuzz tests:
 swift test --scratch-path ~/Library/Developer/Pulsrack/test-build
 
-# Run live end-to-end self-test on an isolated /tmp database (never touches user data):
+# Run live end-to-end self-test against an isolated /tmp database:
 ./tools/selftest.sh
 
-# Check 4-pt UI layout grid:
+# Verify 4-pt layout grid rules:
 ./tools/grid-lint.sh
+```
+
+### Windows (Go 1.24+, zero external dependencies)
+
+```powershell
+cd windows
+go test -v ./...
+
+# Build standalone desktop GUI executable (Pulsrack.exe) and CLI/MCP binary (pulsrack-cli.exe):
+go build -ldflags="-s -w -H windowsgui" -o Pulsrack.exe .
+go build -ldflags="-s -w" -o pulsrack-cli.exe .
 ```
 
 ---
 
-## CLI & MCP Server Usage
+## CLI & MCP Server Registration
 
 ```bash
-# Inspect live studio state
-~/.local/bin/pulsrack status --json
-
-# Register as an MCP server for Claude Code or OpenAI Codex
+# macOS — Claude Code / OpenAI Codex
 claude mcp add --scope user pulsrack -- ~/Applications/Pulsrack.app/Contents/MacOS/Pulsrack mcp
 codex mcp add pulsrack -- ~/Applications/Pulsrack.app/Contents/MacOS/Pulsrack mcp
+
+# Windows (PowerShell)
+claude mcp add --scope user pulsrack -- "C:\Path\To\pulsrack-cli.exe" mcp
 ```
 
 Or add to `claude_desktop_config.json` / `mcp_config.json`:
@@ -94,16 +151,18 @@ Or add to `claude_desktop_config.json` / `mcp_config.json`:
 }
 ```
 
-Run `pulsrack help` (or see [`.claude/skills/pulsrack/SKILL.md`](.claude/skills/pulsrack/SKILL.md)) for the full command and tool reference.
+Run `pulsrack help` (or see [`docs/HANDBUCH.md`](docs/HANDBUCH.md) and [`.claude/skills/pulsrack/SKILL.md`](.claude/skills/pulsrack/SKILL.md)) for all 20+ commands and MCP resources.
 
 ---
 
-## Documentation
+## Documentation Index
 
-- [`docs/HARDWARE_CAPABILITY_MATRIX.md`](docs/HARDWARE_CAPABILITY_MATRIX.md) — Supported MIDI CC/NRPN & SysEx capabilities per instrument
-- [`docs/HARDWARE_DISCOVERY.md`](docs/HARDWARE_DISCOVERY.md) — Real-hardware verification log & setup checklist
-- [`docs/MIDI_PROTOCOL.md`](docs/MIDI_PROTOCOL.md) — Clock, transport, channel, and SysEx notes
-- [`docs/PERFORMANCE_GUIDE.md`](docs/PERFORMANCE_GUIDE.md) — Live-act arrangement and dual-rig workflow guide
+- **[`docs/HANDBUCH.md`](docs/HANDBUCH.md)** — Ausführliches deutsches Benutzer-, Workflow-, Tastenkürzel- & Architektur-Handbuch
+- **[`docs/HARDWARE_CAPABILITY_MATRIX.md`](docs/HARDWARE_CAPABILITY_MATRIX.md)** — Complete MIDI CC/NRPN & SysEx capability matrix for Rytm & Analog Four
+- **[`docs/HARDWARE_DISCOVERY.md`](docs/HARDWARE_DISCOVERY.md)** — Real-hardware verification protocols & setup checklist
+- **[`docs/MIDI_PROTOCOL.md`](docs/MIDI_PROTOCOL.md)** — Master clock, transport, channel mapping, and `Nur Lesen` specification
+- **[`docs/PERFORMANCE_GUIDE.md`](docs/PERFORMANCE_GUIDE.md)** — 80-minute live show dramaturgy and dual-rig stage guide
+- **[`windows/README-Windows.md`](windows/README-Windows.md)** — Windows edition setup, `winmm.dll` MIDI configuration, and MCP usage
 
 ---
 

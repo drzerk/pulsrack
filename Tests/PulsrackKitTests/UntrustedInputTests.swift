@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 import Testing
 @testable import PulsrackKit
@@ -33,12 +34,12 @@ private func bplist(_ objects: [[UInt8]], count: UInt64? = nil, top: UInt64 = 0)
     for data in broken { #expect(throws: ColliderImportError.self) { try BinaryPlistReader.parse(data) } }
 }
 
-private func zip(name: String, content: [UInt8], claimedName: Int? = nil, claimedSize: UInt32? = nil) -> Data {
+private func zip(name: String, content: [UInt8], method: Int = 0, claimedName: Int? = nil, claimedSize: UInt32? = nil) -> Data {
     func two(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
     func four(_ v: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: v >> ($0 * 8)) } }
     let size = UInt32(content.count), claimed = claimedSize ?? size, length = name.utf8.count
-    let local: [UInt8] = [0x50, 0x4B, 3, 4] + two(20) + two(0) + two(0) + four(0) + four(0) + four(size) + four(claimed) + two(length) + two(0) + Array(name.utf8) + content
-    var central: [UInt8] = [0x50, 0x4B, 1, 2] + two(20) + two(20) + two(0) + two(0) + four(0) + four(0) + four(size) + four(claimed)
+    let local: [UInt8] = [0x50, 0x4B, 3, 4] + two(20) + two(0) + two(method) + four(0) + four(0) + four(size) + four(claimed) + two(length) + two(0) + Array(name.utf8) + content
+    var central: [UInt8] = [0x50, 0x4B, 1, 2] + two(20) + two(20) + two(0) + two(method) + four(0) + four(0) + four(size) + four(claimed)
     central += two(claimedName ?? length) + two(0) + two(0) + two(0) + two(0) + four(0) + four(0) + Array(name.utf8)
     let end: [UInt8] = [0x50, 0x4B, 5, 6] + two(0) + two(0) + two(1) + two(1) + four(UInt32(central.count)) + four(UInt32(local.count)) + two(0)
     return Data(local + central + end)
@@ -46,9 +47,19 @@ private func zip(name: String, content: [UInt8], claimedName: Int? = nil, claime
 
 @Test func damagedZipFilesAreRejected() throws {
     #expect(try SimpleZipReader.extractEntries(from: zip(name: "a", content: [1, 2, 3])).count == 1)
+    #expect(try SimpleZipReader.extractEntries(from: zip(name: "a", content: [1, 2, 3], claimedSize: 2)).isEmpty)
     #expect(throws: ColliderImportError.self) { try SimpleZipReader.extractEntries(from: zip(name: "a", content: [1], claimedName: 60_000)) }
     #expect(try SimpleZipReader.extractEntries(from: zip(name: "a", content: [1], claimedSize: .max)).isEmpty)
     #expect(SoundFiles.sounds(in: zip(name: "a", content: [1], claimedName: 60_000), origin: "x").isEmpty)
+
+    // Deflate payload that expands beyond or short of claimedSize must be rejected, never silently truncated.
+    let plain = [UInt8](repeating: 0x41, count: 128)
+    var compressed = [UInt8](repeating: 0, count: 256)
+    let compLen = compression_encode_buffer(&compressed, compressed.count, plain, plain.count, nil, COMPRESSION_ZLIB)
+    let deflated = Array(compressed.prefix(compLen))
+    #expect(try SimpleZipReader.extractEntries(from: zip(name: "ok", content: deflated, method: 8, claimedSize: 128)).first?.data.count == 128)
+    #expect(try SimpleZipReader.extractEntries(from: zip(name: "under", content: deflated, method: 8, claimedSize: 64)).isEmpty)
+    #expect(try SimpleZipReader.extractEntries(from: zip(name: "over", content: deflated, method: 8, claimedSize: 200)).isEmpty)
 }
 
 /// Any damage may make a file unreadable. None may crash the app.
@@ -116,4 +127,28 @@ private struct ClosedVault: SecretVault {
     #expect(vault.write("one", account: "P") && vault.read("P") == "one")
     #expect(vault.write("two", account: "P") && vault.read("P") == "two")
     #expect(vault.write("", account: "P") && vault.read("P") == nil)
+}
+
+@Test func endlessSysExStreamDropsAndRecovers() {
+    var assembler = SysExAssembler()
+    let start: [UInt32] = [3 << 28 | 1 << 20 | 6 << 16 | 0x0102, 0x0304_0506]
+    let cont: [UInt32] = [3 << 28 | 2 << 20 | 6 << 16 | 0x0102, 0x0304_0506]
+    let end: [UInt32] = [3 << 28 | 3 << 20 | 2 << 16 | 0x0708, 0]
+    #expect(assembler.feed(words: start).isEmpty)
+    let overLimitChunks = SysExAssembler.maxFrameBytes / 6 + 4
+    for _ in 0..<overLimitChunks {
+        #expect(assembler.feed(words: cont).isEmpty)
+    }
+    // Trailing End after overflow produces nothing, and a fresh single-packet SysEx still works.
+    #expect(assembler.feed(words: end).isEmpty)
+    let single: [UInt32] = [3 << 28 | 0 << 20 | 2 << 16 | 0x1122, 0]
+    #expect(assembler.feed(words: single) == [Data([0xF0, 0x11, 0x22, 0xF7])])
+}
+
+@Test func apiKeysRefuseCleartextRemoteEndpoints() {
+    #expect(APIKeys.allowsTransport(to: URL(string: "https://api.openai.com/v1/chat/completions")!, hasAPIKey: true))
+    #expect(APIKeys.allowsTransport(to: URL(string: "http://127.0.0.1:11434/v1/chat/completions")!, hasAPIKey: true))
+    #expect(APIKeys.allowsTransport(to: URL(string: "http://localhost:11434/v1/chat/completions")!, hasAPIKey: true))
+    #expect(!APIKeys.allowsTransport(to: URL(string: "http://example.com/v1/chat/completions")!, hasAPIKey: true))
+    #expect(APIKeys.allowsTransport(to: URL(string: "http://192.168.1.50:11434/v1/chat/completions")!, hasAPIKey: false))
 }
