@@ -1,20 +1,25 @@
-# Pulsrack für Windows (x64)
+# Pulsrack für Windows (x64) — experimentell
 
-Eigenständige Windows-10/11-Edition von **Pulsrack** für **Elektron Analog Rytm MKI/MKII (OS 1.70+)** und **Elektron Analog Four MKI/MKII**.
+> **Stand v0.1.0:** Dies ist ein kleines, **experimentelles** Begleitprogramm und **keine Portierung** der macOS-App. Es wurde bisher **nicht auf echtem Windows und nicht an echter Elektron-Hardware getestet** (nur die Go-Unit-Tests liefen, auf einem Mac). Für die Arbeit mit Hardware nutze bitte die macOS-App.
 
-## Enthaltene Programme
+## Was es kann
+- Oberfläche als Webseite in einem Edge-/Chrome-App-Fenster (lokaler Server auf `127.0.0.1`, mit Zufalls-Token): Kit-Ansicht mit Maschinenwahl, Flavors und Snapshot-Morphing, Mixer mit XY-Pads, 16 sichtbare Schritte pro Spur, einfache Analog-Four-Anzeige, A↔B-Projektplätze, Setlist-Generator, Offline-Dirigent.
+- **„Nur Lesen“**: Beim Start aktiv. Das Gate lässt nur exakte Leseanfragen durch (Go-Port von `MIDIWriteGate`).
+- Live-Senden über `winmm.dll`, nur wenn „Nur Lesen“ aus ist: Spurpegel und einige **unipolare** Filter- und Amp-Parameter per NRPN (`FLT ATK/DEC/SUS/REL/FRQ/RES`, `AMP ATK/HLD/DEC/OVR/DEL/REV/VOL`). Alles andere wird nur in Pulsrack geändert, und die Statusleiste sagt das.
+- Speichert Projekte als `.pulsrackproj` (JSON) unter `%APPDATA%\Pulsrack`.
+- `pulsrack-cli.exe mcp`: kleiner MCP-Server über stdio mit 8 Werkzeugen.
 
-- **`Pulsrack.exe`** — Desktop-Studio-Oberfläche (öffnet ein natives App-Fenster ohne Konsolenfenster, nutzt direkt `winmm.dll` für Windows-USB/DIN-MIDI und speichert Einstellungen & Backups lokal unter `%APPDATA%\Pulsrack`).
-- **`pulsrack-cli.exe`** — Kommandozeilen-Steuerung (`pulsrack-cli.exe status`) und vollwertiger **JSON-RPC 2.0 MCP-Server** (`pulsrack-cli.exe mcp`) für Claude Desktop, Claude Code, Codex und Skripte.
+## Was es (noch) nicht kann
+- **Keine Rytm-Binärdumps**: weder Kit/Pattern/Sound holen noch senden. „Kit senden“ ist gesperrt, `.syx`-Import wird abgelehnt (statt falsch gelesen).
+- Keine Aufnahme, kein Plugin-Rack, kein Auto-Mix, kein Verlauf mit Rollback, keine Cloud-KI.
+- Sequencer ohne P-Locks, Bedingungen und Microtiming; Analog Four nur zur Ansicht.
 
-## Schnellstart unter Windows
+## Start
+1. `Pulsrack-v0.1.0-Windows-x64.zip` entpacken.
+2. `Pulsrack.exe` starten. Windows SmartScreen warnt, weil die Datei nicht signiert ist.
+3. Elektron-Anschluss oben wählen. „Nur Lesen“ bleibt an, solange du nur schauen willst.
 
-1. Entpacke `Pulsrack-v0.1.0-Windows-x64.zip` in einen beliebigen Ordner.
-2. Schließe deinen Analog Rytm / Analog Four per USB an (`GLOBAL > MIDI CONFIG > USB CONFIG = USB MIDI`).
-3. Starte **`Pulsrack.exe`** per Doppelklick.
-4. **Hardware-Schutz („Nur Lesen“)**: Oben rechts startet Pulsrack immer im geschützten Modus **`🔒 Nur Lesen`**. Wähle deinen Elektron-MIDI-Port oben aus; erst wenn du bewusst auf **`Nur Lesen`** klickst, sendet Pulsrack Live-NRPN/CCs und SysEx-Dumps (mit automatischem `.syx`-Vorher-Backup in `%APPDATA%\Pulsrack\Backups\`).
-
-## MCP-Server registrieren (PowerShell)
+## MCP-Server (PowerShell)
 
 ```powershell
 claude mcp add --scope user pulsrack -- "C:\Pfad\zu\pulsrack-cli.exe" mcp

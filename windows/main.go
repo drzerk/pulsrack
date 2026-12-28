@@ -158,14 +158,18 @@ func runDesktopServer(state *StudioState) error {
 
 	mux.HandleFunc("/api/syx-export", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		state.mu.Lock()
-		raw, _ := json.Marshal(state.LiveKit)
-		frame := EncodeSysEx(SysExDump{Object: SysExKit, IsWorking: true, Number: 0, Raw: raw})
-		name := strings.ReplaceAll(state.LiveKit.Name, " ", "_") + ".syx"
+		// Pulsrack project format (JSON). This is NOT an Elektron device dump and must never be sent to hardware.
+		raw, _ := json.MarshalIndent(map[string]any{
+			"liveKit":     state.LiveKit,
+			"livePattern": state.LivePattern,
+			"liveA4":      state.LiveA4,
+		}, "", "  ")
+		name := strings.ReplaceAll(state.LiveKit.Name, " ", "_") + ".pulsrackproj"
 		state.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"filename": name,
-			"base64":   base64.StdEncoding.EncodeToString(frame),
-			"bytes":    len(frame),
+			"base64":   base64.StdEncoding.EncodeToString(raw),
+			"bytes":    len(raw),
 		})
 	}))
 
@@ -278,10 +282,6 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 			return nil, fmt.Errorf("Spur muss zwischen 1 und 12 liegen")
 		}
 		s.SelectedTrack = t
-		// Trigger pad preview over MIDI when unlocked and port chosen
-		if !s.ReadOnly && s.MIDIOutPort >= 0 {
-			_ = s.midi.Send(s.MIDIOutPort, []byte{0x90 | byte(t-1), byte(t - 1), 100}, s.ReadOnly)
-		}
 		s.StatusMessage = fmt.Sprintf("Spur %d (%s · %s) gewählt", t, s.LiveKit.Tracks[t-1].Role, s.LiveKit.Tracks[t-1].Machine)
 		return map[string]any{"selectedTrack": t}, nil
 
@@ -335,40 +335,43 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 			case "CMP":
 				s.LiveKit.CompMix = clamp(val, 0, 127)
 			}
-			s.StatusMessage = fmt.Sprintf("Master FX %s = %d", param, val)
+			s.StatusMessage = fmt.Sprintf("Master FX %s = %d (nur in Pulsrack, nicht an die Hardware gesendet)", param, val)
 			return map[string]any{"page": "mfx", "param": param, "value": val}, nil
 		}
 		tr := &s.LiveKit.Tracks[t-1]
 		var target ParamMap
-		var nrpnLSB byte
 		switch page {
 		case "trig":
 			target = tr.Trig
 		case "synth":
 			target = tr.Synth
-			nrpnLSB = 0
 		case "sample":
 			target = tr.Sample
-			nrpnLSB = 8
 		case "filter":
 			target = tr.Filter
-			nrpnLSB = 16
 		case "amp":
 			target = tr.Amp
-			nrpnLSB = 24
 		case "lfo":
 			target = tr.LFO
-			nrpnLSB = 32
 		default:
 			return nil, fmt.Errorf("unbekannte Parameter-Seite %q", page)
 		}
 		target[param] = clamp(val, -128, 127)
+		sentLive := false
 		if !s.ReadOnly && s.MIDIOutPort >= 0 {
-			midiVal := byte(clamp(val, 0, 127))
-			_ = s.midi.Send(s.MIDIOutPort, NRPNBytes(byte(t-1), 1, nrpnLSB, midiVal, 0), s.ReadOnly)
+			if lsb, ok := liveNRPNLSB(page, param); ok {
+				midiVal := byte(clamp(val, 0, 127))
+				if err := s.midi.Send(s.MIDIOutPort, NRPNBytes(byte(t-1), 1, lsb, midiVal, 0), s.ReadOnly); err == nil {
+					sentLive = true
+				}
+			}
 		}
-		s.StatusMessage = fmt.Sprintf("T%d %s · %s = %d", t, strings.ToUpper(page), param, val)
-		return map[string]any{"track": t, "page": page, "param": param, "value": val}, nil
+		note := ""
+		if !s.ReadOnly && !sentLive {
+			note = " (nur in Pulsrack; dieser Parameter wird in der Windows-Edition nicht live gesendet)"
+		}
+		s.StatusMessage = fmt.Sprintf("T%d %s · %s = %d%s", t, strings.ToUpper(page), param, val, note)
+		return map[string]any{"track": t, "page": page, "param": param, "value": val, "sentLive": sentLive}, nil
 
 	case "flavor roll":
 		flv := args["flavor"]
@@ -548,29 +551,9 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 		return map[string]any{"readOnly": s.ReadOnly, "outPort": s.MIDIOutPort}, nil
 
 	case "midi send kit":
-		if s.ReadOnly {
-			return nil, fmt.Errorf("Nur Lesen ist aktiv! Schalte „Nur Lesen“ oben rechts zuerst bewusst aus")
-		}
-		raw, _ := json.Marshal(s.LiveKit)
-		frame := EncodeSysEx(SysExDump{Object: SysExKit, IsWorking: true, Number: 0, Raw: raw})
-		bkpName := fmt.Sprintf("%s_Kit_BeforeSend.syx", backupTimestamp())
-		bkpPath := filepath.Join(s.dataDir, "Backups", bkpName)
-		_ = os.WriteFile(bkpPath, frame, 0o600)
-		outcome := "verified-backup"
-		if s.MIDIOutPort >= 0 {
-			if err := s.midi.Send(s.MIDIOutPort, frame, s.ReadOnly); err != nil {
-				return nil, err
-			}
-			outcome = "sent-winmm"
-		}
-		s.SendHistory = append([]SendRecord{{
-			Timestamp:  time.Now().Format("2006-01-02 15:04:05"),
-			Object:     "Kit (" + s.LiveKit.Name + ")",
-			Outcome:    outcome,
-			BackupFile: bkpName,
-		}}, s.SendHistory...)
-		s.StatusMessage = fmt.Sprintf("Kit „%s“ gesichert (%s) und an Workbuffer gesendet", s.LiveKit.Name, bkpName)
-		return map[string]any{"outcome": outcome, "backup": bkpName}, nil
+		// The Windows edition cannot yet build a real Analog Rytm binary kit dump (that codec exists only in the
+		// macOS app). Sending Pulsrack's own format to a device would be wrong, so this is refused for every user.
+		return nil, fmt.Errorf("Kit senden ist in der Windows-Edition noch nicht verfügbar: Sie kann keinen echten Rytm-Kit-Dump erzeugen. Bitte die macOS-App nutzen. Live-Pegel und Filter/Amp-Regler lassen sich senden, sobald „Nur Lesen“ aus ist")
 
 	case "copilot prompt":
 		prompt := strings.ToLower(args["prompt"])
@@ -602,24 +585,41 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 }
 
 func (s *StudioState) importBytesLocked(filename string, raw []byte) error {
-	if dump, err := ParseSysEx(raw); err == nil {
-		var imported RytmKitState
-		if json.Unmarshal(dump.Raw, &imported) == nil && imported.Name != "" {
-			s.LiveKit = imported
-		} else {
-			s.LiveKit.Name = strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
-		}
-		s.KitsLibrary = append(s.KitsLibrary, s.LiveKit)
-		s.StatusMessage = fmt.Sprintf("Elektron SysEx %s (%d Bytes) importiert", dump.Object.Title(), len(dump.Raw))
-		return nil
-	}
 	var proj StudioState
 	if json.Unmarshal(raw, &proj) == nil && proj.LiveKit.Name != "" {
 		s.LiveKit = proj.LiveKit
 		s.LivePattern = proj.LivePattern
 		s.LiveA4 = proj.LiveA4
+		s.KitsLibrary = append(s.KitsLibrary, s.LiveKit)
 		s.StatusMessage = fmt.Sprintf("Pulsrack-Projekt „%s“ geladen", s.LiveKit.Name)
 		return nil
 	}
-	return fmt.Errorf("Dateiformat von %q konnte nicht als Elektron .syx oder .pulsrackproj gelesen werden", filename)
+	if dump, err := ParseSysEx(raw); err == nil {
+		return fmt.Errorf("Elektron-%s-Dump erkannt, aber die Windows-Edition kann Rytm-Binärdumps noch nicht dekodieren. Bitte die macOS-App für .syx-Import nutzen. Es wurde nichts importiert", dump.Object.Title())
+	}
+	return fmt.Errorf("Dateiformat von %q wird nicht unterstützt (nur .pulsrackproj aus Pulsrack)", filename)
+}
+
+// liveNRPNLSB returns the Analog Rytm NRPN LSB for the few unipolar (0..127) parameters whose live value
+// maps 1:1 onto the MIDI value. Bipolar parameters need an offset the Windows edition does not model yet.
+func liveNRPNLSB(page, param string) (byte, bool) {
+	filter := []string{"ATK", "DEC", "SUS", "REL", "FRQ", "RES", "TYP", "ENV"}
+	amp := []string{"ATK", "HLD", "DEC", "OVR", "DEL", "REV", "PAN", "VOL"}
+	unipolar := map[string]map[string]bool{
+		"filter": {"ATK": true, "DEC": true, "SUS": true, "REL": true, "FRQ": true, "RES": true},
+		"amp":    {"ATK": true, "HLD": true, "DEC": true, "OVR": true, "DEL": true, "REV": true, "VOL": true},
+	}
+	if !unipolar[page][param] {
+		return 0, false
+	}
+	names, base := filter, byte(16)
+	if page == "amp" {
+		names, base = amp, 24
+	}
+	for i, n := range names {
+		if n == param {
+			return base + byte(i), true
+		}
+	}
+	return 0, false
 }

@@ -1,6 +1,6 @@
 # Pulsrack
 
-**Pulsrack** is an open-source desktop studio, generative sound-design surface, cross-project librarian, live-show arranger, and **MCP-enabled AI hardware conductor** for the **Elektron Analog Rytm MKI/MKII (OS 1.50–1.72+)** and **Elektron Analog Four MKI/MKII** — available for **macOS** and **Windows**.
+**Pulsrack** is an open-source desktop studio, generative sound-design surface, cross-project librarian, live-show arranger, and **MCP-enabled AI hardware conductor** for the **Elektron Analog Rytm MKI/MKII (OS 1.50–1.72+)** and **Elektron Analog Four MKI/MKII**. The full app is **macOS-only**; a reduced, **experimental Windows edition** is included (see below).
 
 > **Ausführliches deutsches Handbuch:** Eine vollständige Schritt-für-Schritt-Anleitung aller 13 Arbeitsbereiche, Hardware-Einstellungen und Tastenkürzel findest du in **[`docs/HANDBUCH.md`](docs/HANDBUCH.md)**.
 
@@ -10,12 +10,12 @@
 
 ## Downloads (macOS & Windows)
 
-Pre-built binaries for both platforms are available on the **[GitHub Releases](https://github.com/drzerk/pulsrack/releases)** page:
+Pre-built binaries are available on the **[GitHub Releases](https://github.com/drzerk/pulsrack/releases)** page. The macOS app is the complete product; the Windows edition is a small experimental companion:
 
 | Platform | Package | Architecture & Runtime |
 | --- | --- | --- |
 | **macOS** | `Pulsrack-v0.1.0-macOS.dmg` / `Pulsrack-v0.1.0-macOS.zip` | Native **Swift 6 + SwiftUI + SwiftData + CoreMIDI + CoreAudio + AudioToolbox** (`~13 MB`, zero external dependencies) |
-| **Windows 10 / 11 (x64)** | `Pulsrack-v0.1.0-Windows-x64.zip` (`Pulsrack.exe` + `pulsrack-cli.exe`) | Native single-file **x64 executable** (`~9 MB`, hardware MIDI via `winmm.dll`, zero runtime installation required) |
+| **Windows 10 / 11 (x64)** — *experimental* | `Pulsrack-v0.1.0-Windows-x64.zip` (`Pulsrack.exe` + `pulsrack-cli.exe`) | Separate, reduced Go program with a browser-based UI shown in an Edge/Chrome app window (`~7 MB`). **Not yet tested on real Windows or real hardware.** It has no SysEx kit/pattern dump support, no recorder, no plugin rack, and only a 16-step view. See [`windows/README-Windows.md`](windows/README-Windows.md). |
 
 ---
 
@@ -86,7 +86,7 @@ Verified against real Elektron hardware (full logs in [`docs/HARDWARE_DISCOVERY.
 
 | Capability | Status |
 | --- | --- |
-| Byte-exact `MIDIWriteGate` Read-Only (`Nur Lesen`) isolation | Unit tests (macOS & Windows) + Self-test |
+| Byte-exact `MIDIWriteGate` Read-Only (`Nur Lesen`) isolation | Unit tests (macOS; Windows edition has its own port of the gate, unit-tested but not run on Windows) + Self-test |
 | Device identity & firmware discovery on **Analog Four MKII** (OS 1.55B) | **Verified on hardware** |
 | Device identity & firmware discovery on **Analog Rytm MKII** (OS 1.72) | **Verified on hardware** |
 | Pull & decode live Kit and 14,988-byte Pattern (with 30 P-Locks) from Rytm RAM | **Verified on hardware** |
@@ -114,7 +114,7 @@ swift test --scratch-path ~/Library/Developer/Pulsrack/test-build
 ./tools/grid-lint.sh
 ```
 
-### Windows (Go 1.24+, zero external dependencies)
+### Windows (experimental edition; Go 1.24+, zero external dependencies)
 
 ```powershell
 cd windows

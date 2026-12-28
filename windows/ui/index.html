@@ -112,14 +112,14 @@ select, input[type=text], input[type=number] {
 </head>
 <body>
 <header>
-  <div class="brand"><span class="led"></span> PULSRACK <span style="font-weight:400;color:var(--muted);font-size:12px">RYTM OS 1.70 + ANALOG FOUR</span></div>
+  <div class="brand"><span class="led"></span> PULSRACK <span style="font-weight:400;color:var(--muted);font-size:12px">WINDOWS-EDITION (EXPERIMENTELL)</span></div>
   <span id="kitBadge" class="pill">BERLIN WAREHOUSE</span>
   <label style="font-size:12px;color:var(--muted)">BPM <input id="bpmInput" type="number" min="60" max="220" value="134" style="width:64px" onchange="setBPM(this.value)"></label>
   <select id="midiOutSelect" onchange="setMIDIPort(this.value)"><option value="-1">MIDI Out: Keiner</option></select>
   <div class="spacer"></div>
-  <button class="pill" onclick="exportSyx()">.syx Export</button>
-  <label class="pill" style="cursor:pointer">.syx / Projekt Import<input type="file" accept=".syx,.pulsrackproj,.json" style="display:none" onchange="importFile(this)"></label>
-  <button class="pill" onclick="sendKitToHardware()">Kit an Rytm senden</button>
+  <button class="pill" onclick="exportSyx()" title="Pulsrack-Projektdatei (JSON), kein Elektron-Dump">Projekt exportieren</button>
+  <label class="pill" style="cursor:pointer">Projekt importieren<input type="file" accept=".pulsrackproj,.json" style="display:none" onchange="importFile(this)"></label>
+  <button class="pill" disabled title="In der Windows-Edition noch nicht verfügbar: erzeugt keinen echten Rytm-Kit-Dump. Bitte die macOS-App nutzen." style="opacity:.45;cursor:not-allowed">Kit senden (macOS)</button>
   <button id="gateBtn" class="pill gate-locked" onclick="toggleGate()">🔒 Nur Lesen</button>
   <button class="pill" onclick="toggleTheme()" title="Hell / Dunkel / System (Ctrl+Shift+D)">☀/☾</button>
   <button class="pill" onclick="toggleCoPilot()">✨ KI-Co-Pilot</button>

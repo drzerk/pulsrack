@@ -143,11 +143,11 @@ Es darf immer nur **genau einen** Taktgeber geben:
 ![KI-Co-Pilot](screenshots/copilot-dark.png)
 Über das Sparkles-Symbol unten links (`⌘K`) öffnest du den eingebauten Live-Dirigenten:
 - **Unterstützte Anbieter**: **Google Gemini**, **OpenAI**, **Anthropic Claude** sowie lokale Server via **Ollama / LM Studio** (`http://127.0.0.1:11434`).
-- **Schlüssel-Sicherheit**: API-Keys liegen im macOS-Schlüsselbund (bzw. geschützt lokal unter Windows) und werden niemals unverschlüsselt über `http://` an Nicht-Loopback-Server gesendet.
+- **Schlüssel-Sicherheit**: API-Keys liegen im macOS-Schlüsselbund und werden niemals unverschlüsselt über `http://` an Nicht-Loopback-Server gesendet. *(Die experimentelle Windows-Edition hat keinen Cloud-KI-Anbieter.)*
 - **Offline-Dirigent**: Ist kein API-Key hinterlegt oder besteht auf der Bühne kein Internetzugang, übernimmt automatisch die deterministische lokale Musik-Engine (erkennt BPM, Tonart/Skala, Genres wie *Hypnotic Techno*, *Acid/Electro*, *Dub/Dilla*, *Breakbeat/IDM*, *Filter-Breakdown* sowie Set-Generierung).
 
 ### Kommandozeile (`pulsrack`) & Model Context Protocol (`pulsrack mcp`)
-Die App stellt einen lokalen Steuerkanal bereit (unter macOS als `0600`-Unix-Domain-Socket `~/Library/Application Support/Pulsrack/agent.sock`, unter Windows über `Pulsrack.exe mcp` / Loopback-IPC). Externe Agenten wie **Claude Code**, **Claude Desktop**, **Codex** oder eigene Skripte können Pulsrack in Echtzeit steuern:
+Die App stellt einen lokalen Steuerkanal bereit (unter macOS als `0600`-Unix-Domain-Socket `~/Library/Application Support/Pulsrack/agent.sock`, unter Windows über `pulsrack-cli.exe mcp` (stdio, kleiner Funktionsumfang)). Externe Agenten wie **Claude Code**, **Claude Desktop**, **Codex** oder eigene Skripte können Pulsrack in Echtzeit steuern:
 
 ```bash
 # Live-Status als JSON abfragen
@@ -158,7 +158,7 @@ claude mcp add --scope user pulsrack -- ~/Applications/Pulsrack.app/Contents/Mac
 codex mcp add pulsrack -- ~/Applications/Pulsrack.app/Contents/MacOS/Pulsrack mcp
 
 # Unter Windows (PowerShell)
-claude mcp add --scope user pulsrack -- "C:\Pfad\zu\Pulsrack.exe" mcp
+claude mcp add --scope user pulsrack -- "C:\Pfad\zu\pulsrack-cli.exe" mcp
 ```
 
 Wichtige CLI-/MCP-Befehle (`pulsrack help` zeigt alle Kommandos):
@@ -179,7 +179,7 @@ Wichtige CLI-/MCP-Befehle (`pulsrack help` zeigt alle Kommandos):
 
 ## 5. Alle Tastenkürzel auf einen Blick
 
-| Tastenkürzel (macOS / Windows) | Aktion |
+| Tastenkürzel (macOS) | Aktion |
 | --- | --- |
 | `⌘1` … `⌘9` (`Ctrl+1` … `Ctrl+9`) | Arbeitsbereiche: Kit, Mixer, Chromatisch, Pattern, Scenes, Live, Projekte, Sound-Pool, Aufnahme |
 | `⌘U` / `⌘B` / `⌘0` / `⌘Y` | Plugins, Setlist, Bibliothek, Verlauf |
@@ -218,17 +218,24 @@ Wichtige CLI-/MCP-Befehle (`pulsrack help` zeigt alle Kommandos):
 
 ## 7. Plattformen: macOS & Windows
 
-Pulsrack steht in den **GitHub Releases** als fertiges Paket für beide Betriebssysteme bereit:
+Die **macOS-App ist das vollständige Produkt**. Die **Windows-Edition ist ein kleines, experimentelles Begleitprogramm** und keine Portierung der Swift-App. Sie wurde bisher **weder auf echtem Windows noch an echter Hardware getestet** (nur die Go-Tests liefen, auf einem Mac).
 
-| Merkmal | macOS-Edition (`Pulsrack.app` / `.dmg`) | Windows-Edition (`Pulsrack.exe`) |
+| Merkmal | macOS-Edition (`Pulsrack.app` / `.dmg`) | Windows-Edition (`Pulsrack.exe`, experimentell) |
 | --- | --- | --- |
-| **Technologie** | Natives Swift 6, SwiftUI, SwiftData, CoreMIDI, CoreAudio, AudioToolbox | Natives Single-Binary Go x64 Executable (`winmm.dll` Hardware-MIDI + App-Window UI) |
-| **Größe & Abhängigkeiten** | ~13 MB, keine externen Frameworks | ~9 MB Einzeldatei (`.exe`), kein Installer-Zwang, keine Laufzeitumgebung nötig |
-| **Hardware-MIDI & „Nur Lesen“** | CoreMIDI + bytegenaues `MIDIWriteGate` | Natives Windows `winmm.dll` (CC/NRPN, Clock, Transport, SysEx) + `MIDIWriteGate` |
-| **Rytm (34 OS-1.70-Maschinen) & A4** | Vollständig (Kit, Flavors, Snapshots, 64-Step-Euclid, Scenes, Mixer/XY, A↔B-Projekte, Setlist) | Vollständig (Kit, Flavors, Snapshots, 64-Step-Euclid, Scenes, Mixer/XY, A↔B-Projekte, Setlist) |
-| **SysEx `.syx` Import/Export & Backup** | Vollständig inkl. Workbuffer-Verifikation | Vollständig inkl. 7-Bit-Elektron-SysEx-Codec & automatischem Vorher-Backup |
-| **KI-Co-Pilot & `mcp`-Server** | In-App + `Pulsrack mcp` (Unix-Socket/stdio) | In-App + `Pulsrack.exe mcp` (stdio JSON-RPC 2.0 MCP-Server) |
-| **AUv2/AUv3-Plugin-Rack & CoreAudio-Stems** | Exklusiv unter macOS (`AudioToolbox` / `CoreAudio`) | – *(macOS-spezifische Apple-Audio-Schnittstelle)* |
+| **Technologie** | Natives Swift 6, SwiftUI, SwiftData, CoreMIDI, CoreAudio, AudioToolbox | Eigenes Go-Programm, Oberfläche als Webseite in einem Edge-/Chrome-App-Fenster, MIDI über `winmm.dll` |
+| **Größe** | ~13 MB | ~7 MB |
+| **„Nur Lesen“ (`MIDIWriteGate`)** | Bytegenau, mit Unit-Tests | Eigene Go-Umsetzung mit Unit-Tests, auf Windows nicht ausgeführt |
+| **Kit/Pattern/Sound per SysEx holen und senden** | Ja, verifiziert an Hardware | **Nein.** Der Binär-Codec für Rytm-Dumps fehlt; „Kit senden“ und `.syx`-Import sind gesperrt |
+| **Live-Parameter per NRPN** | Ja | Nur wenige unipolare Filter-/Amp-Parameter und Pegel, ungetestet |
+| **Kit-Ansicht, Flavors, Morphing, A↔B-Projekte, Setlist** | Vollständig | Vereinfachte Ansichten; Daten nur lokal in Pulsrack-JSON |
+| **Sequencer** | 64 Schritte, P-Locks, Bedingungen, Microtiming | Nur 16 Schritte sichtbar, ohne Hardware-Anbindung |
+| **Analog Four** | Eigene Arbeitsfläche | Nur Anzeige der Stimmen, kaum Bedienung |
+| **KI-Co-Pilot** | Gemini, OpenAI, Claude, Ollama und Offline-Dirigent | Nur der einfache Offline-Dirigent, kein Cloud-Anbieter |
+| **`mcp`-Server** | Vollständig (alle CLI-Befehle) | Kleiner Satz von 8 Werkzeugen über stdio |
+| **Aufnahme, Plugin-Rack, Auto-Mix, Verlauf mit Rollback** | Ja | Nein |
+| **Hardware getestet** | Rytm MKII, Analog Four MKII | Nein |
+
+Wer Pulsrack mit Hardware nutzen will, sollte derzeit die macOS-App verwenden.
 
 ---
 
@@ -252,6 +259,6 @@ Pulsrack/
 │       ├── Agent/                    # CLI & JSON-RPC 2.0 MCP-Server über 0600-Unix-Socket
 │       └── ...                       # Alle 13 Arbeitsbereiche, KI-Co-Pilot & Snapshot-Engine
 ├── Tests/PulsrackKitTests/       # 127 Unit- & Fuzzing-Tests in 6 Test-Suites
-├── windows/                      # Eigenständige Windows-x64-Edition (Go + winmm.dll MIDI + Studio-UI + MCP)
+├── windows/                      # Experimentelle, reduzierte Windows-Edition (Go, Web-UI, winmm.dll-MIDI, kleiner MCP-Server)
 └── docs/                         # Handbuch, Hardware-Matrix, Testprotokolle & Screenshots
 ```

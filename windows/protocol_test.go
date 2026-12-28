@@ -76,6 +76,32 @@ func TestAllowsTransportBlocksCleartextRemoteKeys(t *testing.T) {
 	}
 }
 
+func TestWindowsNeverSendsAFakeKitDumpAndMapsNRPNCorrectly(t *testing.T) {
+	st := NewStudioState(t.TempDir(), NewMIDIBackend())
+	st.ReadOnly = false
+	st.MIDIOutPort = 0
+	if _, err := st.ExecuteCommand("midi send kit", nil); err == nil {
+		t.Fatal("midi send kit must be refused: the Windows edition cannot build a real Rytm kit dump")
+	}
+	if b, ok := liveNRPNLSB("filter", "FRQ"); !ok || b != 16+4 {
+		t.Fatalf("filter FRQ must map to NRPN LSB 20, got %d ok=%v", b, ok)
+	}
+	if b, ok := liveNRPNLSB("amp", "VOL"); !ok || b != 24+7 {
+		t.Fatalf("amp VOL must map to NRPN LSB 31, got %d ok=%v", b, ok)
+	}
+	if _, ok := liveNRPNLSB("synth", "TUN"); ok {
+		t.Fatal("bipolar synth parameters must not be sent live")
+	}
+	// A real Rytm dump must be recognised and refused instead of being misread as JSON.
+	frame := EncodeSysEx(SysExDump{Object: SysExKit, IsWorking: true, Raw: make([]byte, 2610)})
+	st.mu.Lock()
+	err := st.importBytesLocked("x.syx", frame)
+	st.mu.Unlock()
+	if err == nil {
+		t.Fatal("binary Rytm dump import must be refused on Windows")
+	}
+}
+
 func TestEuclideanMorphAndMCPServer(t *testing.T) {
 	dir := t.TempDir()
 	st := NewStudioState(dir, NewMIDIBackend())
