@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulsrack — Natives macOS-Studio für Elektron Analog Rytm &amp; Analog Four</title>
+  <meta name="description" content="Pulsrack ist ein natives macOS-Studio für Elektron Analog Rytm MKI/MKII (OS 1.70+) und Analog Four MKI/MKII mit interaktiver 3D-Ansicht, MIDIWriteGate, 64-Step-Euclid, KI-Co-Pilot und MCP." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-viewport fixed 3D Canvas -->
+  <canvas id="pulsrack-3d" aria-hidden="true"></canvas>
+
+  <!-- Subtle radial vignette so glass panels stay crisp -->
+  <div class="canvas-overlay" aria-hidden="true"></div>
+
+  <!-- Fixed Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="nav-inner">
+      <a href="#hero" class="brand" aria-label="Pulsrack Startseite">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="brand-dot brand-dot-emerald"></span>
+          <span class="brand-dot brand-dot-amber"></span>
+          <span class="brand-dot brand-dot-crimson"></span>
+        </span>
+        <span class="brand-name">Pulsrack</span>
+        <span class="brand-badge">v0.1.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Hauptnavigation">
+        <a href="#demo">3D-Demo</a>
+        <a href="#safety">Sicherheit</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#downloads">Downloads</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="audio-toggle" class="icon-btn" type="button" aria-pressed="true" title="Web-Audio für 3D-Pads ein/ausschalten">
+          <span class="btn-icon" aria-hidden="true">🔊</span>
+          <span class="btn-label">Audio an</span>
+        </button>
+
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Farbschema wechseln" title="Hell / Dunkel umschalten">
+          <span class="btn-icon" id="theme-icon" aria-hidden="true">☀️</span>
+          <span class="btn-label" id="theme-label">Hell</span>
+        </button>
+
+        <a href="https://github.com/drzerk/pulsrack" class="github-link" target="_blank" rel="noopener noreferrer">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. HERO -->
+    <section id="hero" class="section hero-section" data-view="hero">
+      <div class="container">
+        <div class="hero-card glass">
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Natives macOS-Studio · Elektron Analog Rytm &amp; Analog Four
+          </div>
+          <h1>Dein Elektron-Rig,<br />neu gedacht in 3D.</h1>
+          <p class="hero-lead">
+            <strong>Pulsrack</strong> verbindet <strong>Analog Rytm MKI/MKII (OS 1.70+)</strong> und
+            <strong>Analog Four MKI/MKII</strong> mit einer schnellen, nativen macOS-Oberfläche,
+            echtem Schreibschutz (<code>MIDIWriteGate</code>), 64-Step-Euclid-Sequencer,
+            A↔B-Librarian und KI-Co-Pilot.
+          </p>
+          <div class="cta-row">
+            <a href="https://github.com/drzerk/pulsrack/releases/tag/v0.1.0" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+              Release v0.1.0 laden
+            </a>
+            <a href="#demo" class="btn btn-secondary">
+              Interaktive 3D-Demo starten
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>Klicke direkt auf die 12 3D-Pads im Hintergrund für Web-Audio-Sounds.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. INTERAKTIVE 3D-DEMO & MINI-SEQUENCER -->
+    <section id="demo" class="section demo-section" data-view="kit">
+      <div class="container">
+        <div class="section-header glass-subtle">
+          <span class="section-kicker">Interaktive 3D-Demo</span>
+          <h2>Live-Screen &amp; 16-Step-Sequencer</h2>
+          <p>
+            Schalte das schwebende Studio-Display in der 3D-Szene zwischen echten
+            Pulsrack-Ansichten um oder starte den Mini-Sequencer, der die 3D-Pads in Echtzeit triggert.
+          </p>
+        </div>
+
+        <div class="demo-grid">
+          <!-- Screen Switcher -->
+          <div class="glass panel">
+            <h3>3D-Display umschalten</h3>
+            <p class="panel-desc">Wähle einen echten Screenshot für den 3D-Monitor:</p>
+            <div class="screen-switcher" role="group" aria-label="3D-Display Ansicht wählen">
+              <button type="button" class="chip active" data-screen="screenshots/kit-dark.png" data-view-target="kit">Kit</button>
+              <button type="button" class="chip" data-screen="screenshots/pattern-dark.png" data-view-target="pattern">Pattern</button>
+              <button type="button" class="chip" data-screen="screenshots/mixer-dark.png" data-view-target="mixer">Mixer</button>
+              <button type="button" class="chip" data-screen="screenshots/scenes-dark.png" data-view-target="scenes">Scenes</button>
+              <button type="button" class="chip" data-screen="screenshots/projects-dark.png" data-view-target="projects">Projects</button>
+              <button type="button" class="chip" data-screen="screenshots/copilot-dark.png" data-view-target="copilot">Co-Pilot</button>
+            </div>
+            <div class="demo-tip">
+              <span class="status-dot emerald" aria-hidden="true"></span>
+              Tipp: Aktive Ansicht wird live auf die 3D-Textur geladen und fokussiert.
+            </div>
+          </div>
+
+          <!-- 16-Step Mini-Sequencer -->
+          <div class="glass panel sequencer-panel">
+            <div class="seq-header">
+              <div>
+                <h3>16-Step Mini-Sequencer</h3>
+                <p class="panel-desc">Triggert Kick, Snare &amp; Hat direkt über <code>PulsrackScene.triggerPad()</code>.</p>
+              </div>
+              <div class="seq-controls">
+                <label class="bpm-control" for="bpm-slider">
+                  <span>BPM</span>
+                  <strong id="bpm-value">124</strong>
+                  <input id="bpm-slider" type="range" min="80" max="160" value="124" />
+                </label>
+                <button id="seq-play" type="button" class="btn btn-primary btn-sm">▶ Play</button>
+              </div>
+            </div>
+
+            <div class="seq-grid" id="seq-grid" aria-label="16-Step Sequencer Raster">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SICHERHEIT & HARDWARE -->
+    <section id="safety" class="section safety-section" data-view="safety">
+      <div class="container">
+        <div class="section-header glass-subtle">
+          <span class="section-kicker">Sicherheit &amp; Hardware</span>
+          <h2>Entwickelt für echte Bühnen &amp; Studios</h2>
+          <p>
+            Schutz deiner Kits und Patterns hat höchste Priorität — jede MIDI/SysEx-Schreiboperation
+            läuft durch ein mehrstufiges Sicherheitsprotokoll.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="glass feature-card">
+            <div class="feature-badge emerald">Nur Lesen</div>
+            <h3>MIDIWriteGate</h3>
+            <p>
+              Zentrale Hardware-Schranke im Read-Only-Modus. Verhindert versehentliche
+              Änderungen am Gerät, solange du Schreibzugriff nicht explizit freigibst.
+            </p>
+          </article>
+
+          <article class="glass feature-card">
+            <div class="feature-badge amber">4-Schritt-Protokoll</div>
+            <h3>Read → Backup → Write → Double-Readback</h3>
+            <p>
+              Vor jedem Schreiben wird der aktuelle Zustand gesichert und nach dem Transfer
+              zweifach zurückgelesen, um Bit-Fehler auszuschließen.
+            </p>
+          </article>
+
+          <article class="glass feature-card">
+            <div class="feature-badge emerald">OS 1.70+</div>
+            <h3>34 OS-1.70-Maschinen</h3>
+            <p>
+              Vollständige Unterstützung für alle analogen &amp; digitalen Engines des
+              Analog Rytm inklusive Parameter-Namen, Bereichen und Presets.
+            </p>
+          </article>
+
+          <article class="glass feature-card">
+            <div class="feature-badge amber">Rhythmus</div>
+            <h3>64-Step-Euclid</h3>
+            <p>
+              Generiere polymetrische und euklidische Grooves über bis zu 64 Steps mit
+              sofortiger Vorschau und sauberer Synchronisation.
+            </p>
+          </article>
+
+          <article class="glass feature-card">
+            <div class="feature-badge crimson">Workflow</div>
+            <h3>A↔B-Librarian</h3>
+            <p>
+              Vergleiche Kits, Sounds und Patterns direkt nebeneinander, tausche Slots
+              zwischen Projekten und organisiere dein Live-Set blitzschnell.
+            </p>
+          </article>
+
+          <article class="glass feature-card">
+            <div class="feature-badge emerald">Automation</div>
+            <h3>KI-Co-Pilot &amp; <code>pulsrack mcp</code></h3>
+            <p>
+              Steuere dein Studio per natürlicher Sprache oder verbinde externe AI-Agents
+              über den integrierten MCP-Server (<code>pulsrack mcp</code>).
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ECHTE SCREENSHOTS-GALERIE -->
+    <section id="gallery" class="section gallery-section" data-view="scenes">
+      <div class="container">
+        <div class="section-header glass-subtle">
+          <span class="section-kicker">Echte App-Ansichten</span>
+          <h2>Screenshots-Galerie</h2>
+          <p>
+            Alle Bilder stammen direkt aus der nativen macOS-App Pulsrack. Klicke auf eine
+            Kachel für die Vollbild-Ansicht.
+          </p>
+        </div>
+
+        <div class="gallery-grid" id="gallery-grid">
+          <button type="button" class="gallery-card glass" data-src="screenshots/kit-dark.png" data-caption="Kit-Editor (Dunkel) — Alle 12 Tracks &amp; Maschinen im Überblick">
+            <img src="screenshots/kit-dark.png" alt="Pulsrack Kit-Editor im dunklen Modus" loading="lazy" />
+            <span>Kit (Dunkel)</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/kit-light.png" data-caption="Kit-Editor (Hell) — Klares Studio-Theme für Tageslicht">
+            <img src="screenshots/kit-light.png" alt="Pulsrack Kit-Editor im hellen Modus" loading="lazy" />
+            <span>Kit (Hell)</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/mixer-dark.png" data-caption="Mixer — Pegel, Panorama, Mute &amp; FX-Sends">
+            <img src="screenshots/mixer-dark.png" alt="Pulsrack Mixer Ansicht" loading="lazy" />
+            <span>Mixer</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/chromatic-dark.png" data-caption="Chromatic Mode — Melodisches Spielen der Rytm- &amp; A4-Voices">
+            <img src="screenshots/chromatic-dark.png" alt="Pulsrack Chromatic Ansicht" loading="lazy" />
+            <span>Chromatic</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/pattern-dark.png" data-caption="Pattern &amp; 64-Step-Euclid-Sequencer">
+            <img src="screenshots/pattern-dark.png" alt="Pulsrack Pattern Sequencer Ansicht" loading="lazy" />
+            <span>Pattern</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/scenes-dark.png" data-caption="Scenes &amp; Performance-Macros">
+            <img src="screenshots/scenes-dark.png" alt="Pulsrack Scenes Ansicht" loading="lazy" />
+            <span>Scenes</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/live-dark.png" data-caption="Live-Ansicht — Bühnenfokussierte Steuerung">
+            <img src="screenshots/live-dark.png" alt="Pulsrack Live Ansicht" loading="lazy" />
+            <span>Live</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/projects-dark.png" data-caption="Projects &amp; A↔B-Librarian">
+            <img src="screenshots/projects-dark.png" alt="Pulsrack Projects Ansicht" loading="lazy" />
+            <span>Projects</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/setlist-dark.png" data-caption="Setlist — Strukturierte Live-Übergänge">
+            <img src="screenshots/setlist-dark.png" alt="Pulsrack Setlist Ansicht" loading="lazy" />
+            <span>Setlist</span>
+          </button>
+
+          <button type="button" class="gallery-card glass" data-src="screenshots/copilot-dark.png" data-caption="KI-Co-Pilot &amp; MCP-Integration">
+            <img src="screenshots/copilot-dark.png" alt="Pulsrack KI-Co-Pilot Ansicht" loading="lazy" />
+            <span>Co-Pilot</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. DOWNLOADS & STATUS -->
+    <section id="downloads" class="section downloads-section" data-view="downloads">
+      <div class="container">
+        <div class="section-header glass-subtle">
+          <span class="section-kicker">Downloads &amp; Hardware-Status</span>
+          <h2>Pulsrack v0.1.0 laden</h2>
+          <p>
+            Ehrlich getestet an echter Hardware: <strong>Analog Rytm MKII (OS 1.72)</strong> und
+            <strong>Analog Four MKII (OS 1.55B)</strong>.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <!-- macOS -->
+          <div class="glass download-card">
+            <div class="dl-head">
+              <h3>macOS (Haupt-Edition)</h3>
+              <span class="status-pill verified">Hardware-verifiziert</span>
+            </div>
+            <p class="dl-desc">
+              Volle native Swift/macOS-Studio-App inkl. 3D-Visualisierung, <code>MIDIWriteGate</code>,
+              64-Step-Euclid, A↔B-Librarian, KI-Co-Pilot und <code>pulsrack mcp</code>.
+            </p>
+            <div class="dl-buttons">
+              <a href="https://github.com/drzerk/pulsrack/releases/download/v0.1.0/Pulsrack-v0.1.0-macOS.dmg" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                Pulsrack-v0.1.0-macOS.dmg
+              </a>
+              <a href="https://github.com/drzerk/pulsrack/releases/download/v0.1.0/Pulsrack-v0.1.0-macOS.zip" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+                Pulsrack-v0.1.0-macOS.zip
+              </a>
+            </div>
+            <p class="dl-note">
+              <strong>Hinweis:</strong> Ad-hoc signiert, nicht notarisiert — beim ersten Start bitte
+              <em>Rechtsklick → Öffnen</em> verwenden.
+            </p>
+          </div>
+
+          <!-- Windows -->
+          <div class="glass download-card">
+            <div class="dl-head">
+              <h3>Windows x64 (experimentell)</h3>
+              <span class="status-pill experimental">Experimentell</span>
+            </div>
+            <p class="dl-desc">
+              Reduzierte Go-Edition für Windows x64 als früher Community-Build für grundlegende
+              Kommunikation und erste Tests.
+            </p>
+            <div class="dl-buttons">
+              <a href="https://github.com/drzerk/pulsrack/releases/download/v0.1.0/Pulsrack-v0.1.0-Windows-x64.zip" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+                Pulsrack-v0.1.0-Windows-x64.zip
+              </a>
+              <a href="https://github.com/drzerk/pulsrack/releases/download/v0.1.0/Pulsrack-v0.1.0-Windows-x64.exe" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+                Pulsrack-v0.1.0-Windows-x64.exe
+              </a>
+            </div>
+            <p class="dl-note">
+              <strong>Hinweis:</strong> Reduzierte Go-Edition, bisher <em>ungetestet auf Windows</em>.
+            </p>
+          </div>
+        </div>
+
+        <footer class="site-footer glass-subtle">
+          <div class="footer-inner">
+            <span>Pulsrack v0.1.0 · Verifiziert mit Analog Rytm MKII (OS 1.72) &amp; Analog Four MKII (OS 1.55B)</span>
+            <a href="https://github.com/drzerk/pulsrack/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+              Alle Release-Notes auf GitHub ↗
+            </a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Screenshot Vollbildansicht">
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-content glass">
+      <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Schließen">×</button>
+      <img id="lightbox-img" src="" alt="" />
+      <p id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <!-- 3D Scene ES Module + App Logic -->
+  <script type="module" src="js/scene3d.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

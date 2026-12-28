@@ -158,6 +158,7 @@ Run `pulsrack help` (or see [`docs/HANDBUCH.md`](docs/HANDBUCH.md) and [`.claude
 ## Documentation Index
 
 - **[`docs/HANDBUCH.md`](docs/HANDBUCH.md)** — Ausführliches deutsches Benutzer-, Workflow-, Tastenkürzel- & Architektur-Handbuch
+- **[`site/`](site/index.html)** — Interactive 3D showcase website (Three.js + Web Audio drum preview), self-contained for **Cloudflare Pages** (`npx wrangler pages deploy site --project-name pulsrack-site`)
 - **[`docs/HARDWARE_CAPABILITY_MATRIX.md`](docs/HARDWARE_CAPABILITY_MATRIX.md)** — Complete MIDI CC/NRPN & SysEx capability matrix for Rytm & Analog Four
 - **[`docs/HARDWARE_DISCOVERY.md`](docs/HARDWARE_DISCOVERY.md)** — Real-hardware verification protocols & setup checklist
 - **[`docs/MIDI_PROTOCOL.md`](docs/MIDI_PROTOCOL.md)** — Master clock, transport, channel mapping, and `Nur Lesen` specification
