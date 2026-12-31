@@ -31,8 +31,8 @@ const (
 	SysExPattern SysExObject = 2
 )
 
-func (o SysExObject) StoredID() byte        { return 0x52 + byte(o) }
-func (o SysExObject) WorkingID() byte       { return 0x58 + byte(o) }
+func (o SysExObject) StoredID() byte         { return 0x52 + byte(o) }
+func (o SysExObject) WorkingID() byte        { return 0x58 + byte(o) }
 func (o SysExObject) WorkingRequestID() byte { return 0x68 + byte(o) }
 func (o SysExObject) StoredRequestID() byte  { return 0x62 + byte(o) }
 func (o SysExObject) Title() string {
@@ -315,20 +315,22 @@ type MacroEntry struct {
 }
 
 type RytmKitState struct {
-	Name         string         `json:"name"`
-	Locked       bool           `json:"locked"`
-	Tracks       [12]DrumTrack  `json:"tracks"`
-	DelaySend    int            `json:"delaySend"`
-	ReverbSend   int            `json:"reverbSend"`
-	DistDrive    int            `json:"distDrive"`
-	CompMix      int            `json:"compMix"`
+	Name         string           `json:"name"`
+	Locked       bool             `json:"locked"`
+	Tracks       [12]DrumTrack    `json:"tracks"`
+	DelaySend    int              `json:"delaySend"`
+	ReverbSend   int              `json:"reverbSend"`
+	DistDrive    int              `json:"distDrive"`
+	CompMix      int              `json:"compMix"`
 	Scenes       [12][]MacroEntry `json:"scenes"`
 	Performances [12][]MacroEntry `json:"performances"`
-	ActiveScene  int            `json:"activeScene"` // 0 = off, 1..12
-	PerfDepths   [12]int        `json:"perfDepths"`
+	ActiveScene  int              `json:"activeScene"` // 0 = off, 1..12
+	PerfDepths   [12]int          `json:"perfDepths"`
 }
 
 type StepTrig struct {
+	Cutoff    *int   `json:"cutoff,omitempty"`
+	Volume    *int   `json:"volume,omitempty"`
 	Enabled   bool   `json:"enabled"`
 	Accent    bool   `json:"accent"`
 	Velocity  int    `json:"velocity"`
@@ -338,16 +340,16 @@ type StepTrig struct {
 }
 
 type PatternTrack struct {
-	Length int         `json:"length"`
-	Pulses int         `json:"pulses"`
+	Length int          `json:"length"`
+	Pulses int          `json:"pulses"`
 	Steps  [64]StepTrig `json:"steps"`
 }
 
 type RytmPatternState struct {
-	Name   string          `json:"name"`
-	BPM    float64         `json:"bpm"`
-	Swing  int             `json:"swing"`
-	Length int             `json:"length"`
+	Name   string           `json:"name"`
+	BPM    float64          `json:"bpm"`
+	Swing  int              `json:"swing"`
+	Length int              `json:"length"`
 	Tracks [12]PatternTrack `json:"tracks"`
 }
 
@@ -403,24 +405,29 @@ type SendRecord struct {
 }
 
 type StudioState struct {
+	device        transfer
+	fileDump      *SysExDump
+	fileTrack     int
+	undo, redo    []revision
+	tour          int
 	mu            sync.Mutex
-	ReadOnly      bool               `json:"readOnly"`
-	RigMode       string             `json:"rigMode"`
-	SelectedTrack int                `json:"selectedTrack"`
-	MIDIOutPort   int                `json:"midiOutPort"`
-	MIDIInPort    int                `json:"midiInPort"`
-	Playing       bool               `json:"playing"`
-	LiveKit       RytmKitState       `json:"liveKit"`
-	Snapshots     [12]*RytmKitState  `json:"snapshots"`
-	LivePattern   RytmPatternState   `json:"livePattern"`
-	LiveA4        A4KitState         `json:"liveA4"`
-	ProjectA      [128]ProjectSlot   `json:"projectA"`
-	ProjectB      [128]ProjectSlot   `json:"projectB"`
-	SetlistTitle  string             `json:"setlistTitle"`
-	Setlist       []SetlistEntry     `json:"setlist"`
-	KitsLibrary   []RytmKitState     `json:"kitsLibrary"`
-	SendHistory   []SendRecord       `json:"sendHistory"`
-	StatusMessage string             `json:"statusMessage"`
+	ReadOnly      bool              `json:"readOnly"`
+	RigMode       string            `json:"rigMode"`
+	SelectedTrack int               `json:"selectedTrack"`
+	MIDIOutPort   int               `json:"midiOutPort"`
+	MIDIInPort    int               `json:"midiInPort"`
+	Playing       bool              `json:"playing"`
+	LiveKit       RytmKitState      `json:"liveKit"`
+	Snapshots     [12]*RytmKitState `json:"snapshots"`
+	LivePattern   RytmPatternState  `json:"livePattern"`
+	LiveA4        A4KitState        `json:"liveA4"`
+	ProjectA      [128]ProjectSlot  `json:"projectA"`
+	ProjectB      [128]ProjectSlot  `json:"projectB"`
+	SetlistTitle  string            `json:"setlistTitle"`
+	Setlist       []SetlistEntry    `json:"setlist"`
+	KitsLibrary   []RytmKitState    `json:"kitsLibrary"`
+	SendHistory   []SendRecord      `json:"sendHistory"`
+	StatusMessage string            `json:"statusMessage"`
 	dataDir       string
 	midi          MIDIBackend
 }
@@ -453,14 +460,16 @@ func NewStudioState(dataDir string, midi MIDIBackend) *StudioState {
 		s.ProjectA[i].Code = code
 		s.ProjectB[i].Code = code
 	}
-	s.ProjectA[0] = ProjectSlot{Code: "A01", KitName: s.LiveKit.Name, A4Name: s.LiveA4.Name, Kit: s.LiveKit, Pattern: s.LivePattern, A4Kit: s.LiveA4, Filled: true}
+	s.ProjectA[0] = ProjectSlot{Code: "A01", KitName: s.LiveKit.Name, A4Name: s.LiveA4.Name, Kit: *cloneKit(s.LiveKit), Pattern: s.LivePattern, A4Kit: s.LiveA4, Filled: true}
 	sub := defaultKit("DUB SUBS 170")
 	s.RollFlavorOnKit(&sub, "Subs", true)
-	s.ProjectA[1] = ProjectSlot{Code: "A02", KitName: sub.Name, A4Name: "DUB CHORDS", Kit: sub, Pattern: s.LivePattern, A4Kit: s.LiveA4, Filled: true}
+	s.ProjectA[1] = ProjectSlot{Code: "A02", KitName: sub.Name, A4Name: "DUB CHORDS", Kit: *cloneKit(sub), Pattern: s.LivePattern, A4Kit: s.LiveA4, Filled: true}
 	s.Snapshots[0] = cloneKit(s.LiveKit)
 	s.Snapshots[1] = cloneKit(sub)
-	s.KitsLibrary = []RytmKitState{s.LiveKit, sub}
+	s.KitsLibrary = []RytmKitState{*cloneKit(s.LiveKit), *cloneKit(sub)}
 	s.loadFromDisk()
+	s.loadTour()
+	s.Playing = false
 	s.ReadOnly = true // Never persist an unlocked write gate across app restarts!
 	return s
 }
@@ -728,13 +737,26 @@ func (s *StudioState) BuildLiveSet(title, arc string) []SetlistEntry {
 	return entries
 }
 
-func (s *StudioState) saveToDisk() {
+func (s *StudioState) saveToDisk() error {
 	path := filepath.Join(s.dataDir, "library.json")
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err == nil {
-		_ = os.WriteFile(path+".tmp", data, 0o600)
-		_ = os.Rename(path+".tmp", path)
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
 	}
+	f, err := os.CreateTemp(s.dataDir, "library-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
 }
 
 func (s *StudioState) loadFromDisk() {
@@ -743,7 +765,7 @@ func (s *StudioState) loadFromDisk() {
 	if err != nil {
 		return
 	}
-	_ = json.Unmarshal(data, s)
+	s.restore(data)
 }
 
 func IsTrackMachineAllowed(trackNumber int, machine string) bool {

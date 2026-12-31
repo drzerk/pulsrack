@@ -15,7 +15,7 @@ Pre-built binaries are available on the **[GitHub Releases](https://github.com/d
 | Platform | Package | Architecture & Runtime |
 | --- | --- | --- |
 | **macOS** | `Pulsrack-v0.1.0-macOS.dmg` / `Pulsrack-v0.1.0-macOS.zip` | Native **Swift 6 + SwiftUI + SwiftData + CoreMIDI + CoreAudio + AudioToolbox** (`~13 MB`, zero external dependencies) |
-| **Windows 10 / 11 (x64)** — *experimental* | `Pulsrack-v0.1.0-Windows-x64.zip` (`Pulsrack.exe` + `pulsrack-cli.exe`) | Separate, reduced Go program with a browser-based UI shown in an Edge/Chrome app window (`~7 MB`). **Not yet tested on real Windows or real hardware.** It has no SysEx kit/pattern dump support, no recorder, no plugin rack, and only a 16-step view. See [`windows/README-Windows.md`](windows/README-Windows.md). |
+| **Windows 10 / 11 (x64)** — *experimental* | `Pulsrack-v0.1.0-Windows-x64.zip` (`Pulsrack.exe` + `pulsrack-cli.exe`) | Separate, reduced Go program with a browser-based UI shown in an Edge/Chrome app window (`~7 MB`). **Not yet tested on real Windows or real hardware.** It has no SysEx kit/pattern dump support, no recorder, no plugin rack, and only a 16-step view in v0.1.0. The local v0.3.0 source adds 64 steps, a guided tour, local Four editing, backups, undo, partial Rytm working-memory SysEx, WAV capture, a browser WASM effects rack and optional cloud suggestions. See [`windows/README-Windows.md`](windows/README-Windows.md). |
 
 ---
 

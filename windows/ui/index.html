@@ -108,6 +108,21 @@ footer {
 select, input[type=text], input[type=number] {
   background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px;
 }
+
+header,.tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{width:110px;overflow:auto;flex-shrink:0}
+.tools{font-size:12px;margin:10px 0}
+.tools input[type=number]{width:70px}
+input[type=range]{min-width:40px}
+.step-led{color:var(--text);font-size:11px;cursor:pointer}
+.step-led.sel{outline:2px solid var(--accent)}
+.step-led.outside{opacity:.42}
+#guide{position:fixed;inset:auto 18px 34px auto;width:min(420px,95vw);max-height:80vh;overflow:auto;box-shadow:0 12px 50px #0006;z-index:5;border-color:var(--accent);padding:20px}
+#guide p{font-size:14px;line-height:1.55;margin:10px 0}
+#guide progress{width:100%;accent-color:var(--accent)}
+#guide h2{font-size:20px;margin-top:12px}
+#guide small{color:var(--muted)}
+@media(max-width:1100px){.grid-2{grid-template-columns:1fr}.blocks-6{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -119,7 +134,9 @@ select, input[type=text], input[type=number] {
   <div class="spacer"></div>
   <button class="pill" onclick="exportSyx()" title="Pulsrack-Projektdatei (JSON), kein Elektron-Dump">Projekt exportieren</button>
   <label class="pill" style="cursor:pointer">Projekt importieren<input type="file" accept=".pulsrackproj,.json" style="display:none" onchange="importFile(this)"></label>
-  <button class="pill" disabled title="In der Windows-Edition noch nicht verfügbar: erzeugt keinen echten Rytm-Kit-Dump. Bitte die macOS-App nutzen." style="opacity:.45;cursor:not-allowed">Kit senden (macOS)</button>
+  <button class="pill" onclick="act('undo')" id="undo">↶ Zurück</button>
+  <button class="pill" onclick="act('redo')" id="redo">↷ Vor</button>
+  <button class="pill" onclick="guide(0)">Hilfe · Tour</button>
   <button id="gateBtn" class="pill gate-locked" onclick="toggleGate()">🔒 Nur Lesen</button>
   <button class="pill" onclick="toggleTheme()" title="Hell / Dunkel / System (Ctrl+Shift+D)">☀/☾</button>
   <button class="pill" onclick="toggleCoPilot()">✨ KI-Co-Pilot</button>
@@ -128,24 +145,32 @@ select, input[type=text], input[type=number] {
 <div class="shell">
   <nav id="navRail"></nav>
   <main id="workspace"></main>
-  <aside id="copilot" class="copilot-drawer">
+  <aside id="copilot" class="copilot-drawer" style="overflow:auto;flex-shrink:0">
     <h3 style="font-size:13px">✨ KI Live-Act Dirigent</h3>
     <p style="font-size:12px;color:var(--muted)">Steuert Analog Rytm (34 Maschinen, Euklid) & Analog Four harmonisch gekoppelt — funktioniert auch komplett offline auf der Bühne.</p>
     <div class="flavors">
       <button class="pill" onclick="askAI('134 BPM Hypnotic Techno mit Subs & Berlin Lead')">Hypnotic Techno</button>
       <button class="pill" onclick="askAI('Electro Acid 303 auf SY Raw')">Acid 303 + SY Raw</button>
       <button class="pill" onclick="askAI('Dub Chords & Dilla 5/16 Hats')">Dub Chords</button>
-      <button class="pill" onclick="askAI('Live-Set mit 8 Wellen bauen')">80-Min Show</button>
+      <button class="pill" onclick="askAI('Live-Set mit 8 Wellen bauen')">8 Phasen</button>
     </div>
-    <input id="aiInput" type="text" placeholder="z. B. Dub Techno in F-Moll mit 5/16 Hats..." onkeydown="if(event.key==='Enter')askAI(this.value)">
-    <button class="pill active" onclick="askAI(document.getElementById('aiInput').value)">Ausführen</button>
-    <div id="aiLog" style="flex:1;overflow-y:auto;font-size:12px;line-height:1.45;color:var(--text);background:var(--card);padding:10px;border-radius:10px"></div>
+    <input id="aiInput" aria-label="Aufgabe für Co-Pilot" type="text" placeholder="z. B. Dub Techno in F-Moll mit 5/16 Hats..." onkeydown="if(event.key==='Enter'&&!this.parentNode.querySelector('details').open)askAI(this.value)">
+    <button class="pill active" onclick="askAI(document.getElementById('aiInput').value)">Offline ausführen</button>
+    <details><summary style="cursor:pointer">Cloud · OpenAI</summary>
+ <p style="font-size:12px;margin:10px 0">Sendet nur den Text im Aufgabenfeld oben und die Modellauswahl an OpenAI. API-Kosten möglich. Der Schlüssel wird nicht gespeichert.</p>
+ <div class="tools"><input type="text" id="cloudModel" placeholder="Modell mit JSON-Modus" aria-label="Modell">
+ <input type="password" id="cloudKey" autocomplete="off" placeholder="OpenAI API-Key" aria-label="API-Key">
+ <button class="pill" id="cloudAsk" onclick="askCloud()">Cloud-Vorschlag anfordern</button></div>
+ <p id="proposal" style="white-space:pre-wrap;font-size:13px"></p>
+ <button id="applyProposal" class="pill" hidden onclick="applyCloud()">Tempo und Rhythmus lokal übernehmen</button></details>
+ <div id="aiLog" style="flex:1;overflow-y:auto;font-size:12px;line-height:1.45;color:var(--text);background:var(--card);padding:10px;border-radius:10px"></div>
   </aside>
 </div>
 
+<section class="card" role="region" aria-label="Einführung" id="guide" hidden></section>
 <footer>
   <span id="statusBar">Bereit · Nur Lesen aktiv</span>
-  <span>Tastenkürzel: Ctrl+1..7 Ansichten · Ctrl+K KI · Ctrl+Shift+D Design</span>
+  <span>Tastenkürzel: Ctrl+1..9 Ansichten · Ctrl+K KI · Ctrl+Shift+D Design</span>
 </footer>
 
 <script>
@@ -157,7 +182,10 @@ const PAGES = [
   {id:"a4", label:"4 · Four"},
   {id:"projects", label:"5 · A↔B"},
   {id:"setlist", label:"6 · Setlist"},
-  {id:"history", label:"7 · Verlauf"}
+  {id:"history", label:"7 · Verlauf"},
+  {id:"library",label:"8 · Bibliothek"},
+  {id:"device",label:"9 · Rytm"},
+  {id:"audio",label:"Audio · Rack"}
 ];
 let currentPage = "kit";
 let app = null;
@@ -187,7 +215,14 @@ async function api(path, body) {
   if (data.state) { app = data; render(); }
   return data;
 }
-function act(command, args={}) { return api("/api/action", {command, args}); }
+let queue=Promise.resolve();
+function act(command,args={}){
+  const task=queue.then(()=>api("/api/action",{command,args}));
+  queue=task.catch(()=>alert("Lokale Verbindung unterbrochen"));
+  return task;
+}
+function esc(x){const node=document.createElement("span");node.textContent=String(x);return node.innerHTML.replaceAll('"',"&quot;").replaceAll("'","&#39;")}
+
 
 function toggleGate() { act("midi config", {readOnly: String(!app.state.readOnly)}); }
 function setMIDIPort(v) { act("midi config", {outPort: String(v), readOnly: String(app.state.readOnly)}); }
@@ -199,7 +234,7 @@ async function askAI(prompt) {
   if (!prompt) return;
   await act("copilot prompt", {prompt});
   const log = document.getElementById("aiLog");
-  log.innerHTML = `<div style="margin-bottom:8px"><b>Prompt:</b> ${prompt}<br><span style="color:var(--accent)">${app.state.statusMessage}</span></div>` + log.innerHTML;
+  log.innerHTML = `<div style="margin-bottom:8px"><b>Prompt:</b> ${esc(prompt)}<br><span style="color:var(--accent)">${esc(app.state.statusMessage)}</span></div>` + log.innerHTML;
 }
 
 async function exportSyx() {
@@ -218,30 +253,34 @@ function importFile(inp) {
   if (!f) return;
   const r = new FileReader();
   r.onload = () => {
-    const b64 = btoa(String.fromCharCode(...new Uint8Array(r.result)));
+    const b64 = r.result.split(",")[1];
     api("/api/syx-import", {filename: f.name, base64: b64});
   };
-  r.readAsArrayBuffer(f);
+  r.readAsDataURL(f); inp.value="";
 }
 
 function render() {
   if (!app) return;
+  if(currentPage!=="pattern" && audioCtx)stopPreview();
   const s = app.state;
   document.getElementById("kitBadge").textContent = s.liveKit.name;
   document.getElementById("bpmInput").value = Math.round(s.livePattern.bpm);
   document.getElementById("statusBar").textContent = s.statusMessage + ` · Theme: ${themeMode.toUpperCase()}`;
+  if(currentPage!=="audio" && session)endAudio();
   const gate = document.getElementById("gateBtn");
   gate.textContent = s.readOnly ? "🔒 Nur Lesen" : "⚡ Schreiben frei";
   gate.className = "pill " + (s.readOnly ? "gate-locked" : "gate-open");
 
   const sel = document.getElementById("midiOutSelect");
   sel.innerHTML = `<option value="-1">MIDI Out: Keiner</option>` +
-    app.midiOutputs.map(p => `<option value="${p.id}" ${p.id===s.midiOutPort?"selected":""}>MIDI: ${p.name}</option>`).join("");
+    (app.midiOutputs||[]).map(p => `<option value="${p.id}" ${p.id===s.midiOutPort?"selected":""}>MIDI: ${esc(p.name)}</option>`).join("");
 
   document.getElementById("navRail").innerHTML = PAGES.map(p =>
     `<button class="nav-btn ${currentPage===p.id?"active":""}" onclick="currentPage='${p.id}';render()">${p.label}</button>`
   ).join("");
 
+  document.getElementById("undo").disabled=!app.undo.length;
+  document.getElementById("redo").disabled=!app.redo.length;
   const ws = document.getElementById("workspace");
   if (currentPage === "kit") renderKit(ws, s);
   else if (currentPage === "mixer") renderMixer(ws, s);
@@ -249,7 +288,10 @@ function render() {
   else if (currentPage === "a4") renderA4(ws, s);
   else if (currentPage === "projects") renderProjects(ws, s);
   else if (currentPage === "setlist") renderSetlist(ws, s);
-  else renderHistory(ws, s);
+  else if(currentPage==="library") renderLibrary(ws,s);
+  else if(currentPage==="device") renderDevice(ws,s);
+  else if(currentPage==="audio") renderAudio(ws);
+  else renderHistory(ws,s);
 }
 
 function renderKit(ws, s) {
@@ -258,14 +300,14 @@ function renderKit(ws, s) {
   const pads = [8,9,10,11, 4,5,6,7, 0,1,2,3].map(idx => {
     const t = s.liveKit.tracks[idx];
     return `<button class="drum-pad ${t.number===s.selectedTrack?"selected":""}" onclick="act('select track',{track:'${t.number}'})">
-      <span class="role">${t.number} · ${t.role} ${t.locked?"🔒":""}</span>
-      <span class="mac">${t.machine}</span>
+      <span class="role">${t.number} · ${esc(t.role)} ${t.locked?"🔒":""}</span>
+      <span class="mac">${esc(t.machine)}</span>
     </button>`;
   }).join("");
   const macOpts = cat.allowedMachines.map(m => `<option ${m===tr.machine?"selected":""}>${m}</option>`).join("");
   const block = (title, page, obj) => `<div class="card"><h3>${title}</h3>` +
-    Object.entries(obj).map(([k,v]) => `<div class="param-row"><label>${k}</label>
-      <input type="range" min="${k==='TUN'?-64:0}" max="127" value="${v}" onchange="act('params set',{track:'${tr.number}',page:'${page}',param:'${k}',value:this.value})">
+    Object.entries(obj).map(([k,v]) => `<div class="param-row"><label>${esc(k)}</label>
+      <input type="range" min="${k==='TUN'?-64:0}" max="127" value="${v}" data-param="${esc(k)}" onchange="act('params set',{track:'${tr.number}',page:'${page}',param:this.dataset.param,value:this.value})">
       <span>${v}</span></div>`).join("") + `</div>`;
 
   ws.innerHTML = `<div class="grid-2">
@@ -280,11 +322,8 @@ function renderKit(ws, s) {
       <div class="flavors">
         ${["Subs","Tonal","Snap","Dark","Dirty","Sparkle"].map(f => `<button class="pill" onclick="act('flavor roll',{flavor:'${f}'})">${f}</button>`).join("")}
       </div>
-      <div class="param-row" style="margin-top:10px">
-        <label>K1↔K2</label>
-        <input type="range" min="0" max="100" value="0" oninput="act('snapshots morph',{'slot-a':'1','slot-b':'2',percent:this.value})">
-        <button class="pill" onclick="act('snapshots capture',{slot:'1'})">Save K1</button>
-        <button class="pill" onclick="act('snapshots capture',{slot:'2'})">Save K2</button>
+      <div class="tools">
+        ${snapshotControls(s)}
       </div>
     </div>
     <div class="blocks-6">
@@ -300,15 +339,16 @@ function renderKit(ws, s) {
 
 function renderMixer(ws, s) {
   const strips = s.liveKit.tracks.map(t => `<div class="strip">
-    <div style="font-size:11px;font-weight:700">${t.role}</div>
+    <div style="font-size:11px;font-weight:700">${esc(t.role)}</div>
     <input type="range" min="0" max="127" value="${t.level}" style="writing-mode:vertical-lr;direction:rtl;height:120px;margin:8px 0"
       onchange="act('tracks update',{track:'${t.number}',level:this.value})">
     <div style="font-size:11px">${t.level}</div>
-    <button class="pill ${t.muted?'gate-open':''}" style="margin-top:6px;padding:3px 7px" onclick="act('tracks update',{track:'${t.number}',mute:'${!t.muted}'})">M</button>
+    <button class="pill ${t.muted?'gate-open':''}" style="margin-top:6px;padding:3px 7px" onclick="act('tracks update',{track:'${t.number}',mute:'${!t.muted}'})">M</button> <button class="pill ${t.soloed?'active':''}" onclick="act('tracks update',{track:'${t.number}',solo:'${!t.soloed}'})">S</button>
   </div>`).join("");
   const xy = (id, label) => `<div class="xy-pad" onmousemove="if(event.buttons===1)moveXY(event,'${id}',this)" onclick="moveXY(event,'${id}',this)">
     ${label}<div class="xy-dot" style="left:55%;top:45%"></div></div>`;
-  ws.innerHTML = `<div class="card"><h3>12-Channel Console</h3><div class="mixer-grid">${strips}</div></div>
+  ws.innerHTML = `<div class="card"><h3>12-Channel Console</h3><div class="tools"><button class="pill" onclick="act('mix balance')">Auto-Mix</button> Pegel nach Spurrolle · gesperrte und stumme Spuren bleiben erhalten</div><div class="mixer-grid">${strips}</div>
+ <div class="tools">Master FX · lokal ${Object.entries({DEL:s.liveKit.delaySend,REV:s.liveKit.reverbSend,DRV:s.liveKit.distDrive,CMP:s.liveKit.compMix}).map(([key,v])=>`<label>${key} <input type="range" min="0" max="127" value="${v}" onchange="act('params set',{page:'mfx',param:'${key}',value:this.value})"></label>`).join("")}</div></div>
     <div class="xy-row">${xy("filter","Filter")}${xy("drive","Drive")}${xy("fx","FX")}</div>`;
 }
 function moveXY(ev, pad, el) {
@@ -321,76 +361,51 @@ function moveXY(ev, pad, el) {
   act("xy pad", {pad, x:String(x), y:String(y)});
 }
 
-function renderPattern(ws, s) {
-  const rows = s.liveKit.tracks.map((t, ti) => {
-    const leds = Array.from({length:16}, (_, si) => {
-      const on = s.livePattern.tracks[ti].steps[si].enabled;
-      return `<button class="step-led ${on?'on':''}" onclick="act('pattern toggle',{track:'${t.number}',step:'${si+1}'})"></button>`;
-    }).join("");
-    return `<div class="step-row"><span style="font-size:11px;font-weight:700">${t.number} ${t.role}</span>${leds}</div>`;
-  }).join("");
-  ws.innerHTML = `<div class="card">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
-      <h3 style="margin:0">64-Step Euclidean & Dilla Sequencer</h3>
-      <div class="spacer"></div>
-      <button class="pill" onclick="act('pattern generate',{track:String(app.state.selectedTrack),pulses:'5',steps:'16',humanize:'true'})">5/16 Euklid + Dilla (Spur ${s.selectedTrack})</button>
-      <button class="pill" onclick="act('pattern generate',{track:String(app.state.selectedTrack),pulses:'4',steps:'16'})">4/4 Straight</button>
-    </div>${rows}</div>`;
-}
-
 function renderA4(ws, s) {
   const cards = s.liveA4.voices.map(v => `<div class="card">
-    <h3>Voice ${v.number} · ${v.name}</h3>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">OSC1: ${v.wave1} · OSC2: ${v.wave2}</div>
-    <div class="param-row"><label>CUT</label><input type="range" min="0" max="127" value="${v.cutoff}" disabled><span>${v.cutoff}</span></div>
-    <div class="param-row"><label>RES</label><input type="range" min="0" max="127" value="${v.reso}" disabled><span>${v.reso}</span></div>
-    <div class="param-row"><label>DEC</label><input type="range" min="0" max="127" value="${v.decay}" disabled><span>${v.decay}</span></div>
-    <div class="param-row"><label>REV</label><input type="range" min="0" max="127" value="${v.reverb}" disabled><span>${v.reverb}</span></div>
+    <h3>Voice ${v.number} · ${esc(v.name)}</h3>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">OSC1: ${esc(v.wave1)} · OSC2: ${esc(v.wave2)}</div>
+    ${Object.entries({cutoff:"Cutoff",reso:"Reso",envMod:"Env",attack:"Attack",decay:"Decay",chorus:"Chorus",delay:"Delay",reverb:"Hall"}).map(([k,label])=>`
+      <div class="param-row"><label>${label}</label><input type="range" min="0" max="127" value="${v[k]}" oninput="this.nextElementSibling.textContent=this.value" onchange="act('voice edit',{index:'${v.number-1}',key:'${esc(k)}',value:this.value})"><span>${v[k]}</span></div>`).join("")}
   </div>`).join("");
-  ws.innerHTML = `<div class="card"><h3>Analog Four MKII · Harmonische Klangrezepte (${s.liveA4.root} ${s.liveA4.scale})</h3>
+  ws.innerHTML = `<div class="card"><h3>Analog Four MKII · Lokaler Editor (${esc(s.liveA4.root)} ${esc(s.liveA4.scale)})</h3>
     <div class="flavors">${["Acid 303","Dub Chords","Sub Bass","Berlin Lead","Warm Pad","FM Pluck"].map(f =>
       `<button class="pill ${s.liveA4.flavor===f?'active':''}" onclick="act('a4 flavor',{flavor:'${f}'})">${f}</button>`).join("")}
-    </div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">${cards}</div>`;
-}
-
-function renderProjects(ws, s) {
-  const list = (slots, side) => slots.slice(0, 8).map((sl, i) =>
-    `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:12px">
-      <span><b>${sl.code}</b> · ${sl.filled ? sl.kitName + " + " + sl.a4Name : "Leer"}</span>
-      ${sl.filled ? `<button class="pill" onclick="act('project transfer',{direction:'${side}',sourceSlot:'${i}',targetSlot:'${i}'})">${side==='A2B'?'→ Projekt B':'← Projekt A'}</button>` : ''}
-    </div>`).join("");
-  ws.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-    <div class="card"><h3>Projekt A (Slots A01–A08)</h3>${list(s.projectA,"A2B")}</div>
-    <div class="card"><h3>Projekt B (Konfliktfreier Slot+Kit-Transfer)</h3>${list(s.projectB,"B2A")}</div>
-  </div>`;
+    </div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">${cards}</div>`;
 }
 
 function renderSetlist(ws, s) {
-  const rows = s.setlist.map(e => `<div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
-    <div><b>${e.title}</b> (${e.bars} Takte · ${e.bpm} BPM)<div style="font-size:12px;color:var(--muted)">${e.notes}</div></div>
-    <span class="pill">${e.a4Kit.flavor}</span>
+  const rows = (s.setlist||[]).map((e,i) => `<div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+    <div><b>${esc(e.title)}</b> (${e.bars} Takte · ${e.bpm} BPM)<div style="font-size:12px;color:var(--muted)">${esc(e.notes)}</div></div>
+    <button class="pill" onclick="act('set load',{index:'${i}'})">Teil laden</button>
   </div>`).join("");
   ws.innerHTML = `<div class="card"><div style="display:flex;gap:8px;align-items:center">
     <h3 style="margin:0">Live-Show & Setlist Generator</h3><div class="spacer"></div>
-    <button class="pill active" onclick="act('set build',{title:'80-Minuten Live Show',arc:'waves'})">80-Minuten Show für Rytm + Four bauen</button>
+    <button class="pill active" onclick="act('set build',{title:'8-Phasen Live Show',arc:'waves'})">8-Phasen Show für Rytm + Four bauen</button>
     <button class="pill" onclick="act('set build',{title:'Club Set',arc:'classic'})">Klassischer 6-Phasen-Bogen</button>
-  </div></div><div>${rows || '<div class="card">Noch keine Setlist gebaut — klicke oben rechts auf „80-Minuten Show bauen“.</div>'}</div>`;
+  </div></div><div>${rows || '<div class="card">Noch keine Setlist gebaut — klicke oben rechts auf „8-Phasen Show bauen“.</div>'}</div>`;
 }
 
 function renderHistory(ws, s) {
-  const rows = (s.sendHistory || []).map(r => `<div style="padding:8px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:12px">
-    <b>${r.timestamp}</b> · ${r.object} · <span style="color:var(--accent)">${r.outcome}</span> · Backup: <code>${r.backupFile}</code>
-  </div>`).join("");
-  ws.innerHTML = `<div class="card"><h3>Hardware-Sendeprotokoll & Automatische Backups</h3>${rows || '<p style="font-size:12px;color:var(--muted)">Noch keine Hardware-Übertragungen in dieser Sitzung.</p>'}</div>`;
+  const names={"backup restore":"Sicherung laden","pattern edit":"Schrittdetails","pattern toggle":"Schritt","pattern generate":"Rhythmus / Tempo","project save":"Slot speichern","project load":"Slot laden","project transfer":"Projekttransfer","voice edit":"Four-Stimme","mix balance":"Auto-Mix","tracks update":"Spur","params set":"Klangparameter","library save":"Kit sichern","library load":"Kit laden","set build":"Show erstellen","set load":"Teil laden","snapshots capture":"Snapshot","snapshots morph":"Morphing","kits new":"Neues Kit","copilot prompt":"Co-Pilot","flavor roll":"Flavor","a4 flavor":"Four-Rezept","xy pad":"XY-Pad"};
+  ws.innerHTML=`<div class="card"><h3>Studio-Sicherungen · lokal</h3><div class="tools">
+ ${button("Alles sichern","act('backup')")}
+ <select id="backups" aria-label="Sicherungen">${app.backups.map(file=>`<option>${esc(file)}</option>`).join("")}</select>
+ ${app.backups.length?button("Wiederherstellen","confirm('Studio durch die gewählte Sicherung ersetzen?') && act('backup restore',{file:$('backups').value})"):""}
+ </div>Kit-Bibliothek, beide Projekte, Snapshots, Setlist und aktive Bearbeitung</div>`+["undo","redo"].map((k,i)=>`<div class="card"><h3>${i?"Wiederholen":"Rückgängig"} · lokal, aktuelle Sitzung</h3>${app[k].map((x,n)=>`<div class="tools">${n+1}. ${esc(names[x]||x)} ${n===0?`<button class="pill" onclick="act('${esc(k)}')">${i?"Wiederholen":"Zurück"}</button>`:""}</div>`).join("")||"Leer"}</div>`).join("");
 }
 
 window.addEventListener("keydown", e => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") { e.preventDefault(); toggleTheme(); }
   if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); toggleCoPilot(); }
-  if (e.ctrlKey && e.key >= "1" && e.key <= "7") { e.preventDefault(); currentPage = PAGES[Number(e.key)-1].id; render(); }
+  if (e.ctrlKey && e.key >= "1" && e.key <= "9") { e.preventDefault(); currentPage = PAGES[Number(e.key)-1].id; render(); }
 });
 
-api("/api/state");
+</script>
+<script src="/studio.js"></script>
+<script src="/extension.js"></script>
+<script>
+api("/api/state").then(()=>{if(app.tour>=0)showGuide(app.tour)});
 </script>
 </body>
 </html>

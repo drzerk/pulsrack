@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-//go:embed ui/index.html
+//go:embed ui/index.html ui/*.js
 var embeddedUI embed.FS
 
 type MIDIPort struct {
@@ -51,7 +51,7 @@ func main() {
 			fmt.Println(string(out))
 			return
 		case "version", "--version", "-v":
-			fmt.Println("Pulsrack 0.1.0 (Windows/Cross-Platform Studio & MCP Engine)")
+			fmt.Println("Pulsrack 0.3.0 (Windows/Cross-Platform Studio & MCP Engine)")
 			return
 		case "help", "--help", "-h":
 			fmt.Println("Pulsrack — Elektron Analog Rytm (OS 1.70) & Analog Four Studio")
@@ -91,13 +91,20 @@ func runDesktopServer(state *StudioState) error {
 	pageHTML := bytes.ReplaceAll(rawHTML, []byte("__PULSRACK_CSRF_TOKEN__"), []byte(token))
 
 	mux := http.NewServeMux()
+	for _, file := range []string{"studio.js", "extension.js", "processor.js"} {
+		mux.HandleFunc("/"+file, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			js, _ := embeddedUI.ReadFile("ui/" + file)
+			_, _ = w.Write(js)
+		})
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; media-src blob:; connect-src 'self'")
 		w.Header().Set("X-Frame-Options", "DENY")
 		_, _ = w.Write(pageHTML)
 	})
@@ -113,11 +120,26 @@ func runDesktopServer(state *StudioState) error {
 		}
 	}
 
+	mux.HandleFunc("/api/cloud", requireAuth(cloudHandler))
+	mux.HandleFunc("/api/frame", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		b, e := state.exportFrame(r.URL.Query().Get("source"))
+		if e != nil {
+			w.WriteHeader(400)
+			json.NewEncoder(w).Encode(map[string]string{"error": e.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string][]byte{"data": b})
+	}))
 	writeState := func(w http.ResponseWriter) {
 		state.mu.Lock()
 		defer state.mu.Unlock()
 		resp := map[string]any{
-			"state":        state,
+			"state": state,
+			"seen":  state.device.seen != nil, "imported": state.fileDump != nil,
+			"deviceKind": state.device.kind, "deviceTrack": state.device.track,
+			"backups": state.backups(), "tour": state.tour, "undo": labels(state.undo), "redo": labels(state.redo),
 			"midiOutputs":  state.midi.Outputs(),
 			"midiInputs":   state.midi.Inputs(),
 			"trackCatalog": TrackRoles,
@@ -135,7 +157,7 @@ func runDesktopServer(state *StudioState) error {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+		body, err := io.ReadAll(io.LimitReader(r.Body, 12<<20))
 		if err != nil {
 			http.Error(w, "invalid payload", http.StatusBadRequest)
 			return
@@ -193,7 +215,12 @@ func runDesktopServer(state *StudioState) error {
 			return
 		}
 		state.mu.Lock()
+		before := state.capture("Import")
 		err = state.importBytesLocked(req.Filename, rawBytes)
+		if err == nil {
+			state.remember(before)
+			err = state.saveToDisk()
+		}
 		state.mu.Unlock()
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
@@ -209,7 +236,13 @@ func runDesktopServer(state *StudioState) error {
 	}()
 
 	srv := &http.Server{
-		Handler:           mux,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Host != ln.Addr().String() {
+				http.Error(w, "invalid host", 403)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return srv.Serve(ln)
@@ -263,7 +296,30 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 	if args == nil {
 		args = map[string]string{}
 	}
-	defer s.saveToDisk()
+	cmd := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "_", " ")
+	if cmd == "backup" {
+		return nil, s.backup()
+	}
+	if cmd == "tour" {
+		return nil, s.setTour(args["step"])
+	}
+	if cmd == "status" {
+		return s.execute(name, args)
+	}
+	var before revision
+	if cmd != "device send" && cmd != "midi config" && cmd != "select track" && cmd != "undo" && cmd != "redo" {
+		before = s.capture(cmd)
+	}
+	result, err := s.execute(name, args)
+	if err == nil {
+		if before.data != nil {
+			s.remember(before)
+		}
+		err = s.saveToDisk()
+	}
+	return result, err
+}
+func (s *StudioState) execute(name string, args map[string]string) (map[string]any, error) {
 
 	switch strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "_", " ") {
 	case "status":
@@ -506,15 +562,21 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 		if dir == "B2A" {
 			cp := s.ProjectB[srcIdx]
 			cp.Code = s.ProjectA[dstIdx].Code
-			cp.Filled = true
+			if !cp.Filled {
+				return nil, fmt.Errorf("Quellplatz leer")
+			}
+			cp.Kit = *cloneKit(cp.Kit)
 			s.ProjectA[dstIdx] = cp
-			s.StatusMessage = fmt.Sprintf("Slot %s (inkl. Rytm- & A4-Kit) konfliktfrei von Projekt B → Projekt A (%s) kopiert", s.ProjectB[srcIdx].Code, cp.Code)
+			s.StatusMessage = fmt.Sprintf("Slot %s (inkl. Rytm- & A4-Kit) von Projekt B → Projekt A (%s) kopiert", s.ProjectB[srcIdx].Code, cp.Code)
 		} else {
 			cp := s.ProjectA[srcIdx]
 			cp.Code = s.ProjectB[dstIdx].Code
-			cp.Filled = true
+			if !cp.Filled {
+				return nil, fmt.Errorf("Quellplatz leer")
+			}
+			cp.Kit = *cloneKit(cp.Kit)
 			s.ProjectB[dstIdx] = cp
-			s.StatusMessage = fmt.Sprintf("Slot %s (inkl. Rytm- & A4-Kit) konfliktfrei von Projekt A → Projekt B (%s) kopiert", s.ProjectA[srcIdx].Code, cp.Code)
+			s.StatusMessage = fmt.Sprintf("Slot %s (inkl. Rytm- & A4-Kit) von Projekt A → Projekt B (%s) kopiert", s.ProjectA[srcIdx].Code, cp.Code)
 		}
 		return map[string]any{"transferred": true}, nil
 
@@ -529,11 +591,15 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 			title = fmt.Sprintf("STUDIO KIT %d", len(s.KitsLibrary)+1)
 		}
 		s.LiveKit = defaultKit(title)
-		s.KitsLibrary = append(s.KitsLibrary, s.LiveKit)
+		s.KitsLibrary = append(s.KitsLibrary, *cloneKit(s.LiveKit))
 		s.StatusMessage = fmt.Sprintf("Neues Kit „%s“ angelegt", title)
 		return map[string]any{"kit": title}, nil
 
 	case "midi config":
+		if a, b := args["inPort"], args["outPort"]; (a != "" && a != strconv.Itoa(s.MIDIInPort)) || (b != "" && b != strconv.Itoa(s.MIDIOutPort)) {
+			s.device = transfer{}
+			args["readOnly"] = "true"
+		}
 		if ro := args["readOnly"]; ro != "" {
 			s.ReadOnly = ro != "false" && ro != "0"
 		}
@@ -551,9 +617,7 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 		return map[string]any{"readOnly": s.ReadOnly, "outPort": s.MIDIOutPort}, nil
 
 	case "midi send kit":
-		// The Windows edition cannot yet build a real Analog Rytm binary kit dump (that codec exists only in the
-		// macOS app). Sending Pulsrack's own format to a device would be wrong, so this is refused for every user.
-		return nil, fmt.Errorf("Kit senden ist in der Windows-Edition noch nicht verfügbar: Sie kann keinen echten Rytm-Kit-Dump erzeugen. Bitte die macOS-App nutzen. Live-Pegel und Filter/Amp-Regler lassen sich senden, sobald „Nur Lesen“ aus ist")
+		return nil, fmt.Errorf("Zum Senden zuerst im Bereich Rytm den Arbeitsspeicher holen und die Übertragung bestätigen")
 
 	case "copilot prompt":
 		prompt := strings.ToLower(args["prompt"])
@@ -580,22 +644,25 @@ func (s *StudioState) ExecuteCommand(name string, args map[string]string) (map[s
 		return map[string]any{"reply": reply}, nil
 
 	default:
-		return nil, fmt.Errorf("unbekannter Befehl %q", name)
+		return nil, s.edit(strings.ToLower(strings.TrimSpace(name)), args)
 	}
 }
 
 func (s *StudioState) importBytesLocked(filename string, raw []byte) error {
 	var proj StudioState
 	if json.Unmarshal(raw, &proj) == nil && proj.LiveKit.Name != "" {
+		if !validProject(&proj) {
+			return fmt.Errorf("Projekt unvollständig oder ungültig")
+		}
 		s.LiveKit = proj.LiveKit
 		s.LivePattern = proj.LivePattern
 		s.LiveA4 = proj.LiveA4
-		s.KitsLibrary = append(s.KitsLibrary, s.LiveKit)
+		s.KitsLibrary = append(s.KitsLibrary, *cloneKit(s.LiveKit))
 		s.StatusMessage = fmt.Sprintf("Pulsrack-Projekt „%s“ geladen", s.LiveKit.Name)
 		return nil
 	}
 	if dump, err := ParseSysEx(raw); err == nil {
-		return fmt.Errorf("Elektron-%s-Dump erkannt, aber die Windows-Edition kann Rytm-Binärdumps noch nicht dekodieren. Bitte die macOS-App für .syx-Import nutzen. Es wurde nichts importiert", dump.Object.Title())
+		return fmt.Errorf("Elektron-%s-Dump erkannt, bitte unter Rytm die SysEx-Datei laden", dump.Object.Title())
 	}
 	return fmt.Errorf("Dateiformat von %q wird nicht unterstützt (nur .pulsrackproj aus Pulsrack)", filename)
 }

@@ -55,7 +55,7 @@ func handleMCPMessage(state *StudioState, msg jsonRPCMessage) map[string]any {
 			},
 			"serverInfo": map[string]any{
 				"name":    "pulsrack",
-				"version": "0.1.0",
+				"version": "0.3.0",
 			},
 			"instructions": "Pulsrack MCP Server for Elektron Analog Rytm MKI/MKII (OS 1.70) & Analog Four MKI/MKII. Starts in Read-Only hardware protection mode (Nur Lesen).",
 		}

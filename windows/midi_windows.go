@@ -5,8 +5,11 @@ package main
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -132,20 +135,33 @@ func (w *winMMBackend) Send(portID int, data []byte, readOnly bool) error {
 	}
 	// SysEx message (F0 ... F7)
 	if data[0] == 0xF0 {
-		buf := make([]byte, len(data))
-		copy(buf, data)
-		var hdr midiHdr
+		buf := append([]byte(nil), data...)
+		hdr := midiHdr{BufferLength: uint32(len(buf)), BytesRecorded: uint32(len(buf))}
+		var pin runtime.Pinner
+		pin.Pin(&hdr)
+		pin.Pin(&buf[0])
+		defer pin.Unpin()
 		hdr.Data = uintptr(unsafe.Pointer(&buf[0]))
-		hdr.BufferLength = uint32(len(buf))
-		hdr.BytesRecorded = uint32(len(buf))
 		r, _, _ := procMidiOutPrepareHdr.Call(w.outH, uintptr(unsafe.Pointer(&hdr)), unsafe.Sizeof(hdr))
 		if r != 0 {
 			return fmt.Errorf("midiOutPrepareHeader fehlgeschlagen (Code %d)", r)
 		}
-		defer procMidiOutUnprepareHdr.Call(w.outH, uintptr(unsafe.Pointer(&hdr)), unsafe.Sizeof(hdr))
+		defer func() {
+			for {
+				r, _, _ := procMidiOutUnprepareHdr.Call(w.outH, uintptr(unsafe.Pointer(&hdr)), unsafe.Sizeof(hdr))
+				if r != 65 {
+					return
+				}
+				time.Sleep(time.Millisecond)
+			}
+		}()
 		r2, _, _ := procMidiOutLongMsg.Call(w.outH, uintptr(unsafe.Pointer(&hdr)), unsafe.Sizeof(hdr))
 		if r2 != 0 {
 			return fmt.Errorf("midiOutLongMsg fehlgeschlagen (Code %d)", r2)
+		}
+		if !waitDone(&hdr) {
+			winmm.NewProc("midiOutReset").Call(w.outH)
+			return errors.New("SysEx-Ausgabe: Zeitüberschreitung")
 		}
 		return nil
 	}
@@ -186,4 +202,61 @@ func (w *winMMBackend) Close() {
 		w.outH = 0
 		w.outPort = -1
 	}
+}
+
+// WinMM retains MIDIHDR and lpData until MHDR_DONE. Never release a queued buffer.
+func waitDone(h *midiHdr) bool {
+	timeout := time.Now().Add(8 * time.Second)
+	for atomic.LoadUint32(&h.Flags)&1 == 0 {
+		if time.Now().After(timeout) {
+			return false
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	return true
+}
+func (w *winMMBackend) Request(in, out int, data []byte) ([]byte, error) {
+	if in < 0 || out < 0 || !IsReadRequest(data) {
+		return nil, errors.New("Ungültige Leseanfrage")
+	}
+	var input uintptr
+	r, _, _ := winmm.NewProc("midiInOpen").Call(uintptr(unsafe.Pointer(&input)), uintptr(in), 0, 0, 0)
+	if r != 0 {
+		return nil, fmt.Errorf("MIDI-Eingang nicht verfügbar (%d)", r)
+	}
+	defer winmm.NewProc("midiInClose").Call(input)
+	buf := make([]byte, 65536)
+	hdr := midiHdr{BufferLength: uint32(len(buf))}
+	var pin runtime.Pinner
+	pin.Pin(&hdr)
+	pin.Pin(&buf[0])
+	defer pin.Unpin()
+	hdr.Data = uintptr(unsafe.Pointer(&buf[0]))
+	header := func(fn string) uintptr {
+		code, _, _ := winmm.NewProc(fn).Call(input, uintptr(unsafe.Pointer(&hdr)), unsafe.Sizeof(hdr))
+		return code
+	}
+	if header("midiInPrepareHeader") != 0 {
+		return nil, errors.New("MIDI-Empfang nicht vorbereitet")
+	}
+	defer func() {
+		winmm.NewProc("midiInReset").Call(input)
+		for header("midiInUnprepareHeader") == 65 {
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	if header("midiInAddBuffer") != 0 {
+		return nil, errors.New("MIDI-Eingangspuffer fehlt")
+	}
+	r, _, _ = winmm.NewProc("midiInStart").Call(input)
+	if r != 0 {
+		return nil, errors.New("MIDI-Eingang nicht gestartet")
+	}
+	if e := w.Send(out, data, true); e != nil {
+		return nil, e
+	}
+	if !waitDone(&hdr) || hdr.BytesRecorded > uint32(len(buf)) {
+		return nil, errors.New("Keine vollständige Rytm-Antwort")
+	}
+	return append([]byte(nil), buf[:hdr.BytesRecorded]...), nil
 }
